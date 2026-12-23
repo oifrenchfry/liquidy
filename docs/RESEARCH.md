@@ -374,6 +374,17 @@ Code: `data/LiveActivities.kt` (what runs), `ui/island/IslandOverlay.kt`, `Activ
 | Call: one row, picture, line above the name, round red and green handset buttons right | round 48 pt | [ESTIMATED] from memory, no page with exact positions found; needs a recording |
 | Expanded corner, contents, all M-ISLAND and M-BANNER springs, hold 350 ms, banner 5 s, music stays 60 s after pausing | | [ESTIMATED] — needs a recording |
 
+- **Width**: the middle part is only as wide as the camera needs (cutout + 2 × 10 pt, at least 56 pt, at most 126 pt), so it
+  stays clear of Android's status icons (on a Pixel 9 Pro the 126 pt original covered part of the signal bars). The switch
+  "Original Island Width" brings the original back.
+- **System messages** (data/SystemNotices): charging, low battery (20 / 10 %), silent / ring, Do Not Disturb, headphones,
+  flashlight widen the island for 2.5 s; a touch puts it away. Halves 72 pt. Which messages the original shows is from
+  general knowledge; wording, colours, width and time [ESTIMATED], needs a recording. No headphone battery level (would need
+  Bluetooth access).
+- Clearing Now Playing on the lock screen (swipe left, Clear) takes it out of the island too, as in iOS 27 [SOURCED]
+  macrumors.com 2026-06-09; it returns when playback is paused and started again. iOS 27's separate alarm volume needs
+  nothing here: Android already keeps alarm and ring volume apart.
+- Music card: an output button opens Android's output switcher. No star button.
 - Which notifications count: ongoing + call (category or CallStyle), navigation, a chronometer that is a timer / stopwatch, or one the
   app asks to promote (Android 16 Live Updates). Music comes from the media session. Order: call, navigation, timer, other, music.
 - The island's window is only as large as the pill (the status bar beside it stays touchable, StatusOverlay's pull zones shrink by
@@ -384,7 +395,8 @@ Code: `data/LiveActivities.kt` (what runs), `ui/island/IslandOverlay.kt`, `Activ
   IslandOverlay sends the apply notifications itself.
 - Timer buttons come from the clock app as words. Known words (`timerSign`, English and German) become a sign; anything else, such as
   "+1 min", keeps its words in a capsule. A call gets round buttons only if its app says which button hangs up or answers.
-- Not like the original yet: a call's speaker and mute buttons, the star and audio-output buttons of the music card, a light card in light mode.
+- Not like the original yet: a call's speaker and mute buttons, the star button of the music card, a light card in light mode, Live Activities in
+  landscape (iOS 27 keeps them there).
 - Banners need Android's pop-ups off (`heads_up_notifications_enabled` = 0; sound stays): WRITE_SECURE_SETTINGS, root or Shizuku. Restored
   when banners are turned off or the service stops; someone who had pop-ups off before keeps them off. If Liquidy is uninstalled
   or killed for good while banners are on, the setting stays: `adb shell settings put global heads_up_notifications_enabled 1`.
@@ -731,3 +743,16 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 - Notes widget (NotesWidget.kt): the launcher's own notes, plain text. Layout [ESTIMATED].
 - Spatial photos: with Depth Effect on, tilting the phone moves the cut-out subject a few dp against the photo (TiltParallax.kt). The original builds a 3D scene; this is two layers. Values [ESTIMATED].
 - Units (Units.kt): temperature and wind speed, Automatic follows the region. Wind is shown by the lock screen's Wind widget.
+
+## Wallpaper options, Extend, numerals and photo styles (2026-12-23)
+
+- Wallpaper options button in the edit view (photo wallpapers) at the measured place (332 / 710 pt): Depth Effect and Extend. Menu layout [ESTIMATED]; it replaces the Depth Effect capsule.
+- Extend [SOURCED: MacRumors / 9to5Mac 2026, the original generates new content with Apple Intelligence]: ours shows the photo's whole width, moved down for the clock, and carries its top and bottom rows outwards, softening them. No generative model. Placement [ESTIMATED].
+- Numerals (the globe in Font & Colour, seen 113 s of the 11-30 recording): 15 systems, digits from Android's fallback fonts; Rails falls back to Sans. The exact list and order of the original were not measured.
+- Photo styles "Retro Illustration" and "Animation" (names from Image Playground [SOURCED: 9to5Mac]) as photo variants: on-device filters, not generated pictures [ESTIMATED]. Making a wallpaper from a text description is not built: it needs an image-generation model or an online service.
+## Stocks, News and Contacts widgets
+
+All dimensions and colours are [ESTIMATED] (design/DesignTokens.kt); nothing was measured against the original.
+Data: Stocks from Yahoo Finance's public chart and search endpoints (no key, unofficial, may change), News from the
+Google News RSS feed of the device's language and country, Contacts from the starred entries of the address book.
+Own widgets sit under the home screen's gesture layer, so their tappable parts register in `ui/widgets/WidgetTaps`.

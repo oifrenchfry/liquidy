@@ -366,6 +366,17 @@ object DesignTokens {
         0xFFACC0A4.toInt(), 0xFF9BB8C0.toInt(), 0xFFC0A9BF.toInt(), 0xFFC9BDB0.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt(),
     )
 
+    // ── Clear and Tinted Dark, icons and widgets (T-CLEAR / T-TINT-DARK) [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
+    const val CLEAR_LIGHT_TINT = 0.22f
+    const val CLEAR_DARK_TINT = 0.35f
+    const val TINT_DARK_BG_V = 0.38f
+    const val TINT_DARK_BG_S = 1.15f
+    const val TINT_DARK_FG_S = 0.45f
+    const val TINT_GLASS_TOP = 0.8f    // a bit more transparent at the top (gloss)
+    const val TINT_GLASS_BOTTOM = 0.93f
+    const val CLEAR_WIDGET_GAIN = 1.5f // [ESTIMATED]
+    const val WIDGET_STYLE_BLUR = 24f // glass behind Clear and Tinted Dark widgets [ESTIMATED]
+
     // ── Tinted icon style, Light variant (T-TINT) [MEASURED] user iPhone 10-16 (iOS 27, hue 315, saturation slider at max):
     // icons AND widgets get the same opaque plate hsv(h, 0.69, 0.54 → 0.51 top to bottom); icon glyphs almost white with
     // a hint of the hue (S 0.07–0.21, V 0.85–1.0); widget text white. Saturations scale with the saturation slider.
@@ -807,6 +818,9 @@ object IslandLayout {
     val expandedCorner = tunable("T-ISLAND.corner", "Island expanded: corner", "Dynamic Island", 44f, 10f, 60f, "pt")
     val expandedMin = tunable("T-ISLAND.minH", "Island expanded: least height", "Dynamic Island", 84f, 60f, 160f, "pt") // [SOURCED]
     val gap = tunable("T-ISLAND.gap", "Island: gap to the second activity", "Dynamic Island", 6f, 0f, 20f, "pt")
+    val noticeSide = tunable("T-ISLAND.notice", "Island: leading / trailing width of a system message", "Dynamic Island", 72f, 40f, 110f, "pt") // [ESTIMATED]
+    const val FIT_MIN = 56f            // narrowest middle part when it fits around the camera
+    const val FIT_MARGIN = 10f         // black left and right of the camera then
     const val MAX_W = 408f             // [SOURCED] widest expanded presentation
     const val WINDOW_H = 260f          // room for the expanded island + its overshoot
     const val PAD = 18f                // expanded: content inset
@@ -896,6 +910,7 @@ object ShortcutsWidgetLayout {
     const val tilePad = 8f
     const val icon = 24f
     const val textSize = 12f            // sp
+    const val minTextSize = 8f
     const val hintAlpha = 0.65f
     const val refreshMs = 60_000L
     const val usageWindowMs = 7L * 24 * 60 * 60 * 1000
@@ -927,4 +942,59 @@ object SpatialLayout {
     /** Slightly larger than the photo, so that the shifted subject still covers its own place in it. */
     const val scale = 1.03f
     const val shift = 3f
+}
+
+/** The Stocks widget, all [ESTIMATED]. */
+object StocksWidgetLayout {
+    val background = Color(0xFF1C1C1E)
+    val grey = Color(0xFF8E8E93)
+    val up = Color(0xFF30D158)
+    val down = Color(0xFFFF453A)
+    const val pad = 14f
+    const val gap = 6f
+    const val symbol = 17f          // sp, like the other text sizes
+    const val price = 20f
+    const val body = 14f
+    const val small = 12f
+    const val sparkH = 24f
+    const val line = 1.5f
+    const val fill = 0.35f          // alpha under the curve of the small widget
+    const val pillCorner = 4f
+    const val listWide = 3
+    const val listLarge = 6
+    const val checkMs = 60_000L     // how often the repository is asked whether its quotes are too old
+}
+
+/** The News widget, all [ESTIMATED]. */
+object NewsWidgetLayout {
+    val background = Color(0xFF1C1C1E)
+    val accent = Color(0xFFFF375F)
+    val grey = Color(0xFF8E8E93)
+    const val pad = 15f
+    const val padV = 13f
+    const val gap = 6f
+    const val head = 14f            // sp, like the other text sizes
+    const val title = 13f
+    const val source = 11f
+    const val linesSmall = 5
+    const val listWide = 2
+    const val listLarge = 5
+    const val checkMs = 5 * 60_000L
+}
+
+/** The Contacts widget, all [ESTIMATED]. */
+object ContactsWidgetLayout {
+    val background = Color(0xFF1C1C1E)
+    val grey = Color(0xFF8E8E93)
+    val monogramTop = Color(0xFFA5ABB8)
+    val monogramBottom = Color(0xFF858994)
+    const val pad = 14f
+    const val gap = 10f
+    const val nameGap = 6f
+    const val initials = 20f        // sp, like the other text sizes
+    const val name = 12f
+    const val hint = 13f
+    const val columns = 4
+    const val rowsLarge = 3
+    const val refreshMs = 60_000L
 }

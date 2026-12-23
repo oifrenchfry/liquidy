@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -67,7 +68,10 @@ object IosWidgetTypes {
     const val MUSIC = "ios:music"
     const val SHORTCUTS = "ios:shortcuts"
     const val NOTES = "ios:notes"
-    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES)
+    const val STOCKS = "ios:stocks"
+    const val NEWS = "ios:news"
+    const val CONTACTS = "ios:contacts"
+    val all = listOf(CLOCK, CALENDAR, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS, CONTACTS)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
     val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS)
 }
@@ -90,6 +94,12 @@ fun openWidgetApp(context: Context, type: String, from: android.graphics.RectF? 
             ?.let { context.packageManager.getLaunchIntentForPackage(it) }
             ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
         IosWidgetTypes.PHOTOS -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
+        IosWidgetTypes.STOCKS -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://finance.yahoo.com/"))
+        IosWidgetTypes.NEWS -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://news.google.com/"))
+        // without the permission the widget asks for it: straight to the app's permission page
+        IosWidgetTypes.CONTACTS -> if (io.github.janhurn9400.liquidy.data.FavoriteContacts.allowed(context))
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS)
+            else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
         else -> return
     }
     val locks = io.github.janhurn9400.liquidy.data.AppLocks
@@ -124,7 +134,32 @@ internal fun widgetBackground(normal: Color): Color = if (LocalWidgetTinted.curr
 fun IosWidget(type: String, cols: Int, rows: Int = 2, modifier: Modifier = Modifier, config: String? = null) {
     val ia = io.github.janhurn9400.liquidy.design.IconAppearance
     // photos keep their real colours (a tint would falsify them); everything else gets the plate like the icons
-    if (ia.effective != io.github.janhurn9400.liquidy.design.IconStyle.Tinted || ia.dark || type == IosWidgetTypes.PHOTOS) { IosWidgetContent(type, cols, rows, modifier, config); return }
+    val look = if (type == IosWidgetTypes.PHOTOS) WidgetLook.Original else WidgetLook.current()
+    when (look) {
+        WidgetLook.Original -> { IosWidgetContent(type, cols, rows, modifier, config); return }
+        WidgetLook.Dark -> {
+            // most of our widgets are dark already; the shader only turns the ones with a light plate
+            val sizeState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+            val size = sizeState.value
+            val dim = if (size.width == 0) null else androidx.compose.runtime.remember(size) {
+                widgetStyleEffect(look, floatArrayOf(0f, 0f, size.width.toFloat(), size.height.toFloat()), Color.White)
+            }
+            IosWidgetContent(type, cols, rows, modifier.onSizeChanged { sizeState.value = it }.graphicsLayer { renderEffect = dim }, config)
+            return
+        }
+        WidgetLook.Clear, WidgetLook.TintedDark -> {
+            // glass plate untouched, only the content on it is greyed (Clear) or mapped into the tint (Tinted Dark)
+            val content = androidx.compose.runtime.remember(look, ia.hue, ia.saturation) { widgetContentEffect(look) }
+            androidx.compose.runtime.CompositionLocalProvider(LocalWidgetTinted provides true) {
+                Box(modifier) {
+                    WidgetGlassPlate(look, Modifier.fillMaxSize())
+                    IosWidgetContent(type, cols, rows, Modifier.fillMaxSize().graphicsLayer { renderEffect = content }, config)
+                }
+            }
+            return
+        }
+        WidgetLook.TintedLight -> Unit
+    }
     val plate = ia.tintPlate(); val glyph = ia.tintGlyph()
     val effect = androidx.compose.runtime.remember(plate, glyph) { tintEffect(plate, glyph) }
     // Tinted widgets are translucent like on iOS (the user's video 10-18: the wallpaper stripes show through the plate):
@@ -168,6 +203,9 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.MUSIC -> MusicWidget(cols, modifier)
         IosWidgetTypes.SHORTCUTS -> ShortcutsWidget(cols, rows, modifier)
         IosWidgetTypes.NOTES -> NotesWidget(cols, rows, modifier)
+        IosWidgetTypes.STOCKS -> StocksWidget(cols, rows, modifier, config)
+        IosWidgetTypes.NEWS -> NewsWidget(cols, rows, modifier)
+        IosWidgetTypes.CONTACTS -> ContactsWidget(cols, rows, modifier)
         else -> Box(modifier.background(Color(0xFF1C1C1E)))
     }
 }
