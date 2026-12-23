@@ -278,7 +278,7 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
 
 | ID | Value | Status |
 |---|---|---|
-| M-PUSH | Settings › General: the new page slides in from the right, exponential ease-out (≈ 55 % after 50 ms, 80 % after 100 ms, 90 % after 150 ms, at rest ≈ 330 ms); the old page does not fade — it moves ≈ ⅓ left and dims slightly; the new page casts a soft edge shadow. Back = reverse. Used by the setup pages and the switch guides. The user found the measured 330 ms too fast (the screen recording likely drops early frames) → 500 ms, ease 4.5 | [MEASURED] 1.83–2.22 s, then adjusted by the user (dim and shadow strength [ESTIMATED]) |
+| M-PUSH | Settings › General: the new page slides in from the right, exponential ease-out (≈ 55 % after 50 ms, 80 % after 100 ms, 90 % after 150 ms, at rest ≈ 330 ms); the old page does not fade — it moves ≈ ⅓ left and dims slightly; the new page casts a soft edge shadow. Back = reverse. Used by the setup pages, the switch guides and the Settings category and subpages. The user found the measured 330 ms too fast (the screen recording likely drops early frames) → 500 ms, ease 4.5 | [MEASURED] 1.83–2.22 s, then adjusted by the user (dim and shadow strength [ESTIMATED]) |
 
 ### Control Center resize and pages — user's iPhone recording 2026-11-26 (17-41-57)
 
@@ -728,3 +728,6 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 - Depth Effect: DeepLab v3 (TensorFlow/MediaPipe model, Apache-2.0, `app/src/main/assets/depth_subject.tflite`) run on the device with LiteRT (Apache-2.0); people, animals and vehicles only, mask sharpened with a guided filter; drawn over the clock for photo wallpapers, switchable in the editor. Thresholds [ESTIMATED].
 - Weather and Astronomy lock-screen wallpapers: drawn in code (SkyWallpapers.kt). Weather follows the app's Open-Meteo data; Astronomy shows the Moon's mean phase, the planets' mean longitudes (not their exact positions) or stars. Looks [ESTIMATED].
 - Shortcuts widget (ShortcutsWidget.kt): shows apps' own shortcuts, most used apps first; unlike the original you can't choose them yet. Layout [ESTIMATED].
+- Notes widget (NotesWidget.kt): the launcher's own notes, plain text. Layout [ESTIMATED].
+- Spatial photos: with Depth Effect on, tilting the phone moves the cut-out subject a few dp against the photo (TiltParallax.kt). The original builds a 3D scene; this is two layers. Values [ESTIMATED].
+- Units (Units.kt): temperature and wind speed, Automatic follows the region. Wind is shown by the lock screen's Wind widget.

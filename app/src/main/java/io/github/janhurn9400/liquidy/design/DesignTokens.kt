@@ -900,3 +900,31 @@ object ShortcutsWidgetLayout {
     const val refreshMs = 60_000L
     const val usageWindowMs = 7L * 24 * 60 * 60 * 1000
 }
+
+/** The Notes widget and its sheet, all [ESTIMATED]. */
+object NotesLayout {
+    val background = Color(0xFF1C1C1E)
+    val accent = Color(0xFFFFD60A)
+    val grey = Color(0xFF8E8E93)
+    const val pad = 16f
+    const val padV = 14f
+    const val gap = 5f
+    const val head = 15f            // sp, like the other text sizes
+    const val title = 14f
+    const val body = 13f
+    const val listWide = 4
+    const val listLarge = 6
+    const val sheetW = 380f
+    const val sheetH = 460f
+    const val sheetCorner = 38f
+    const val sheetTitle = 28f
+    const val link = 16f
+    const val field = 17f
+}
+
+/** Depth Effect with tilt: the subject moves a little against its background, all [ESTIMATED]. */
+object SpatialLayout {
+    /** Slightly larger than the photo, so that the shifted subject still covers its own place in it. */
+    const val scale = 1.03f
+    const val shift = 3f
+}
