@@ -96,6 +96,7 @@ class PowerButtonService : AccessibilityService() {
             val wanted = app.getSharedPreferences("status_overlay", Context.MODE_PRIVATE).getBoolean("on", false) ||
                 app.getSharedPreferences("island", Context.MODE_PRIVATE).getBoolean("on", false) ||
                 app.getSharedPreferences("banners", Context.MODE_PRIVATE).getBoolean("on", false) ||
+                app.getSharedPreferences("lockscreen", Context.MODE_PRIVATE).getBoolean("on", false) ||
                 io.github.janhurn9400.liquidy.plugin.Plugins.loaded.containsKey(io.github.janhurn9400.liquidy.plugins.VolPlugin.ID)
             if (!wanted || enabled(app)) return
             fun switchOn() {
@@ -108,7 +109,7 @@ class PowerButtonService : AccessibilityService() {
                     SecureSettings.putInt(app, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1)
                     android.util.Log.i("PowerButtonService", "switched back on via the secure-settings permission"); return
                 }
-                if (Privileged.run("settings put secure enabled_accessibility_services '$all'"))
+                if (Privileged.run("settings put secure enabled_accessibility_services ${shellQuote(all)}"))
                     Privileged.run("settings put secure accessibility_enabled 1")
                 android.util.Log.i("PowerButtonService", "switched back on via ${Privileged.via}")
             }

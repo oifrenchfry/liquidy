@@ -18,6 +18,9 @@ android {
         versionName = "0.15.1"
     }
 
+    // the phone test build only needs the phone's processor (≈ 9 MB smaller)
+    if (findProperty("bundleRelease") != null) defaultConfig.ndk.abiFilters.retainAll(setOf("arm64-v8a"))
+
     buildTypes {
         debug {
             buildConfigField("boolean", "PLUGIN_TEST_KEY", "true")
@@ -51,7 +54,9 @@ android {
     // Play: no in-app APK updates → drop REQUEST_INSTALL_PACKAGES (Play restricts it) via an overlay manifest
     if (play) sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
     if (play) pluginSources.forEach { sourceSets.getByName("main").kotlin.srcDir(it) }
-    else if ((findProperty("bundlePlugins") as String?)?.toBoolean() != false) {
+    // -PbundleRelease: a test build that runs as fast as a published one (not debuggable) but has the plugins inside
+    else if (findProperty("bundleRelease") != null) pluginSources.forEach { sourceSets.getByName("release").kotlin.srcDir(it) }
+    if (!play && (findProperty("bundlePlugins") as String?)?.toBoolean() != false) {
         pluginSources.forEach { sourceSets.getByName("debug").kotlin.srcDir(it) }
         // "Glass Art" (README artwork with the Notification Center's glass clock) needs the plugin sources
         sourceSets.getByName("debug").kotlin.srcDir("src/glassart/java")
@@ -75,4 +80,5 @@ dependencies {
     implementation(libs.shizuku.provider)
     implementation(libs.hiddenapibypass)
     implementation(libs.litert)
+    testImplementation(libs.junit)
 }

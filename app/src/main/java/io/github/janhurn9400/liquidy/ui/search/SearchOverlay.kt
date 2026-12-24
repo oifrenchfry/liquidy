@@ -108,8 +108,17 @@ fun SearchOverlay(model: SearchHost, onLaunch: (AppEntry, Rect) -> Unit,
             return@Box
         }
         val context = androidx.compose.ui.platform.LocalContext.current
-        val more = io.github.janhurn9400.liquidy.data.AppSearch.moreApps
-        val items = model.searchSuggestions(if (more) COLUMNS * 2 else COLUMNS)
+        val rows = io.github.janhurn9400.liquidy.data.AppSearch.suggestionRows
+        val more = rows > 1
+        val items = model.searchSuggestions(COLUMNS * rows)
+
+        // shortcuts and recent searches, below the card (or in its place)
+        val cardRows = if (rows == 0 || items.isEmpty()) 0 else if (items.size > COLUMNS) 2 else 1
+        BeforeSearching(model, colMod.then(if (columnWidth == null) Modifier.fillMaxWidth() else Modifier)
+            .padding(horizontal = DesignTokens.searchCardSide.dp)
+            .padding(top = DesignTokens.searchCardTop.dp + DesignTokens.searchCardHeight.dp * cardRows + if (cardRows > 0) DesignTokens.searchCardSide.dp else 0.dp)
+            .then(blockLayer), maxRows = if (cardRows > 1) 2 else 4)
+        if (rows == 0) return@Box // the user wants no suggested apps
 
         // Suggestions block as ONE layer; its height covers header + card, so blur/offset don't clip anything
         Box(
@@ -131,7 +140,7 @@ fun SearchOverlay(model: SearchHost, onLaunch: (AppEntry, Rect) -> Unit,
                 modifier = Modifier.weight(1f),
             )
             BasicText(stringResource(if (more) R.string.show_less else R.string.show_more), style = headerStyle(),
-                modifier = Modifier.clickable(noRipple, null) { io.github.janhurn9400.liquidy.data.AppSearch.setMoreApps(context, !more) })
+                modifier = Modifier.clickable(noRipple, null) { io.github.janhurn9400.liquidy.data.AppSearch.setSuggestionRows(context, if (more) 1 else 2) })
         }
 
         // card
@@ -170,7 +179,9 @@ private const val COLUMNS = 4 // IMG_3131: 4 suggestions per row
 
 /** Results view while typing [iPhone 10-11 17:10]: apps, calculator, contacts, settings, photos, files, suggestions (web). */
 @Composable
-private fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Boolean, launch: (AppEntry, Rect) -> Unit) {
+internal fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Boolean, launch: (AppEntry, Rect) -> Unit,
+    /** dp above the first section; "Search or Ask" has its field up there. */
+    top: Float = RESULTS_TOP) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val q = model.query
     val apps = model.searchResults(COLUMNS)
@@ -234,7 +245,7 @@ private fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Boo
     Column(
         colMod.then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
             .fillMaxSize()
-            .padding(top = RESULTS_TOP.dp, bottom = bottom)
+            .padding(top = top.dp, bottom = bottom)
             .nestedScroll(closeConn)
             .androidx_verticalScroll()
             .clickable(interactionSource = noRipple, indication = null) { },
@@ -294,6 +305,7 @@ private fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Boo
         // for a calculation only the "search for" row — Google's completions ("12*75") make no sense there
         (if (calc != null) web.take(1) else web).let { w -> w.forEachIndexed { i, sgg ->
             WebRow(q, sgg, i == w.lastIndex) {
+                io.github.janhurn9400.liquidy.data.AppSearch.remember(context, sgg)
                 io.github.janhurn9400.liquidy.data.UniversalSearch.searchWeb(context, sgg); model.closeSearch(animated = false)
             }
         } }
@@ -329,7 +341,7 @@ private fun headerStyle() = TextStyle(
 private fun fieldStyle() = TextStyle(fontFamily = Inter, fontSize = DesignTokens.searchFieldFontSize.value.sp, color = DesignTokens.searchTextColor)
 
 @Composable
-private fun SearchAppCell(app: AppEntry, onClick: (Rect) -> Unit) {
+internal fun SearchAppCell(app: AppEntry, onClick: (Rect) -> Unit) {
     val bounds = remember { arrayOf(Rect.Zero) }
     Column(
         Modifier

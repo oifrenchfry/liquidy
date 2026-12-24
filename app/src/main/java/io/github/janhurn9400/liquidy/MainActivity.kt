@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
                     m.customiseOpen -> m.closeCustomise()
                     m.settingsOpen -> m.closeSettings()
                     m.widgetPickerOpen -> { m.widgetPickerOpen = false; m.addingToStack = false }
-                    m.searchOpen -> m.closeSearch()
+                    m.searchOpen || m.askOpen -> m.closeSearch()
                     m.openCategory != null -> m.closeCategory()
                     m.libListActive -> m.closeLibList()
                     m.openFolder != null -> m.closeFolder()
@@ -129,7 +129,8 @@ class MainActivity : ComponentActivity() {
             val view = LocalView.current
             LaunchedEffect(apps) { apps?.let { homeModel.onAppsLoaded(it) } }
             LaunchedEffect(Unit) {
-                io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = { if (!homeModel.searchOpen) homeModel.openSearch() }
+                io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = { // a pull on the island while the home screen is up (phone style)
+                    if (!homeModel.searchOpen) homeModel.openAsk() }
                 homeModel.onAndroidWidgetRemoved = { widgetHost.delete(it) }
                 homeModel.androidWidgetOffersXl = { id -> widgetHost.info(id)?.let { io.github.janhurn9400.liquidy.ui.home.WIDGET_XL in widgetHost.iosSizes(it) } == true }
                 val appWidgets = io.github.janhurn9400.liquidy.ui.widgets.AppWidgets(this@MainActivity, widgetHost)
@@ -143,7 +144,7 @@ class MainActivity : ComponentActivity() {
             }
             // Compute the style layers (Dark/Clear/Tinted) only when needed
             LaunchedEffect(apps, io.github.janhurn9400.liquidy.design.IconAppearance.style) {
-                if (io.github.janhurn9400.liquidy.design.IconAppearance.style != io.github.janhurn9400.liquidy.design.IconStyle.Default) apps?.let { repository.ensureLayers(it) }
+                apps?.let { repository.ensureLayers(it) } // the symbols: every style draws them on glass
             }
             LaunchedEffect(Unit) { snapshotFlow { DebugOptions.demoPages.value }.collect { homeModel.checkDemoPages() } }
             // Home button: end edit mode, otherwise go to the first page (like iOS)
@@ -152,14 +153,18 @@ class MainActivity : ComponentActivity() {
                     when {
                         // Launcher settings behave like an app → the home gesture/button closes them (instead of an ×)
                         homeModel.settingsOpen -> homeModel.closeSettings()
+                        io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen ->
+                            io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen = false
                         homeModel.control?.open == true -> homeModel.control?.hide()
                         homeModel.notifications?.open == true -> homeModel.notifications?.hide()
-                        homeModel.searchOpen || homeModel.searchProgress.value > 0f -> homeModel.closeSearch()
+                        homeModel.searchOpen || homeModel.askOpen || homeModel.searchProgress.value > 0f -> homeModel.closeSearch()
                         homeModel.openFolder != null -> homeModel.closeFolder()
                         homeModel.openCategory != null -> homeModel.closeCategory()
                         homeModel.libListActive -> homeModel.closeLibList()
                         homeModel.editing -> homeModel.exitEdit()
-                        else -> pager.animateTo(0)
+                        // in its own coroutine: a touch that stops the spring cancels it, which would otherwise end this
+                        // collector and leave the Home button doing nothing until the launcher restarts
+                        else -> launch { pager.animateTo(0) }
                     }
                 }
             }
@@ -193,10 +198,10 @@ class MainActivity : ComponentActivity() {
             }
             // Search: dark background → light status bar icons [MEASURED] IMG_3131
             val welcomeActive = io.github.janhurn9400.liquidy.ui.welcome.WelcomeStore.active
-            LaunchedEffect(homeModel.searchOpen, DesignTokens.wallpaperIsDark, welcomeActive, homeModel.settingsOpen) {
+            LaunchedEffect(homeModel.searchOpen, homeModel.askOpen, DesignTokens.wallpaperIsDark, welcomeActive, homeModel.settingsOpen) {
                 // Settings: light background → dark icons
                 WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
-                    welcomeActive || homeModel.settingsOpen || (!homeModel.searchOpen && !DesignTokens.wallpaperIsDark)
+                    welcomeActive || homeModel.settingsOpen || (!homeModel.searchOpen && !homeModel.askOpen && !DesignTokens.wallpaperIsDark)
             }
             // Pages may disappear after editing → bring the pager back into a valid range
             LaunchedEffect(homeModel.pages.size) {
@@ -223,8 +228,8 @@ class MainActivity : ComponentActivity() {
                 val h = constraints.maxHeight
                 val colorful = DebugOptions.wallpaperStyle.value >= 0.5f
                 var wpSettings by remember { mutableStateOf(io.github.janhurn9400.liquidy.glass.WallpaperStore.load(this@MainActivity)) }
-                val fallback = remember(w, h) { Wallpaper.generate(w, h) }
-                var wallpaper by remember { mutableStateOf(fallback) }
+                // the stand-in until the first render; not held anywhere else, so it is freed once replaced (screen-sized)
+                var wallpaper by remember { mutableStateOf(Wallpaper.generate(w, h)) }
                 // Setting that [wallpaper] belongs to — after "Done" the finished draft image is taken over instead of re-rendering
                 var renderedFor by remember { mutableStateOf<io.github.janhurn9400.liquidy.glass.WallpaperSettings?>(null) }
                 LaunchedEffect(wpSettings, w, h, colorful) {
@@ -248,7 +253,11 @@ class MainActivity : ComponentActivity() {
                 // stand-in flashed before Android's wallpaper pixels were in)
                 var systemPixelsTried by remember { mutableStateOf(false) }
                 // With read access the Android image is always the only source (also for ones chosen in the picker — we set those as the Android image)
-                LaunchedEffect(systemWallpaperId, canReadSystemWallpaper, w, h, io.github.janhurn9400.liquidy.glass.GlassAlign.correction) {
+                // Not while Android shows our own picture: the copy would be screen-sized and unused. Then it counts as not
+                // tried, so that our image isn't drawn over another wallpaper before its pixels are in.
+                val ownShown = systemOurs && wpSettings.kind != io.github.janhurn9400.liquidy.glass.WallpaperKind.Pair
+                LaunchedEffect(systemWallpaperId, canReadSystemWallpaper, w, h, io.github.janhurn9400.liquidy.glass.GlassAlign.correction, ownShown, colorful) {
+                    if (ownShown && !colorful) { systemPixels = null; systemPixelsTried = false; return@LaunchedEffect }
                     systemPixels = if (colorful) null else io.github.janhurn9400.liquidy.glass.SystemWallpaper.read(this@MainActivity, w, h,
                         io.github.janhurn9400.liquidy.glass.GlassAlign.correction)
                     systemPixelsTried = true
@@ -256,11 +265,13 @@ class MainActivity : ComponentActivity() {
                 // Android draws its wallpaper itself behind our transparent window (so it's also right during the
                 // swipe-home gesture). For the glass/blur we need the same pixels: Android's crop + zoom is
                 // recomputed (glass/WallpaperCropModel) and applied to our copy.
-                val shownOurs = remember(wallpaper, w, h) { io.github.janhurn9400.liquidy.glass.WallpaperStore.asShownBySystem(this@MainActivity, wallpaper) }
+                val shownOurs = remember(wallpaper, w, h, ownShown) {
+                    if (ownShown) io.github.janhurn9400.liquidy.glass.WallpaperStore.asShownBySystem(this@MainActivity, wallpaper) else null
+                }
                 val homeWallpaper = when {
                     colorful -> wallpaper
                     // "Pair" already is Android's displayed crop → don't crop again
-                    systemOurs && wpSettings.kind != io.github.janhurn9400.liquidy.glass.WallpaperKind.Pair -> shownOurs
+                    shownOurs != null -> shownOurs
                     else -> systemPixels ?: wallpaper
                 }
                 // Draw ourselves only if we neither know nor may read Android's image (otherwise the glass wouldn't match)
@@ -580,7 +591,9 @@ class MainActivity : ComponentActivity() {
 
     /** adb shell am start -n io.github.janhurn9400.liquidy/.MainActivity --ez debug true */
     private fun handleDebugIntent(intent: Intent?) {
-        if (intent?.getBooleanExtra("debug", false) == true) DebugState.visible = true
+        // any app can send these, so only debug builds listen (on other builds: three-finger long press for the panel)
+        val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (debuggable && intent?.getBooleanExtra("debug", false) == true) DebugState.visible = true
         // adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME --ez welcome true
         // Test (debug build only): adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME --es testwp /sdcard/x.png [--es crop l,t,r,b]
         if (intent?.getBooleanExtra("teststack", false) == true && (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
@@ -664,7 +677,7 @@ class MainActivity : ComponentActivity() {
                 }.onFailure { android.util.Log.w("IosHome", "Test wallpaper: $it") }
             }.start()
         }
-        if (intent?.getBooleanExtra("welcome", false) == true) {
+        if (debuggable && intent?.getBooleanExtra("welcome", false) == true) {
             getSharedPreferences("welcome", MODE_PRIVATE).edit().putBoolean("done", false).commit()
             intent.removeExtra("welcome"); recreate()
         }

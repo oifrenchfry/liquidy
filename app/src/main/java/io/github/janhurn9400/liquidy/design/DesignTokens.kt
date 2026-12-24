@@ -302,11 +302,12 @@ object DesignTokens {
     val ctxText = Color(0xFFFDFAFB)
 
     // ── Delete dialog (T-ALERT) [ESTIMATED] iOS 26/27 alert style ─────────────────────
-    val alertWidth = dpToken("T-ALERT.w", "Dialog width", "Dialog", 300f, 240f, 360f)
+    // width, padding, button height and gap measured on the filmed shake alert (RESEARCH "Shake alert"), ±4 pt
+    val alertWidth = dpToken("T-ALERT.w", "Dialog width", "Dialog", 270f, 240f, 360f)
     val alertCorner = dpToken("T-ALERT.r", "Dialog corner radius", "Dialog", 34f, 10f, 50f)
-    val alertPadding = dpToken("T-ALERT.pad", "Dialog padding", "Dialog", 20f, 8f, 32f)
-    val alertButtonHeight = dpToken("T-ALERT.btnH", "Dialog button height", "Dialog", 48f, 36f, 60f)
-    val alertButtonGap = dpToken("T-ALERT.gap", "Dialog button gap", "Dialog", 8f, 0f, 16f)
+    val alertPadding = dpToken("T-ALERT.pad", "Dialog padding", "Dialog", 14f, 8f, 32f)
+    val alertButtonHeight = dpToken("T-ALERT.btnH", "Dialog button height", "Dialog", 42f, 36f, 60f)
+    val alertButtonGap = dpToken("T-ALERT.gap", "Dialog button gap", "Dialog", 7f, 0f, 16f)
     val alertTitleSize = tunable("T-ALERT.title", "Dialog title size", "Dialog", 17f, 12f, 22f, "sp")
     val alertBodySize = tunable("T-ALERT.body", "Dialog text size", "Dialog", 14f, 10f, 18f, "sp")
     val alertScrim = tunable("T-ALERT.scrim", "Dialog dimming", "Dialog", 0.2f, 0f, 0.6f)
@@ -400,6 +401,36 @@ object DesignTokens {
     const val TINT_ICON_GAIN = 1.3f
     const val TINT_ICON_FLOOR = 0.35f
 
+    // ── Liquid Glass on app icons (T-ICON-GLASS) [ESTIMATED] after published descriptions of iOS 27 (sharper layers,
+    // highlights along the top and bottom edges; edge ≈ 1–1.5 pt and near-black Dark plates from a filmed phone, youtu.be/GngAGGNcT7U); widths and offsets are shares of the icon's edge
+    const val ICON_GLASS_PX = 256          // the overlay is drawn once at this size
+    const val ICON_GLASS_EDGE_W = 0.018f
+    const val ICON_GLASS_EDGE_TOP = 0.85f
+    const val ICON_GLASS_EDGE_SIDE = 0.16f
+    const val ICON_GLASS_EDGE_BOTTOM = 0.55f
+    const val ICON_GLASS_LEAN = 0.35f      // the light comes a little from the left
+    const val ICON_GLASS_GLOW = 0.3f
+    const val ICON_GLASS_GLOW_W = 0.05f
+    const val ICON_GLASS_DOME = 0.1f
+    const val WIDGET_GLASS_PIECE = 1.7f    // corner piece of the widget edge, × corner radius (the curve ends inside it)
+    const val WIDGET_GLASS_DOME = 0.06f
+    const val ICON_DEPTH_SHADOW = 0.3f     // motif above its plate: shadow strength, softness, drop
+    const val ICON_DEPTH_BLUR = 0.03f
+    const val ICON_DEPTH_DROP = 0.022f
+    const val ICON_DEPTH_EDGE = 0.55f      // light along the motif's upper edges
+    const val ICON_DEPTH_EDGE_W = 0.012f
+    // glass under icons and widgets (the folder's glass plus this) [ESTIMATED]
+    const val GLASS_ICON_DARK = 0.5f       // black on the glass in the Dark style
+    const val WIDGET_BUTTON_REACH = 13f    // dp from a symbol's pixel to the fill of the button around it
+    const val GLASS_PLATE_WASH = 0.82f     // an icon with a white symbol: its plate colour over the glass …
+    const val GLASS_PLATE_WASH_DARK = 0.5f // … and in the Dark style
+    const val GLASS_TINT_WASH = 0.7f       // tint colour over the glass, Tinted Light
+    const val GLASS_MINI_FILL = 0.16f      // tiny icons in folders and library tiles: a flat film instead of glass
+    const val GLASS_WIDGET_BLACK = 0.22f   // widgets: a bit darker and more frosted than icons, so text stays readable
+    const val ICON_GLYPH_BOTTOM = 0.82f    // opacity of a one-colour motif at its lower end
+    const val ICON_CLEAR_DARK_TINT = 0.22f // Clear icons: less black than the widgets' glass, with a little milk
+    const val ICON_CLEAR_DARK_MILK = 0.07f
+
     // ── Object rim (T-OBJ-RIM): light edge of icons and widgets [MEASURED] user iPhone 10-18 (2.29 px/pt): plate 43 → edge
     // 102 (white α ≈ 0.28) on the top/bottom hairline, then +14/+9/+5 inwards (glow α ≈ 0.07); sides almost none
     val objectRimLine = tunable("T-OBJ-RIM.line", "Icon/widget rim: light line", "Icon", 0.3f, 0f, 1f)
@@ -460,6 +491,28 @@ object AboutLayout {
 }
 
 object CcLayout {
+    // timer panel (RESEARCH "Timer ruler and large connectivity"), measured on a filmed phone, ±2 pt
+    const val TIMER_SIDE = 11f        // gap to the screen edges, like the expanded island
+    const val TIMER_MAX_W = 408f
+    const val TIMER_H = 158f
+    const val TIMER_CORNER = 44f
+    const val TIMER_NUMBERS_Y = 43f   // centre of the minute numbers
+    const val TIMER_TICKS_TOP = 57f
+    const val TIMER_TICKS_H = 29f
+    const val TIMER_TICK_W = 3.5f
+    const val TIMER_PITCH = 8.8f      // one minute
+    const val TIMER_POINTER_Y = 92f
+    const val TIMER_POINTER = 10f
+    const val TIMER_ROW_Y = 122f      // centre of "Start Timer" and the time
+    const val TIMER_INSET = 25f
+    const val TIMER_BUTTON_H = 36f
+    const val TIMER_TIME_SP = 38f
+    const val TIMER_DEFAULT = 15      // minutes on first opening
+    const val TIMER_MAX = 180         // [ESTIMATED]
+    // connectivity at 4 × 4: two columns of four capsules
+    const val WIDE_PAD = 10f
+    const val WIDE_GAP = 8f
+    const val WIDE_ICON = 36f
     // page springs (page + per-row followers, in pages) settle below this: ≈ 0.25 pt on a 490 pt page, not visible
     const val PAGE_SETTLE = 0.0005f
     // compact connectivity: four small circles in the bottom-right quarter
@@ -534,6 +587,7 @@ object CcLayout {
     const val PAGE_DOTS_OUT = 14f
     const val PAGE_DOT_TOUCH = 28f
     const val PAGE_DOT_OFF = 0.35f
+    const val PAGE_GLYPH = 13f // heart / note / antenna in place of a dot [MEASURED] review video 6:28, filmed phone, ±2
     const val EDIT_SLOT_ALPHA = 0.12f
     // an empty slot under the module being resized fades out only late: from this share of it covered until fully
     // covered (user 11-26 on the original: "fade out, quite at the end") [ESTIMATED]
@@ -748,8 +802,8 @@ object NcLayout {
     val clockHMinScale = tunable("T-NC.clockHMin", "Clock handle: lowest height (× normal)", "Notification Center", 0.38f, 0.2f, 1f)
     val clockHMaxScale = tunable("T-NC.clockHMax", "Clock handle: highest height (× normal)", "Notification Center", 1.32f, 1f, 1.8f)
     val clockHandleNarrow = tunable("T-NC.clockNarrow", "Clock handle: width lost at the lowest", "Notification Center", 0.02f, 0f, 0.3f)
-    // Compact clock (iOS 27, Font & Colour › button at the top right): time beside the date in one row, as tall as the date
-    val compactGap = tunable("T-NC.compactGap", "Compact clock: gap date – time", "Notification Center", 8f, 2f, 30f, "pt") // [ESTIMATED]
+    // Compact clock (iOS 27, Font & Colour › button at the top right): time before the date in one row, as tall as the date
+    val compactGap = tunable("T-NC.compactGap", "Compact clock: gap time – date", "Notification Center", 20f, 2f, 30f, "pt") // [MEASURED] filmed phone, ±3
     val editDateTop = tunable("T-NC.editDateTop", "Edit: date cap top", "Notification Center", 74f, 40f, 200f, "pt") // [MEASURED] 21.0 vs 50.0 s
     val controlDot = tunable("T-NC.controlDot", "Controls gallery: control size", "Notification Center", 60f, 40f, 80f, "pt") // [MEASURED] 161 s
     val header = tunable("T-NC.header", "Expanded stack: app name size", "Notification Center", 21f, 14f, 30f, "sp")
@@ -808,7 +862,37 @@ object VolLayout {
  * T-ISLAND — Dynamic Island. Compact / minimal / expanded sizes [SOURCED] Apple's design guidelines for Live Activities
  * (393 × 852 pt screens, fetched 2026-12-23); the rest [ESTIMATED] until compared with a recording.
  */
+/** "Search or Ask" (RESEARCH "Search or Ask"), measured on a filmed phone, ±3 pt. */
+object AskLayout {
+    const val TOP = 11f            // like the island
+    const val SIDE = 8f
+    const val FIELD_H = 97f        // the upper part stays free for the camera
+    const val FIELD_TEXT_Y = 55f   // centre of the text row from the top of the field
+    const val FIELD_CORNER = 44f
+    const val FIELD_INSET = 34f
+    const val FIELD_TEXT_SP = 20f
+    const val MIC = 22f
+    const val MIC_GAP = 12f        // [ESTIMATED] between the typed text and the mic
+    const val FROM_W = 126f        // it grows out of the island's size
+    const val FROM_H = 37f
+    const val GAP = 15f
+    const val CARD_PAD = 24f       // above and below a row of suggestions
+    const val CARD_ROW_GAP = 14f
+    const val CARD_CORNER = 32f
+    const val SWIPE_CLOSE = 48f
+    const val DARK = 0.55f         // [ESTIMATED] how dark the glass is
+    const val BLUR = 8f            // [ESTIMATED]
+    const val RESULTS_DIM = 0.82f  // [ESTIMATED] behind the results while typing
+    /** The top-edge pull opens it when it starts within this share of the width around the middle. */
+    const val ZONE_SHARE = 0.34f
+}
+
 object IslandLayout {
+    // Banner arriving (RESEARCH "Banner arrival", M-BANNER.appear): size it starts at, point it grows from, blur it sharpens from
+    const val BANNER_FROM = 0.2f       // [MEASURED]
+    const val BANNER_PIVOT_X = 0.09f   // [MEASURED] share of the width; vertically it grows from the middle
+    const val BANNER_BLUR = 12f        // [ESTIMATED]
+
     val top = tunable("T-ISLAND.top", "Island: top (no camera in the middle)", "Dynamic Island", 11f, 0f, 40f, "pt")
     val height = tunable("T-ISLAND.h", "Island: height", "Dynamic Island", 36.67f, 24f, 60f, "pt")           // [SOURCED]
     val idle = tunable("T-ISLAND.idle", "Island: width without activity", "Dynamic Island", 126f, 30f, 200f, "pt")
@@ -904,6 +988,7 @@ object ShortcutsWidgetLayout {
     val background = Color(0xFF1C1C1E)
     val tiles = listOf(Color(0xFFFF6B6B) to Color(0xFFE5484D), Color(0xFF5AA9FF) to Color(0xFF2F7CF6), Color(0xFF4CD4A8) to Color(0xFF1FA67A),
         Color(0xFFFFB340) to Color(0xFFF08A00), Color(0xFFB98CFF) to Color(0xFF8A55E6), Color(0xFFFF85B8) to Color(0xFFE2508C))
+    val glassTile = Color.White.copy(alpha = 0.16f)   // tiles in the Clear and Tinted icon styles
     const val pad = 11f
     const val gap = 8f
     const val corner = 16f

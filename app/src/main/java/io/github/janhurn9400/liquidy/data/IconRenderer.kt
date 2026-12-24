@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import io.github.janhurn9400.liquidy.glass.IconGlass
 import androidx.compose.ui.graphics.asImageBitmap
 
 /**
@@ -15,7 +17,12 @@ import androidx.compose.ui.graphics.asImageBitmap
  * so T-ICON-R stays live-adjustable in the debug panel.
  * Legacy icons: white background, icon centred at 80 %.
  */
-class IconLayers(val glyph: ImageBitmap, val mono: ImageBitmap)
+/** [mono] is only the source of [monoGlass] and is not kept: one bitmap less per installed app. */
+class IconLayers(val glyph: ImageBitmap, mono: ImageBitmap) {
+    /** Liquid Glass depth, computed with the layers (off the main thread): see [IconGlass]. */
+    val shadow: ImageBitmap = IconGlass.shadow(glyph.asAndroidBitmap()).frozen().asImageBitmap()
+    val monoGlass: ImageBitmap = IconGlass.translucent(mono.asAndroidBitmap()).frozen().asImageBitmap()
+}
 
 object IconRenderer {
     private const val FOREGROUND_MIN = 0.02f    // share of the icon [ESTIMATED]
@@ -40,9 +47,12 @@ object IconRenderer {
             drawable.draw(canvas)
         } else if (drawable is AdaptiveIconDrawable) {
             val inset = (sizePx * 0.25f).toInt()
-            listOfNotNull(drawable.background, drawable.foreground).forEach { layer ->
-                layer.setBounds(-inset, -inset, sizePx + inset, sizePx + inset)
-                layer.draw(canvas)
+            listOfNotNull(drawable.background, drawable.foreground).forEach { it.setBounds(-inset, -inset, sizePx + inset, sizePx + inset) }
+            drawable.background?.draw(canvas)
+            drawable.foreground?.let { layer ->
+                val motif = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888).also { layer.draw(Canvas(it)) }
+                // a foreground that is a plate or picture itself has nothing to lift off
+                if (coverage(motif) in FOREGROUND_MIN..FOREGROUND_PLATE) IconGlass.drawRaised(canvas, motif) else canvas.drawBitmap(motif, 0f, 0f, null)
             }
         } else {
             canvas.drawColor(android.graphics.Color.WHITE)
@@ -57,10 +67,10 @@ object IconRenderer {
     /**
      * Layers for the iOS icon styles (Dark/Clear/Tinted, recording7):
      *  - [IconLayers.glyph]: motif in original colours without the background plate (Dark = colourful motif on black),
-     *  - [IconLayers.mono]: monochrome mask (monochrome layer from API 33, otherwise from [glyph]) for Clear/Tinted.
+     *  - `mono`: monochrome mask (monochrome layer from API 33, otherwise from [glyph]) for Clear/Tinted.
      * Same geometry as [render] (layer 1.5× of the icon), so the motifs sit congruently.
      */
-    fun layers(drawable: Drawable, sizePx: Int, fullBleed: Boolean = false): IconLayers {
+    fun layers(drawable: Drawable, sizePx: Int, fullBleed: Boolean = false): Pair<ImageBitmap, ImageBitmap> {
         // The plate is removed at GLYPH_SUPERSAMPLE× resolution and the result is box-filtered down in 2:1 steps —
         // anti-aliased motif edges instead of the pixel steps a per-pixel decision leaves at icon size.
         val big = sizePx * GLYPH_SUPERSAMPLE
@@ -98,7 +108,7 @@ object IconRenderer {
         Canvas(mono).drawColor(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
         // no layer of its own: brighter parts more opaque, so a motif of several colours doesn't become one flat shape
         if (monoLayer == null && !contrastTile(mono, glyph)) shadeByBrightness(mono, glyph)
-        return IconLayers(glyph.frozen().asImageBitmap(), mono.frozen().asImageBitmap())
+        return glyph.frozen().asImageBitmap() to mono.frozen().asImageBitmap() // glyph, mono
     }
 
     /**

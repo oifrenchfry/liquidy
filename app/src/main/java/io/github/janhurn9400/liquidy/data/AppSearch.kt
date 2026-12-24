@@ -13,9 +13,29 @@ object AppSearch {
     /** Apps (AppEntry.key) that search neither finds nor suggests. */
     var excluded by mutableStateOf<Set<String>>(emptySet())
         private set
-    /** Two rows of suggested apps instead of one ("Show More"). */
-    var moreApps by mutableStateOf(false)
+    /** Rows of suggested apps before anything is typed: 0 = don't suggest, 1, 2 ("Show More"). */
+    var suggestionRows by mutableStateOf(1)
         private set
+    /** Before anything is typed: things the suggested apps can do directly, and the last searches. Both off, like the original. */
+    var suggestShortcuts by mutableStateOf(false)
+        private set
+    var showRecent by mutableStateOf(false)
+        private set
+    /** Last searches, newest first; only kept while [showRecent] is on. */
+    var recent by mutableStateOf<List<String>>(emptyList())
+        private set
+    private const val MAX_RECENT = 4
+    /** Web search engines, the original's choice. [suggest] answers in the OpenSearch format; null = no suggestions. */
+    enum class Engine(val label: String, val search: String, val suggest: String?) {
+        Google("Google", "https://www.google.com/search?q=", "https://suggestqueries.google.com/complete/search?client=firefox&q="),
+        Yahoo("Yahoo", "https://search.yahoo.com/search?p=", null),
+        Bing("Bing", "https://www.bing.com/search?q=", "https://api.bing.com/osjson.aspx?query="),
+        DuckDuckGo("DuckDuckGo", "https://duckduckgo.com/?q=", "https://duckduckgo.com/ac/?type=list&q="),
+        Ecosia("Ecosia", "https://www.ecosia.org/search?q=", "https://ac.ecosia.org/autocomplete?type=list&q="),
+    }
+    var engine by mutableStateOf(Engine.Google)
+        private set
+
     /** App that answers questions; null = search only. */
     var assistant by mutableStateOf<String?>(null)
         private set
@@ -27,8 +47,12 @@ object AppSearch {
         if (loaded) return
         loaded = true
         excluded = prefs(c).getStringSet("excluded", emptySet()).orEmpty().toSet()
-        moreApps = prefs(c).getBoolean("moreApps", false)
+        suggestionRows = prefs(c).getInt("rows", if (prefs(c).getBoolean("moreApps", false)) 2 else 1)
         assistant = prefs(c).getString("assistant", null)
+        engine = Engine.entries.firstOrNull { it.name == prefs(c).getString("engine", null) } ?: Engine.Google
+        suggestShortcuts = prefs(c).getBoolean("suggestShortcuts", false)
+        showRecent = prefs(c).getBoolean("showRecent", false)
+        recent = prefs(c).getString("recent", null)?.split('\n').orEmpty()
     }
 
     fun setShown(c: Context, key: String, shown: Boolean) {
@@ -36,8 +60,25 @@ object AppSearch {
         prefs(c).edit().putStringSet("excluded", excluded).apply()
     }
 
-    fun setMoreApps(c: Context, on: Boolean) { moreApps = on; prefs(c).edit().putBoolean("moreApps", on).apply() }
+    fun setSuggestionRows(c: Context, rows: Int) { suggestionRows = rows; prefs(c).edit().putInt("rows", rows).apply() }
     fun setAssistant(c: Context, pkg: String?) { assistant = pkg; prefs(c).edit().putString("assistant", pkg).apply() }
+
+    fun setEngine(c: Context, e: Engine) { engine = e; prefs(c).edit().putString("engine", e.name).apply() }
+    fun setSuggestShortcuts(c: Context, on: Boolean) { suggestShortcuts = on; prefs(c).edit().putBoolean("suggestShortcuts", on).apply() }
+
+    /** Turning it off also forgets what was kept. */
+    fun setShowRecent(c: Context, on: Boolean) {
+        showRecent = on
+        if (!on) recent = emptyList()
+        prefs(c).edit().putBoolean("showRecent", on).apply { if (!on) remove("recent") }.apply()
+    }
+
+    fun remember(c: Context, query: String) {
+        val q = query.trim().replace('\n', ' ')
+        if (!showRecent || q.isEmpty()) return
+        recent = (listOf(q) + recent.filterNot { it.equals(q, ignoreCase = true) }).take(MAX_RECENT)
+        prefs(c).edit().putString("recent", recent.joinToString("\n")).apply()
+    }
 
     // ── Apps ─────────────────────────────────────────────────────────────────────
     fun match(apps: Collection<AppEntry>, query: String, count: Int): List<AppEntry> {

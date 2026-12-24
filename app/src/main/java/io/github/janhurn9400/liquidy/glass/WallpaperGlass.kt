@@ -1,6 +1,7 @@
 package io.github.janhurn9400.liquidy.glass
 
 import android.graphics.BitmapShader
+import android.graphics.Matrix as AndroidMatrix
 import android.graphics.BlurMaskFilter
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -117,10 +118,12 @@ fun WallpaperGlass(
                 // this, that invalidation re-recorded the WHOLE parent layer (home page: all icons, labels, widgets) on
                 // the main thread every frame, e.g. while pulling down search
                 .graphicsLayer()
-                .drawBehind {
-                    val c = glass.coords ?: return@drawBehind
-                    if (!c.isAttached) return@drawBehind
+                .drawWithCache {
+                    // the outline is a path: built per size, not on every frame a page or list moves
                     val outline = shape.createOutline(size, layoutDirection, this)
+                    onDrawBehind {
+                    val c = glass.coords ?: return@onDrawBehind
+                    if (!c.isAttached) return@onDrawBehind
                     val shader = glass.shader(wallpaper, frosted ?: wallpaper, soft, softAmount())
                     glass.setUniforms(this, c, shape, thickness, tinted, refraction)
                     // live wallpaper: no readable pixels → clear glass (real wallpaper shows through; tint + rim only)
@@ -128,6 +131,7 @@ fun WallpaperGlass(
                     // tints and the light rim are computed in the same shader (one draw, no masks, no layers)
                     glass.setSurface(this, black, whiteTint, veil, grey, if (refraction) rimAlpha ?: DesignTokens.glassRimHighlight.value else 0f)
                     drawOutline(outline, ShaderBrush(shader))
+                    }
                 }
         )
         content()
@@ -160,8 +164,9 @@ private class FastGlassState {
         val key = Triple(wallpaper, base, soft)
         if (SharedGlassShaders.inputs != key) {
             SharedGlassShaders.inputs = key
-            fill.setInputShader("wall", bitmapShader(base))
-            fill.setInputShader("soft", bitmapShader(soft ?: base))
+            // the blurred pictures may be smaller than the wallpaper: stretched to its size
+            fill.setInputShader("wall", bitmapShader(base, wallpaper))
+            fill.setInputShader("soft", bitmapShader(soft ?: base, wallpaper))
         }
         fill.setFloatUniform("softMix", if (soft != null) softAmount.coerceIn(0f, 1f) else 0f)
         return fill
@@ -207,7 +212,13 @@ private class FastGlassState {
         fill.setFloatUniform("lightFalloff", DesignTokens.glassLightFalloff.value)
     }
 
-    private fun bitmapShader(b: ImageBitmap) = BitmapShader(GpuBitmaps.of(b), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    private fun bitmapShader(b: ImageBitmap, over: ImageBitmap) =
+        BitmapShader(GpuBitmaps.of(b), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            if (b.width != over.width || b.height != over.height) {
+                setLocalMatrix(AndroidMatrix().apply { setScale(over.width.toFloat() / b.width, over.height.toFloat() / b.height) })
+                filterMode = BitmapShader.FILTER_MODE_LINEAR // a shader input is sampled nearest otherwise: blocky
+            }
+        }
 }
 
 /**
@@ -259,7 +270,7 @@ private object FrostCache {
     fun get(w: ImageBitmap, r: Float): ImageBitmap? = if (r <= 0f) null else synchronized(map) { map[w to r] }
     suspend fun compute(w: ImageBitmap, r: Float): ImageBitmap {
         get(w, r)?.let { return it }
-        val b = WallpaperRenderer.softBlur(w, r)
+        val b = WallpaperRenderer.softBlur(w, r, fullSize = false)
         synchronized(map) {
             map.keys.removeAll { it.first !== w } // old wallpaper
             map[w to r] = b

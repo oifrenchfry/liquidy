@@ -244,7 +244,7 @@
     <string name="search_suggestions">Suggestions</string>
     <string name="settings_sec_search">Search</string>
     <string name="settings_web_suggest">Web Suggestions</string>
-    <string name="settings_web_suggest_footer">Shows Google suggestions while you type. What you type is sent to Google for this; everything else stays on your device.</string>
+    <string name="settings_web_suggest_footer">Shows your search engine\'s suggestions while you type. What you type is sent to it for this. Off, nothing is sent until you tap a web result.</string>
     <string name="search_settings">Settings</string>
     <string name="search_photos">Photos</string>
     <string name="search_files">Files</string>
@@ -661,4 +661,24 @@
     <string name="widget_contacts_desc">Your favourite people.</string>
     <string name="widget_contacts_empty">Star contacts to see them here</string>
     <string name="widget_contacts_permission">Tap to allow access to contacts</string>
+    <string name="undo_move_app">Undo Move App</string>
+    <string name="undo_move_widget">Undo Move Widget</string>
+    <string name="redo_move_app">Redo Move App</string>
+    <string name="redo_move_widget">Redo Move Widget</string>
+    <string name="redo">Redo</string>
+    <string name="undo">Undo</string>
+    <string name="cc_timer_start">Start Timer</string>
+    <string name="settings_search_before">Before Searching</string>
+    <string name="settings_search_four">Suggest 4 Apps</string>
+    <string name="settings_search_eight">Suggest 8 Apps</string>
+    <string name="settings_search_none">Don’t Suggest</string>
+    <string name="settings_search_shortcuts">Suggest App Shortcuts</string>
+    <string name="settings_search_recent">Show Recent Searches</string>
+    <string name="settings_sec_lock">Lock Screen</string>
+    <string name="settings_lock_wake">Show on Wake</string>
+    <string name="settings_lock_previews">Show Previews While Locked</string>
+    <string name="settings_lock_footer">When the screen wakes, Liquidy\'s Lock Screen stands in front of Android\'s. Swipe up to unlock with your PIN or fingerprint as usual. Without previews, notifications only show their app.</string>
+    <string name="settings_search_engine">Search Engine</string>
+    <string name="widget_month">Month</string>
+    <string name="widget_month_desc">The month at a glance, with this week marked.</string>
 </resources>

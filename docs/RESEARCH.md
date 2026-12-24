@@ -217,7 +217,8 @@ Done by measurement: model/dimensions ✔ · pill exists in iOS 27 ✔ · tap fe
 
 Still open:
 - [ ] iOS 27 extra-large widgets: a screenshot of Weather "Forecast", Calendar "List" and Reminders "List" at 4 × 6 (ours are [ESTIMATED]); where do the icons go when a widget on a full page is made extra large?
-- [ ] iOS 27 compact clock: is the time left or right of the date (ours: right), the gap between them (T-NC.compactGap), and does it glide or jump when toggled?
+- [ ] iOS 27 compact clock: does it glide or jump when toggled? (Order and gap are settled: the time is **left** of the
+  date, about 20 pt apart [MEASURED], review video 1:32.)
 - [ ] iPhone **17 Pro** or **16 Pro**? (dimensions identical — documentation only)
 - [ ] Tap an icon and **drag the finger away** (without launching the app): does the darkening fade back softly or jump?
 - [ ] How long do you have to press an icon / empty area for edit mode? (feel: ~0.5 s or ~1 s?)
@@ -400,7 +401,16 @@ Code: `data/LiveActivities.kt` (what runs), `ui/island/IslandOverlay.kt`, `Activ
 - Banners need Android's pop-ups off (`heads_up_notifications_enabled` = 0; sound stays): WRITE_SECURE_SETTINGS, root or Shizuku. Restored
   when banners are turned off or the service stops; someone who had pop-ups off before keeps them off. If Liquidy is uninstalled
   or killed for good while banners are on, the setting stays: `adb shell settings put global heads_up_notifications_enabled 1`.
-- Please check on the iPhone: pill size and spring when expanding, the split of the second activity, banner timing.
+- **Banner arrival** [MEASURED]: from an iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 5:36.8 to 5:37.1, filmed phone,
+  30 fps). The banner does not drop from the top: it starts at about a fifth of its size near its left end, faint and blurred,
+  and grows into place in about 0.3 s without overshoot (width 19 / 39 / 61 / 82 / 92 / 100 % after 1 / 3 / 4 / 6 / 7 / 9 frames).
+  The vertical centre stays put. The blur radius is [ESTIMATED]; how it leaves is not shown in the video.
+- Please check on the iPhone: pill size and spring when expanding, the split of the second activity, how long a banner stays and how it leaves.
+
+## Undo and redo of moves (2026-12-23, not yet tried on a phone)
+Code: `ui/home/LayoutHistory.kt`, `data/ShakeDetector.kt`. From the same review video (3:55 to 4:20): shaking while editing offers
+Undo, Redo and Cancel, and it now goes back more than one step. Only moves can be taken back (dock and folders included);
+removing, adding or resizing something starts the history again. Shake strength is [ESTIMATED].
 
 ### Control Center opening — user's iPhone recording 2026-11-29
 
@@ -756,3 +766,69 @@ All dimensions and colours are [ESTIMATED] (design/DesignTokens.kt); nothing was
 Data: Stocks from Yahoo Finance's public chart and search endpoints (no key, unofficial, may change), News from the
 Google News RSS feed of the device's language and country, Contacts from the starred entries of the address book.
 Own widgets sit under the home screen's gesture layer, so their tappable parts register in `ui/widgets/WidgetTaps`.
+- Removing a widget right after adding it (nothing moved since) restores the pages, so apps it pushed to the next page come back. A choice for this launcher; not measured on the original.
+
+## Timer ruler and large connectivity (2026-12-24, not yet tried on a phone)
+From the iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 6:00 to 6:55; a filmed phone, so ±2 pt).
+- **Timer** [MEASURED]: tapping the control opens a black panel at the top: minute ticks 8.8 pt apart under a fixed pointer,
+  numbers every 5, ticks up to the chosen minute bright and the rest dim, "Start Timer" left and the time right. Holding the
+  control still offers the presets. Springs, flick distance, the range up to 180 minutes: [ESTIMATED]. Code: `TimerPanel.kt`.
+- **Connectivity 4 × 4** [MEASURED]: in edit mode it resizes to two columns of four capsules inside the grid. Ours holds the
+  same eight switches as the expanded panel. Code: `ConnectivityWide`.
+
+## Search or Ask (2026-12-24, not yet tried on a phone)
+From the iOS 27 review video (youtube.com/watch?v=GngAGGNcT7U, 9:08 to 9:40; a filmed phone, so ±3 pt). Code: `ui/search/AskPanel.kt`.
+- Pulling down from the top **middle** no longer brings the Notification Center: a dark glass field grows out of the island,
+  the suggested apps sit in a card below it, the keyboard is up, and the home screen stays sharp behind. Top left still opens
+  the Notification Center and top right the Control Center. Phone style only. [MEASURED] sizes and timing.
+- The results while typing are the ones of search, on a dimmed background: the video does not show them. [ESTIMATED]
+- Swipe down lower on the home screen is still search.
+
+## Battery symbol (2026-12-24, not yet tried on a phone)
+From the iOS 27 review video at 4:43 (old and new side by side, percentage off): the outline with a smaller fill inside is
+gone. The symbol is one solid capsule whose charged share is opaque. [MEASURED] shape; the faint empty part (40 %) is [ESTIMATED]
+because the filmed phone was at 91 %. Own status bar only (`IosStatusBar`).
+
+Also from the video (7:25): the reception bars have fully round ends, a gap of a good half bar and heights of
+0.39 / 0.56 / 0.75 / 1. [MEASURED] on the Control Center's cellular tile; the status rows, the tile glyph and the island's
+battery use the same shapes.
+
+Before Searching (video 9:35 to 10:05) also has "Suggest App Shortcuts" and "Show Recent Searches", both off on the new
+phone. Built in `ui/search/BeforeSearching.kt`; where the rows sit is [ESTIMATED], the video does not show them switched on.
+
+## Lock screen on wake (2026-12-24, not yet tried on a phone)
+
+Settings › Appearance "Show on Wake" (off by default, needs the accessibility service and the Notification Center). At
+screen off the service starts `ui/lock/LockScreenActivity` (showWhenLocked), which shows the Notification Center already
+down. Android keeps the lock: swipe up = `requestDismissKeyguard`. While locked (`data/LockScreen`): no card actions,
+replies or editing; opening anything asks to unlock first; the camera is Android's secure camera; only the flashlight
+switches. Without "Show Previews While Locked" (default) notifications show only their app, calendar / reminders / notes /
+screen time widgets only their name; VISIBILITY_SECRET notifications never show. Skipped during calls.
+
+## Shake alert (2026-12-24, not yet tried on a phone)
+Video 4:19 to 4:23, a filmed phone (±4 pt): card ≈ 270 pt wide, capsules ≈ 42 pt high with 7 pt between them, 14 pt side
+padding; the lone title is in the regular weight, about 30 pt below the card's top. [MEASURED] These are the `T-ALERT` sizes, so
+the delete dialogs follow. The title names the thing moved ("Undo Move App" / "Undo Move Widget"). With only one way to go
+the alert is "Cancel | Undo" side by side (4:08); once a redo exists too, the three capsules are stacked.
+
+## Search engine choice (2026-12-24, not yet tried on a phone)
+
+Settings › Search: Google (default), Yahoo, Bing, DuckDuckGo, Ecosia, the original's list as remembered (not checked
+against a source). Web rows and, when switched on, suggestions go only to the chosen engine; Yahoo has no suggestions.
+
+A countdown that has just been started opens the island by itself for ≈ 3.5 s (pause and X on the left, time on the right),
+then it collapses (review video 6:22 to 6:28, `M-ISLAND.started`). [MEASURED] ±1 s.
+
+## Liquid Glass settings preview (2026-12-24)
+From the review video at 27:28: a light card with title, subtitle and text on top and the picture below, the round button and
+search field lying on the picture (≈ 40 pt high). [MEASURED] on a filmed phone, ±4 pt.
+
+## Month calendar widget (2026-12-24, not yet tried on a phone)
+
+`ui/widgets/MonthWidget.kt`: month and year in red, the current week on a band, today in a red circle; medium and large
+have arrows, a tap on the title returns to this month. From the original's video (youtube GngAGGNcT7U, ~3:10), sizes
+estimated.
+## Control Center page indicator (2026-12-24)
+Review video around 6:28: in place of plain dots, a heart marks the first page and an antenna the page with the large
+connectivity module; a note for the big player's page is the original's usual sign [ESTIMATED, not seen in this video].
+Glyphs ≈ 13 pt (`T-CC.PAGE_GLYPH`). [MEASURED] on a filmed phone, ±2 pt.

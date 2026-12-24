@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +67,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import io.github.janhurn9400.liquidy.ui.home.batteryCapsule
+import io.github.janhurn9400.liquidy.ui.home.signalBars
 import io.github.janhurn9400.liquidy.glass.stretch
 import io.github.janhurn9400.liquidy.glass.drawGlassGlow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -233,6 +236,7 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
     override fun hide(velocity: Float) {
         open = false
         menu = null
+        if (timerOpen) closeTimer()
         revealTo(false, closing = true)
         unfoldTo(false)
         // edit chrome (− badges, gallery) fades with the closing sheet instead of popping off while it still moves
@@ -249,12 +253,21 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
         releaseFollow(velocity)
     }
 
+    /** The timer ruler at the top (M-CC-TIMER). */
+    var timerOpen by mutableStateOf(false)
+        private set
+    val timerShown = Animatable(0f)
+    val timerMinutes = Animatable(CcLayout.TIMER_DEFAULT.toFloat())
+    fun openTimer() { timerOpen = true; scope.launch { timerShown.animateTo(1f, Motion.ccTimer.spec()) } }
+    fun closeTimer() { timerOpen = false; scope.launch { timerShown.animateTo(0f, Motion.ccTimer.spec()) } }
+
     /** The options a held control offers ([CcMenu]). */
     var menu by mutableStateOf<CcMenu?>(null)
 
     /** Back/home: the gallery closes first, then edit mode, a big module, then the Control Center. */
     override fun back() { when {
         menu != null -> menu = null
+        timerOpen -> closeTimer()
         gallery -> closeGallery()
         editing -> exitEdit()
         expanded != null && expand.targetValue == 1f -> collapse()
@@ -609,6 +622,10 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
     }
     if (model.editing || model.edit.value > 0.001f) AddControlButton(model, grid, screenPt)
     if (model.gallery || model.galleryAmount.value > 0.001f) Gallery(context, model, wPt, screenPt, density)
+    if (model.timerOpen || model.timerShown.value > 0.01f) TimerPanel(model, grid.centerX, wPt, density) { minutes ->
+        launch(context, Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
+            .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, minutes * 60).putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true))
+    }
     model.menu?.let { MenuCard(it) { model.menu = null } }
 }
 
@@ -793,7 +810,8 @@ private fun Module(context: Context, model: ControlCenterModel, id: String, w: I
         menuFor(context, model, control)?.let { view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); model.menu = it }
     }
     when (id) {
-        "connectivity" -> Box(full.then(vis(CcExpand.Connectivity))) { ConnectivityCompact(context) { big(CcExpand.Connectivity) } }
+        "connectivity" -> if (w == 4 && h == 4) ConnectivityWide(context) else
+            Box(full.then(vis(CcExpand.Connectivity))) { ConnectivityCompact(context) { big(CcExpand.Connectivity) } }
         "media" -> Box(full.then(vis(CcExpand.Media)).ccGlassPress(RoundedCornerShape(DesignTokens.ccCorner.dp), onTap = {}, onLong = { big(CcExpand.Media) })) { MediaCompact() }
         "volume" -> Slider(full.then(vis(CcExpand.Volume)), c.volume.floatValue, Icons.speaker, BLUE,
             onLong = { big(CcExpand.Volume) }) { v -> c.setVolume(context, v) }
@@ -804,7 +822,7 @@ private fun Module(context: Context, model: ControlCenterModel, id: String, w: I
         else -> {
             val b = builtIn(id)
             if (b != null) ControlModule(full, g, CcIcon.Vector(b.icon()), stringResource(b.label), b.on(), b.active,
-                held(id).takeIf { id in HELD }) { b.tap(context) }
+                held(id).takeIf { id in HELD }) { if (id == "timer") model.openTimer() else b.tap(context) }
             else {
                 val t = remember(id) { io.github.janhurn9400.liquidy.data.QsTiles.find(context, id) }
                 if (t != null) ControlModule(full, g, CcIcon.Bitmap(t.icon), t.label, false, Color.Black) {
@@ -1078,12 +1096,22 @@ private fun PageDots(model: ControlCenterModel, g: CcGrid, density: Float, alpha
     val h = (n - 1) * pitch + d
     val x = g.left + g.width + CcLayout.PAGE_DOTS_OUT
     val y = g.top + g.pageH / 2 - h / 2
+    // like the original: a heart marks the first page, a note the big player's page, an antenna the connectivity page
+    val store = model.store(LocalContext.current)
+    val items = store.items.toList()
+    val at = io.github.janhurn9400.liquidy.data.CcLayoutStore.pack(items, g.rows)
+    fun pageOf(id: String) = at[id]?.let { it.second / g.rows }
     Box(Modifier.at(PtRect(x - CcLayout.PAGE_DOT_TOUCH / 2 + d / 2, y, CcLayout.PAGE_DOT_TOUCH, h)).graphicsLayer { this.alpha = alpha().coerceIn(0f, 1f) }) {
         for (i in 0 until n) {
-            Box(Modifier.align(Alignment.TopCenter).offset(y = (i * pitch).dp).size(d.dp).clip(CircleShape)
+            val glyph = when (i) { 0 -> Icons.heart; pageOf("media") -> Icons.note; pageOf("connectivity") -> Icons.antenna; else -> null }
+            Box(Modifier.align(Alignment.TopCenter).offset(y = (i * pitch).dp).size(d.dp)
                 .drawBehind {
                     val on = (1f - abs(i - model.page.value)).coerceIn(0f, 1f)
-                    drawCircle(Color.White.copy(alpha = CcLayout.PAGE_DOT_OFF + (1f - CcLayout.PAGE_DOT_OFF) * on))
+                    val ink = Color.White.copy(alpha = CcLayout.PAGE_DOT_OFF + (1f - CcLayout.PAGE_DOT_OFF) * on)
+                    if (glyph == null) drawCircle(ink) else {
+                        val px = CcLayout.PAGE_GLYPH.dp.toPx()
+                        translate((size.width - px) / 2, (size.height - px) / 2) { scale(px / 24f, px / 24f, pivot = Offset.Zero) { drawPath(glyph, ink) } }
+                    }
                 }
                 .pointerInput(i) { detectTapGestures { model.pageTo(i) } })
         }
@@ -1231,12 +1259,7 @@ private fun StatusRow(m: Modifier) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
             if (info.cell >= 0) {
                 Canvas(Modifier.size(18.dp, 12.dp)) {
-                    val bw = size.width / 4 * 0.7f
-                    for (i in 0 until 4) {
-                        val h = size.height * (0.4f + 0.2f * i)
-                        drawRoundRect(Color.White.copy(alpha = if (i < info.cell.coerceAtMost(4)) 1f else 0.35f),
-                            Offset(i * size.width / 4, size.height - h), Size(bw, h), androidx.compose.ui.geometry.CornerRadius(bw / 3))
-                    }
+                    signalBars(0f, size.height, size.height, info.cell, Color.White)
                 }
                 Spacer(Modifier.width(5.dp))
             }
@@ -1248,18 +1271,11 @@ private fun StatusRow(m: Modifier) {
             BasicText(java.text.NumberFormat.getPercentInstance().format(c.batteryPercent.value / 100.0), style = style)
             Spacer(Modifier.width(6.dp))
             Canvas(Modifier.size(25.dp, 12.dp)) {
-                val body = Size(size.width - 2.5f * density, size.height)
-                val r = androidx.compose.ui.geometry.CornerRadius(3.5f * density)
-                drawRoundRect(Color.White.copy(alpha = 0.4f), size = body, cornerRadius = r, style = Stroke(1f * density))
-                val inset = 2f * density
-                val fillW = (body.width - 2 * inset) * (c.batteryPercent.value / 100f)
-                drawRoundRect(if (c.charging.value) GREEN else Color.White, Offset(inset, inset), Size(fillW, body.height - 2 * inset),
-                    androidx.compose.ui.geometry.CornerRadius(2f * density))
-                drawRoundRect(Color.White.copy(alpha = 0.4f), Offset(body.width + 0.8f * density, size.height * 0.33f), Size(1.6f * density, size.height * 0.34f),
-                    androidx.compose.ui.geometry.CornerRadius(1f * density))
+                batteryCapsule(Offset.Zero, Size(size.width - 2.5f * density, size.height), c.batteryPercent.value / 100f, Color.White,
+                    if (c.charging.value) GREEN else Color.White)
                 if (c.charging.value) {
                     // the bolt in the middle of the cell, with a dark edge so it reads on the green fill and on the empty part
-                    val h = size.height * 1.15f; val w = h * 0.55f; val x = (body.width - w) / 2; val y = (size.height - h) / 2
+                    val h = size.height * 1.15f; val w = h * 0.55f; val x = (size.width - 2.5f * density - w) / 2; val y = (size.height - h) / 2
                     val bolt = Path().apply {
                         moveTo(x + w * 0.65f, y); lineTo(x, y + h * 0.58f); lineTo(x + w * 0.45f, y + h * 0.58f)
                         lineTo(x + w * 0.35f, y + h); lineTo(x + w, y + h * 0.42f); lineTo(x + w * 0.55f, y + h * 0.42f); close()
@@ -1482,6 +1498,44 @@ private fun Expanded(context: Context, model: ControlCenterModel, m: CcExpand, g
             Box(Modifier.at(density, rect).graphicsLayer { alpha = (1f - e() / 0.5f).coerceIn(0f, 1f) }
                 .ccGlass(RoundedCornerShape(DesignTokens.ccCorner.dp)))
             ConnectivityMorph(context, g, to, e, density)
+        }
+    }
+}
+
+/** Connectivity at 4 × 4: the switches of the big panel as two columns of capsules, in the grid itself. */
+@Composable
+private fun ConnectivityWide(context: Context) {
+    val c = SystemControls
+    fun t(r: Int) = context.getString(r)
+    fun s(on: Boolean) = t(if (on) R.string.cc_on else R.string.cc_off)
+    class Entry(val icon: Path, val color: Color, val on: Boolean, val title: Int, val state: String, val tap: () -> Unit)
+    val items = listOf(
+        Entry(Icons.airplane, ORANGE, c.airplane.value, R.string.cc_airplane, s(c.airplane.value)) { c.toggleAirplane(context) },
+        Entry(Icons.wifi, BLUE, c.wifi.value, R.string.cc_wifi,
+            t(if (!c.wifi.value) R.string.cc_off else if (c.wifiConnected.value) R.string.cc_connected else R.string.cc_not_connected)) { c.toggleWifi(context) },
+        Entry(Icons.location, BLUE, c.location.value, R.string.cc_location, s(c.location.value)) { c.toggleLocation(context) },
+        Entry(Icons.cellular, GREEN, c.mobileData.value, R.string.cc_mobile_data,
+            c.carrier.value.takeIf { it.isNotEmpty() && c.mobileData.value } ?: s(c.mobileData.value)) { c.toggleMobileData(context) },
+        Entry(Icons.bluetooth, BLUE, c.bluetooth.value, R.string.cc_bluetooth, s(c.bluetooth.value)) { c.toggleBluetooth(context) },
+        Entry(Icons.link, GREEN, c.hotspot.value, R.string.cc_hotspot, s(c.hotspot.value)) { launch(context, Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS)) },
+        Entry(Icons.nfc, BLUE, c.nfc.value, R.string.cc_nfc, if (!c.hasNfc.value) t(R.string.cc_not_available) else s(c.nfc.value)) { c.toggleNfc(context) },
+        Entry(Icons.dataSaver, ORANGE, c.dataSaver.value, R.string.cc_data_saver, s(c.dataSaver.value)) { c.toggleDataSaver(context) },
+    )
+    // the capsules share the live box, so they grow and shrink with it while the module is resized
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().ccGlass(RoundedCornerShape(DesignTokens.ccCorner.dp)).padding(CcLayout.WIDE_PAD.dp),
+        verticalArrangement = Arrangement.spacedBy(CcLayout.WIDE_GAP.dp)) {
+        items.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(CcLayout.WIDE_GAP.dp)) {
+                pair.forEach { e ->
+                    Row(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+                        .background(Color.White.copy(alpha = DesignTokens.ccFill.value)).ccPress(onTap = e.tap).padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Glyph(Modifier.size(CcLayout.WIDE_ICON.dp).clip(CircleShape)
+                            .background(if (e.on) e.color else Color.White.copy(alpha = DesignTokens.ccFill.value)), e.icon, Color.White, 0.52f)
+                        Label(Modifier.weight(1f), t(e.title), e.state, size = 12.sp)
+                    }
+                }
+            }
         }
     }
 }
@@ -1740,7 +1794,7 @@ private fun DrawScope.drawGlyph(path: Path, color: Color, share: Float) {
 private object Icons {
     private fun p(d: String) = PathParser().parsePathString(d).toPath()
     val airplane = p("M21,16v-2l-8,-5V3.5C13,2.67 12.33,2 11.5,2S10,2.67 10,3.5V9l-8,5v2l8,-2.5V19l-2,1.5V22l3.5,-1 3.5,1v-1.5L13,19v-5.5l8,2.5z")
-    val cellular = p("M17,4h3v16h-3zM5,14h3v6H5zM11,9h3v11h-3z")
+    val cellular = p("M2.8,15.25a1.6,1.6 0 0 1 3.2,0V17.90a1.6,1.6 0 0 1 -3.2,0zM7.87,12.70a1.6,1.6 0 0 1 3.2,0V17.90a1.6,1.6 0 0 1 -3.2,0zM12.94,9.85a1.6,1.6 0 0 1 3.2,0V17.90a1.6,1.6 0 0 1 -3.2,0zM18.01,6.10a1.6,1.6 0 0 1 3.2,0V17.90a1.6,1.6 0 0 1 -3.2,0z")
     val wifi = p("M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z")
     val bluetooth = p("M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41V22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59V5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z")
     val location = p("M21,3L3,10.53v0.98l6.84,2.65L12.48,21h0.98L21,3z")
@@ -1752,6 +1806,9 @@ private object Icons {
     val bell = p("M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z")
     val bellOff = p("M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,11c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68c-0.15,0.03 -0.29,0.08 -0.42,0.12L18,13.68V11zM5.41,3.35L4,4.76l2.81,2.81C6.29,8.57 6,9.73 6,11v5l-2,2v1h14.24l1.74,1.74 1.41,-1.41L5.41,3.35z")
     val speaker = p("M3,9v6h4l5,5V4L7,9H3zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.850 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z")
+    val heart = p("M12,21.35l-1.45,-1.32C5.4,15.36 2,12.28 2,8.5 2,5.42 4.42,3 7.5,3c1.74,0 3.41,0.81 4.5,2.09C13.09,3.81 14.76,3 16.5,3 19.58,3 22,5.42 22,8.5c0,3.78 -3.4,6.86 -8.55,11.54L12,21.35z")
+    val note = p("M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z")
+    val antenna = p("M7.76,16.24C6.67,15.16 6,13.66 6,12s0.67,-3.16 1.76,-4.24l1.42,1.42C8.45,9.9 8,10.9 8,12c0,1.1 0.45,2.1 1.17,2.83zM16.24,16.24C17.33,15.16 18,13.66 18,12s-0.67,-3.16 -1.76,-4.24l-1.42,1.42C15.55,9.9 16,10.9 16,12c0,1.1 -0.45,2.1 -1.17,2.83zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2zM20,12c0,2.21 -0.9,4.21 -2.35,5.65l1.42,1.42C20.88,17.26 22,14.76 22,12s-1.12,-5.26 -2.93,-7.07l-1.42,1.42C19.1,7.79 20,9.79 20,12zM6.35,6.35L4.93,4.93C3.12,6.74 2,9.24 2,12s1.12,5.26 2.93,7.07l1.42,-1.42C4.9,16.21 4,14.21 4,12s0.9,-4.21 2.35,-5.65z")
     val speakerLow = p("M7,9v6h4l5,5V4l-5,5H7z")
     val sun = p("M12,7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5 5,-2.24 5,-5 -2.24,-5 -5,-5zM2,13h2c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1H2c-0.55,0 -1,0.45 -1,1s0.45,1 1,1zM20,13h2c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1h-2c-0.55,0 -1,0.45 -1,1s0.45,1 1,1zM11,2v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1V2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1zM11,20v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-2c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1zM5.99,4.58c-0.39,-0.39 -1.03,-0.39 -1.41,0 -0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0s0.39,-1.03 0,-1.41L5.99,4.58zM18.36,16.95c-0.39,-0.39 -1.03,-0.39 -1.41,0 -0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0 0.39,-0.39 0.39,-1.03 0,-1.41l-1.06,-1.06zM19.42,5.99c0.39,-0.39 0.39,-1.03 0,-1.41 -0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0l1.06,-1.06zM7.05,18.36c0.39,-0.39 0.39,-1.03 0,-1.41 -0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41s1.03,0.39 1.41,0l1.06,-1.06z")
     val torch = p("M6,2h12v3H6V2zM6,7v1l2,3v11h8V11l2,-3V7H6zM12,15.5c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5 1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z")

@@ -568,7 +568,7 @@ fun DrawScope.drawLockClock(time: String, @Suppress("UNUSED_PARAMETER") measurer
 }
 
 /**
- * The date's row with its cap top at [capTop] (px), centred: the date alone, or with [compact] the time beside it at the
+ * The date's row with its cap top at [capTop] (px), centred: the date alone, or with [compact] the time before it at the
  * date's height in the clock's face and colour (iOS 27's compact clock — always solid, too small to be glass).
  */
 internal fun DrawScope.drawDateRow(date: androidx.compose.ui.text.TextLayoutResult, capTop: Float, density: Float, compact: Boolean, time: String,
@@ -578,13 +578,14 @@ internal fun DrawScope.drawDateRow(date: androidx.compose.ui.text.TextLayoutResu
     val gap = NcLayout.compactGap.value * density
     val timeW = if (compact) ClockFaces.outline(Numerals.convert(LockStyle.debugTime ?: time, numerals), Numerals.faceFor(font, numerals), weight, cap).width else 0f
     val left = (size.width - date.size.width - if (compact) gap + timeW else 0f) / 2
-    drawText(date, color = Color.White.copy(alpha = DATE_ALPHA), topLeft = Offset(left, capTop - (date.firstBaseline - cap)))
+    drawText(date, color = Color.White.copy(alpha = DATE_ALPHA), topLeft = Offset(left + if (compact) timeW + gap else 0f, capTop - (date.firstBaseline - cap)))
     // at the lowest handle position the digits have their plain proportions → tallH × min = cap
-    if (compact) drawLockClock(time, null, density, left + date.size.width + gap + timeW / 2, capTop, cap / NcLayout.clockHMinScale.value, timeW + 1f,
+    if (compact) drawLockClock(time, null, density, left + timeW / 2, capTop, cap / NcLayout.clockHMinScale.value, timeW + 1f,
         font = font, weight = weight, colour = colour, solid = true, heightScale = NcLayout.clockHMinScale.value, numerals = numerals)
 }
 
 private const val RAILS_GLASS_ALPHA = 0.85f
+private const val LOCK_REFRESH_MS = 60_000L   // lock widgets read again this often
 private const val STRETCH_WIDEN = 0.35f   // width grows with height^this when the clock is stretched [ESTIMATED]
 
 // ── Widgets under the clock ────────────────────────────────────────────────────────────────────────────────────────
@@ -624,6 +625,11 @@ fun LockWidget(id: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun LockWidgetContent(id: String) {
+    // locked without previews: personal widgets only say what they are
+    if (io.github.janhurn9400.liquidy.data.LockScreen.redact && id in PERSONAL_WIDGETS) {
+        BasicText(LockWidgets.type(id)?.label.orEmpty(), Modifier.padding(horizontal = 6.dp), style = label(12f, FontWeight.SemiBold), maxLines = 2)
+        return
+    }
     when (id) {
         "battery" -> BatteryRing()
         "weather" -> WeatherSmall()
@@ -710,7 +716,7 @@ private fun WeatherWide() {
 private fun UpNext() {
     val context = LocalContext.current
     var ev by remember { mutableStateOf<io.github.janhurn9400.liquidy.ui.widgets.CalEvent?>(null) }
-    LaunchedEffect(Unit) { ev = runCatching { io.github.janhurn9400.liquidy.ui.widgets.loadEvents(context).firstOrNull() }.getOrNull() }
+    LaunchedEffect(Unit) { while (true) { ev = runCatching { io.github.janhurn9400.liquidy.ui.widgets.loadEvents(context).firstOrNull() }.getOrNull(); kotlinx.coroutines.delay(LOCK_REFRESH_MS) } }
     Column(Modifier.padding(horizontal = 12.dp).fillMaxSize(), verticalArrangement = Arrangement.Center) {
         BasicText(ev?.let { it.time.ifEmpty { "All day" } } ?: "No events", style = label(13f, FontWeight.SemiBold), maxLines = 1)
         BasicText(ev?.title ?: "Today", style = label(14f, FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -721,7 +727,7 @@ private fun UpNext() {
 private fun NextAlarm() {
     val context = LocalContext.current
     var at by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(Unit) { at = context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.triggerTime }
+    LaunchedEffect(Unit) { while (true) { at = context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.triggerTime; kotlinx.coroutines.delay(LOCK_REFRESH_MS) } }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.size(20.dp)) {
             LockControls.byId("alarm")?.let { with(LockControls) { drawControlGlyph(it, Color.White, size.height * 0.9f) } }
@@ -759,7 +765,10 @@ private fun ScreenTimeSmall() {
     val context = LocalContext.current
     var total by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(Unit) {
-        total = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context)?.total }
+        while (true) {
+            total = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context)?.total }
+            kotlinx.coroutines.delay(LOCK_REFRESH_MS)
+        }
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         // the circle is too small for "3h 12m" on one line
@@ -780,6 +789,7 @@ private fun DayOfMonth() {
 
 private fun label(sp: Float, w: FontWeight) = TextStyle(fontFamily = Inter, fontWeight = w, fontSize = sp.sp, color = Color.White)
 private const val WIDGET_FILL = 0.14f
+private val PERSONAL_WIDGETS = setOf("calendar", "reminders", "notes", "screenTime")
 
 // ── Controls at the bottom ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -790,6 +800,9 @@ object LockControls {
     private fun open(c: Context, i: Intent) = runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
     /** run() returns true when it opened something (→ the Notification Center steps aside). */
+    /** The camera over the lock screen: only new photos, nothing from the library (Android's secure camera). */
+    fun secureCamera(c: Context) { open(c, Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE)) }
+
     val all: List<LockControl> by lazy { listOf(
         LockControl("torch", "Flashlight", null, { SystemControls.torch.value }) { SystemControls.toggleTorch(it); false },
         LockControl("camera", "Camera", null, { false }) { open(it, Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) },
