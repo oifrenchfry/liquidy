@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import androidx.compose.ui.graphics.drawOutline
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.asImageBitmap
@@ -603,12 +604,16 @@ fun NotificationCenter(
                     val tracker = VelocityTracker()
                     tracker.addPosition(down.uptimeMillis, down.position)
                     var taking = false
+                    var endDy = 0f
+                    var endMs = 0L
                     val slop = viewConfiguration.touchSlop
                     while (true) {
                         val ev = awaitPointerEvent(PointerEventPass.Initial)
                         val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        c.historical.forEach { tracker.addPosition(it.uptimeMillis, it.position) }
                         tracker.addPosition(c.uptimeMillis, c.position)
                         val d = c.position - down.position
+                        endDy = d.y / density; endMs = c.uptimeMillis - down.uptimeMillis
                         if (!taking && (abs(d.y) > slop || abs(d.x) > slop)) {
                             val fromBottom = down.position.y > size.height - NcLayout.edgeZone.value * density
                             if (d.y < 0 && abs(d.y) > abs(d.x) && model.replyKey == null && (fromBottom || (!model.listHidden && !listState.canScrollForward))) {
@@ -622,7 +627,7 @@ fun NotificationCenter(
                         }
                         if (!c.pressed) break
                     }
-                    if (taking) model.endClose(tracker.calculateVelocity().y / density, screenPt)
+                    if (taking) model.endClose(Motion.releaseVelocity(tracker.calculateVelocity().y / density, endDy, endMs), screenPt)
                 }
             }
     ) {
@@ -742,11 +747,13 @@ fun NotificationCenter(
                 drawRoundRect(Color.White, Offset((size.width - bw) / 2, size.height - (NcLayout.barBottom.value + NcLayout.barH.value) * density),
                     Size(bw, bh), CornerRadius(bh / 2))
             }
-            if (model.editing) {
-                EditChrome(model, clockBottomPt, widgetsTopPt, otherWidgetSlotPt = if (low) widgetsHighPt else widgetsLowPt,
-                    lowSlotPt = widgetsLowPt)
-                // above the edit chrome (its full-screen gestures took the touches): drag between the two places
-                LockWidgetRow(model, widgetsTopPt, otherSlotPt = if (low) widgetsHighPt else widgetsLowPt)
+            io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+                if (model.editing) {
+                    EditChrome(model, clockBottomPt, widgetsTopPt, otherWidgetSlotPt = if (low) widgetsHighPt else widgetsLowPt,
+                        lowSlotPt = widgetsLowPt)
+                    // above the edit chrome (its full-screen gestures took the touches): drag between the two places
+                    LockWidgetRow(model, widgetsTopPt, otherSlotPt = if (low) widgetsHighPt else widgetsLowPt)
+                }
             }
         }
     }
@@ -781,26 +788,29 @@ fun NotificationCenter(
                 else if (model.gallery.targetValue > 0f) { if (model.onAddNewCard) model.openAddNew() else model.exitGallery() }
             }
         })
-    if (g() > 0f) GalleryNeighbours(model, density, screenW, screenH, galleryPitch, homeWall)
-    // Customise / + rims take the colour of the card above them — blended between the cards while swiping
-    val faceTints = remember(style.faces, style.current, lockWall) {
-        style.faces.mapIndexed { i, f ->
-            if (i == style.current) LockWallpapers.bottomTint(lockWall ?: homeWall)
-            else LockWallpapers.bottomTint(LockWallpapers.bitmap(context, f.wallpaper, f.variant, TINT_W, TINT_H, f.extend) ?: homeWall)
-        } + listOf<Color?>(null) // the ADD NEW card
+    // the gallery and editors have measured places: their text stays at the drawn size
+    io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+        if (g() > 0f) GalleryNeighbours(model, density, screenW, screenH, galleryPitch, homeWall)
+        // Customise / + rims take the colour of the card above them — blended between the cards while swiping
+        val faceTints = remember(style.faces, style.current, lockWall) {
+            style.faces.mapIndexed { i, f ->
+                if (i == style.current) LockWallpapers.bottomTint(lockWall ?: homeWall)
+                else LockWallpapers.bottomTint(LockWallpapers.bitmap(context, f.wallpaper, f.variant, TINT_W, TINT_H, f.extend) ?: homeWall)
+            } + listOf<Color?>(null) // the ADD NEW card
+        }
+        val rimTint = {
+            val pos = (style.current + model.galleryPage.value).coerceIn(0f, (faceTints.size - 1).toFloat())
+            val i = pos.toInt(); val t = pos - i
+            val a = faceTints.getOrNull(i) ?: Color.White; val b = faceTints.getOrNull(i + 1) ?: Color.White
+            androidx.compose.ui.graphics.lerp(a, b, t)
+        }
+        if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, rimTint = rimTint,
+            onAdd = { model.openAddNew() })
+        AddNewSheet(model, onPick = { model.hide(unlock = false); onAddWallpaper() })
+        if (model.editing && model.sheet == null) NewFaceChrome(model)
+        PairDialog(model, lockWall ?: homeWall, homeWall, onCustomiseHome = { model.hide(unlock = false); onAddWallpaper() })
+        LockSheets(model)
     }
-    val rimTint = {
-        val pos = (style.current + model.galleryPage.value).coerceIn(0f, (faceTints.size - 1).toFloat())
-        val i = pos.toInt(); val t = pos - i
-        val a = faceTints.getOrNull(i) ?: Color.White; val b = faceTints.getOrNull(i + 1) ?: Color.White
-        androidx.compose.ui.graphics.lerp(a, b, t)
-    }
-    if (g() > 0f) GalleryChrome(model, screenW / density, screenH / density, rimTint = rimTint,
-        onAdd = { model.openAddNew() })
-    AddNewSheet(model, onPick = { model.hide(unlock = false); onAddWallpaper() })
-    if (model.editing && model.sheet == null) NewFaceChrome(model)
-    PairDialog(model, lockWall ?: homeWall, homeWall, onCustomiseHome = { model.hide(unlock = false); onAddWallpaper() })
-    LockSheets(model)
     }
     }
 }
@@ -1217,8 +1227,9 @@ internal val LocalCardsOverLive = androidx.compose.runtime.compositionLocalOf { 
  * wallpaper there showed its colours instead of the home / app behind (user 12-01).
  */
 @Composable
-internal fun CardGlass(modifier: Modifier, white: Float, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {}) {
-    val shape = io.github.janhurn9400.liquidy.glass.glassRect(NcLayout.cardCorner.value.dp)
+internal fun CardGlass(modifier: Modifier, white: Float,
+                       shape: com.kyant.shapes.RoundedRectangularShape = io.github.janhurn9400.liquidy.glass.glassRect(NcLayout.cardCorner.value.dp),
+                       content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {}) {
     if (LocalCardsOverLive.current) {
         androidx.compose.runtime.CompositionLocalProvider(io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop provides null,
             io.github.janhurn9400.liquidy.ui.home.LocalWallpaper provides null) {
@@ -1328,16 +1339,22 @@ private class BandShape(private val above: List<androidx.compose.ui.geometry.Rec
     }
 }
 
+/** Behind the list headers' round buttons: the same glass as the cards. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.ChipGlass() =
+    CardGlass(Modifier.matchParentSize(), HEADER_FILL, io.github.janhurn9400.liquidy.glass.glassCapsule())
+
 /** × that turns into a "Clear" capsule on the first tap and clears on the second (the original's list headers). */
 @Composable
 private fun ClearButton(onClear: () -> Unit) {
     var armed by remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(armed) { if (armed) { kotlinx.coroutines.delay(CLEAR_ARM_MS); armed = false } }
     val h = NcLayout.headerButton.value.dp
-    Box(Modifier.height(h).widthIn(min = h).clip(CircleShape).background(Color.White.copy(alpha = HEADER_FILL)).border(1.dp, Color.White.copy(alpha = HEADER_RIM), CircleShape)
+    Box(Modifier.height(h).widthIn(min = h).clip(CircleShape)
         .animateContentSize(Motion.ncStack.spec<androidx.compose.ui.unit.IntSize>())
         .pointerInput(Unit) { detectTapGestures { if (armed) { armed = false; onClear() } else armed = true } },
         contentAlignment = Alignment.Center) {
+        ChipGlass()
         if (armed) androidx.compose.foundation.text.BasicText("Clear", Modifier.padding(horizontal = 16.dp),
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 15.sp, color = Color.White))
         else Canvas(Modifier.size(h)) {
@@ -1371,9 +1388,9 @@ private fun StackHeader(app: String, modifier: Modifier, onLess: () -> Unit, onC
         androidx.compose.foundation.text.BasicText(app, Modifier.weight(1f),
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = NcLayout.header.value.sp, color = Color.White),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(Modifier.height(h).clip(CircleShape).background(Color.White.copy(alpha = HEADER_FILL)).border(1.dp, Color.White.copy(alpha = HEADER_RIM), CircleShape)
-            .pointerInput(Unit) { detectTapGestures { onLess() } }.padding(start = 12.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.height(h).clip(CircleShape).pointerInput(Unit) { detectTapGestures { onLess() } }) {
+        ChipGlass()
+        Row(Modifier.height(h).padding(start = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(14.dp, 9.dp)) {   // chevron down
                 val w = 2.2f * density
                 drawLine(Color.White, Offset(w, w), Offset(size.width / 2, size.height - w), w, StrokeCap.Round)
@@ -1382,6 +1399,7 @@ private fun StackHeader(app: String, modifier: Modifier, onLess: () -> Unit, onC
             Spacer(Modifier.width(10.dp))
             androidx.compose.foundation.text.BasicText("Show less",   // [MEASURED] text 91 px wide at 3 px/pt
                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = SHOW_LESS_SP.sp, color = Color.White))
+        }
         }
         Spacer(Modifier.width(9.dp))
         ClearButton(onClear)
@@ -1651,7 +1669,7 @@ private fun BottomButtons(model: NotificationCenterModel, density: Float) {
         val x = (NcLayout.buttonX.value - NcLayout.button.value / 2).dp
         val y = (NcLayout.buttonY.value - NcLayout.button.value / 2).dp
         listOf("left" to style.left, "right" to style.right).forEach { (side, id) ->
-            val c = LockControls.byId(id) ?: return@forEach
+            val c = LockControls.byId(context, id) ?: return@forEach
             val align = if (side == "left") Alignment.BottomStart else Alignment.BottomEnd
             val pad = if (side == "left") Modifier.padding(start = x, bottom = y) else Modifier.padding(end = x, bottom = y)
             if (id == "none" && !model.editing) return@forEach
@@ -1715,13 +1733,10 @@ private fun LockButton(modifier: Modifier, on: Boolean, editing: Boolean = false
                 scope.launch { press.animateTo(0f, Motion.ncButtonRelease.spec()) }
             }
         }
-        .drawBehind {
-            val r = size.minDimension / 2
-            // clear glass: faint fill, light rim brighter at the top, white when on
-            drawCircle(if (on) Color.White else Color.White.copy(alpha = BUTTON_FILL + BUTTON_PRESS_FILL * press.value), r)
-            if (!on) drawCircle(Brush.verticalGradient(0f to Color.White.copy(alpha = BUTTON_RIM), 0.5f to Color.White.copy(alpha = BUTTON_RIM * 0.25f),
-                1f to Color.White.copy(alpha = BUTTON_RIM * 0.6f)), r - 0.6f * density, style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f * density))
-        }) {
+        .drawBehind { if (on) drawCircle(Color.White, size.minDimension / 2) }) {
+        // off: the same glass as the cards, brighter under the finger
+        if (!on) CardGlass(Modifier.matchParentSize(), BUTTON_FILL, io.github.janhurn9400.liquidy.glass.glassCapsule())
+        if (!on) Canvas(Modifier.matchParentSize()) { drawCircle(Color.White.copy(alpha = BUTTON_PRESS_FILL * press.value), size.minDimension / 2) }
         Canvas(Modifier.fillMaxSize().glassPullContent { pull }.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
             glyph(if (on) Color.Black else Color.White)
         }
@@ -1754,7 +1769,6 @@ private const val BODY_ALPHA = 0.92f
 private const val TIME_ALPHA = 0.6f
 private const val PILL_FILL = 0.18f
 private const val HEADER_FILL = 0.1f    // × / Show less: lighter glass than around it [MEASURED] +20…25 levels (screenshot + recording 12-01)
-private const val HEADER_RIM = 0.16f    // …with a faint light rim
 private const val SHOW_LESS_SP = 13f
 private const val EDGE_STEP = 78f        // pt per peek step at the edge (a card + gap, recording 12-01 #2)
 private const val PEEK_TAKEOVER = 0.85f // fold progress from which the static peeks fade in under the folding cards
@@ -1774,7 +1788,6 @@ private val COUNT_INK = Color(0xFF3A3A3C)
 private const val PEEK_DARKER = 0.08f
 private const val BUTTON_FILL = 0.12f
 private const val BUTTON_PRESS_FILL = 0.18f
-private const val BUTTON_RIM = 0.55f
 private const val BADGE_SHARE = 0.42f
 private const val ICON_CORNER = 0.225f
 private val SEND_BLUE = Color(0xFF0A84FF)

@@ -124,7 +124,7 @@ object IslandOverlay {
             if (due.compareAndSet(false, true)) main.post { due.set(false); Snapshot.sendApplyNotifications() }
         }
         SystemNotices.start(s)
-        sc.launch { snapshotFlow { screenTick; listOf(wanted(), activities().size, messageShown, wideGap) }.collect { sync() } }
+        sc.launch { snapshotFlow { screenTick; listOf(wanted(), activities().size, messageShown, wideGap, byChip()) }.collect { sync() } }
         // an incoming call opens on its own
         sc.launch {
             snapshotFlow { LiveActivities.all.filter { it.ringing }.map { it.key } }.collect { keys ->
@@ -176,10 +176,15 @@ object IslandOverlay {
     internal fun middle(cameraPt: Float?, wide: Boolean): Float =
         if (wide) L.idle.value else max(L.FIT_MIN, (cameraPt ?: 0f) + 2 * L.FIT_MARGIN).coerceAtMost(L.idle.value)
 
-    private fun middlePx(wm: WindowManager, d: Float) = middle(camera(wm, d)?.let { it.width() / d }, wideGap) * d
+    /** Over an app Android shows its own chip for a timer or a call beside the clock: the pill stays clear of it. */
+    private fun byChip(kind: LiveActivities.Kind? = running().firstOrNull()?.kind) =
+        StatusOverlay.overApp && (kind == LiveActivities.Kind.Timer || kind == LiveActivities.Kind.Call)
+
+    private fun middlePx(wm: WindowManager, d: Float, chip: Boolean = byChip()) =
+        middle(camera(wm, d)?.let { it.width() / d }, wideGap && !chip) * d
 
     private fun reach(wm: WindowManager, d: Float, count: Int): Float {
-        val half = if (messageShown || SystemNotices.current != null) L.noticeSide.value else L.side.value
+        val half = if (messageShown || SystemNotices.current != null) L.noticeSide.value else if (byChip()) L.sideByChip.value else L.side.value
         return middlePx(wm, d) / 2 + max(half, if (count > 1) L.gap.value + L.height.value else 0f) * d
     }
 
@@ -289,9 +294,11 @@ object IslandOverlay {
         val notice = SystemNotices.current
         val said = remember { mutableStateOf<SystemNotices.Notice?>(null) }
         if (notice != null) said.value = notice
-        val middle = if (host != null) middlePx(host!!.getSystemService(WindowManager::class.java), d) / d else L.idle.value
         list.firstOrNull()?.let { main.value = it }
         list.getOrNull(1)?.let { second.value = it }
+        val chip = byChip(main.value?.kind)
+        val compactSide = if (chip) L.sideByChip.value else L.side.value
+        val middle = if (host != null) middlePx(host!!.getSystemService(WindowManager::class.java), d, chip) / d else L.idle.value
         LiveActivities.all.firstOrNull { it.key == expandedKey }?.let { big.value = it }
         LaunchedEffect(leaving) {
             exist.animateTo(if (leaving) 0f else 1f, Motion.islandShow.spec())
@@ -318,7 +325,7 @@ object IslandOverlay {
         /** The pill in this window's px ([w] = window width). */
         fun pill(w: Float): Rect {
             val o = open.value; val e = exist.value.coerceAtLeast(0f)
-            val side = L.side.value + (L.noticeSide.value - L.side.value) * message.value
+            val side = compactSide + (L.noticeSide.value - compactSide) * message.value
             val left = (middle / 2 + side * show.value) * d * e
             val right = (middle / 2 + side * show.value * (1f - split.value)) * d * e
             fun mix(a: Float, b: Float) = a + (b - a) * o
@@ -334,7 +341,7 @@ object IslandOverlay {
         }
 
         Box(Modifier.fillMaxSize()
-            .pointerInput(middle) {
+            .pointerInput(middle, compactSide) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val w = size.width.toFloat()
@@ -410,8 +417,8 @@ object IslandOverlay {
                     Half(shown, { w -> pill(w).right - L.noticeSide.value * d }, L.noticeSide.value, d, h0, top, Alignment.CenterEnd) { NoticeTrailing(n) }
                 }
                 main.value?.let { a ->
-                    Half(small, { w -> pill(w).left }, L.side.value, d, h0, top, Alignment.CenterStart) { if (two && a.clock != null) Minimal(a) else CompactLeading(a) } // a countdown stays readable beside a second activity
-                    Half({ small() * (1f - split.value * 2f).coerceIn(0f, 1f) }, { w -> pill(w).right - L.side.value * d }, L.side.value, d, h0, top, Alignment.CenterEnd) { CompactTrailing(a) }
+                    Half(small, { w -> pill(w).left }, compactSide, d, h0, top, Alignment.CenterStart) { if (two && a.clock != null) Minimal(a) else CompactLeading(a) } // a countdown stays readable beside a second activity
+                    Half({ small() * (1f - split.value * 2f).coerceIn(0f, 1f) }, { w -> pill(w).right - compactSide * d }, compactSide, d, h0, top, Alignment.CenterEnd) { CompactTrailing(a) }
                 }
                 if (split.value > 0.01f) second.value?.let { a ->
                     Box(Modifier.at({ w -> circle(w) }).graphicsLayer { alpha = small() * split.value.coerceIn(0f, 1f) }, contentAlignment = Alignment.Center) { Minimal(a) }

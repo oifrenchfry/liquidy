@@ -280,6 +280,7 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
 | ID | Value | Status |
 |---|---|---|
 | M-PUSH | Settings › General: the new page slides in from the right, exponential ease-out (≈ 55 % after 50 ms, 80 % after 100 ms, 90 % after 150 ms, at rest ≈ 330 ms); the old page does not fade — it moves ≈ ⅓ left and dims slightly; the new page casts a soft edge shadow. Back = reverse. Used by the setup pages, the switch guides and the Settings category and subpages. The user found the measured 330 ms too fast (the screen recording likely drops early frames) → 500 ms, ease 4.5 | [MEASURED] 1.83–2.22 s, then adjusted by the user (dim and shadow strength [ESTIMATED]) |
+| M-FLICK | Swipe up that closes Control Center / Notification Center: a swipe of at most 250 ms and at least 24 pt also counts by its average speed, because a very short flick can read as 0 in the velocity tracker (M-CC.flick / M-NC.flick still decide). | [ESTIMATED] |
 
 ### Control Center resize and pages — user's iPhone recording 2026-11-26 (17-41-57)
 
@@ -839,3 +840,63 @@ Glyphs ≈ 13 pt (`T-CC.PAGE_GLYPH`). [MEASURED] on a filmed phone, ±2 pt.
   (`T-GLASS.smear`, [ESTIMATED]; checked by computing the lens on the phone's screenshot, not yet on the phone).
 - On phones wider than 402 pt the grid columns spread but the dock icons did not. The dock pitch now grows by the same
   amount (review video 2:46: dock icons stand nearly under the grid columns) [MEASURED] filmed phone.
+
+## Opening an app and swiping home on the user's Pixel (screen recordings, 2026-12-24)
+- Without the Animation Module the window faded in from the middle of the screen (thumbnail scale-up). It now uses the plain
+  scale-up from the icon's rect. Not yet checked on the phone.
+- Swiping home, the system's icon surface showed the app's plain icon on a white plate, which then jumped to the glass icon.
+  Icons drawn on glass now get no surface: the window shrinks onto the real icon. Not yet checked on the phone.
+- Also seen, not changed: the Home Screen's icons are missing for the first part of the swipe home (only wallpaper) and fade in
+  near the end. The recording does not show whether the launcher or the system causes this.
+## Assistant on the phone (2026-12-24)
+
+Not measured from the original: this is Liquidy's own stand-in for the system assistant. Layout values in `AskLayout` are [ESTIMATED].
+
+- Model: Gemma 4 E2B (2.6 GB) or E4B (3.5 GB), Apache-2.0, from huggingface.co/litert-community, pinned to a revision and checked against its SHA-256. Downloaded by Android's download manager over Wi-Fi only.
+- Runtime: LiteRT-LM 0.19.1, GPU first, processor as fallback. Loaded for the first question, dropped one minute after the panel closes.
+- Tools: open an app (not locked, hidden or excluded ones), timer, alarm; with the switches on also Wikipedia, Open-Meteo weather and a web search (Brave with the user's key, or the user's SearXNG over https).
+- Text from the internet can try to give the model orders, so after a lookup no action runs for that question.
+- Other assistant apps only take text; they return no answer, so they are offered as a button that hands the question over.
+- Not yet tried on a phone: loading the model, speed, memory use and whether it picks the right tool.
+
+## Tweaks (Settings › Tweaks, data/Tweaks)
+
+Not part of the original: customizations iPhone jailbreaks were known for, all off by default. Own code and artwork, no root.
+
+- Page effects (M-TWEAK-PAGE, `ui/home/PageEffects.kt`): Barrel, Cube, Cube Inside, Stack, Spin, Flip. Angles [ESTIMATED].
+- Scrolling dock (normal style): up to 8 apps, four visible (T-TWEAK-DOCK), snaps to an icon (M-TWEAK-DOCK). Icons stored
+  in the layout as usual; turning it off moves the extra ones to the home screen.
+- Gestures: double tap on an empty spot, swipe up, swipe down (T-TWEAK-SWIPE). Lock screen, screenshot and recent apps
+  go through the accessibility service.
+- Theme: hide names / badges / search pill, clear dock, own carrier name (Control Center).
+
+Own additions after classic jailbreak tweaks (no tweak code or artwork), none measured on a reference:
+- Endless pages (normal style): paging wraps from the last page back to the first, Today View and App Library included.
+- Icon swipes: swiping up on an app icon shows its notifications and shortcuts, swiping down the apps kept under it.
+- Grid (normal style): 4×6, 4×7, 5×6 or 5×7 with the icon size unchanged and tighter pitches.
+- Apps on the lock screen: the two bottom buttons can be any app (hidden apps are not offered); opening goes through unlock, locked apps ask again.
+- Folders inside folders: one level. A folder held over another goes into it; tapping it changes the open panel's content and closing steps back out. The inner folder is drawn as a pale tile with its mini grid (not glass).
+
+## Home Screen layout checked against the official iOS 27 product picture (2026-12-24)
+apple.com/os/ios, hero phone picture (280 × 572 px, straight on; measured only, not stored or bundled). Icon size, column and
+row pitch, side margin, label position, widget size and gap, dock height, side inset and icon pitch, and the gap from the
+Search pill to the dock all agree with the tokens to about 1 pt; the pill measures ≈ 76 × 30.5 pt (token 78.7 × 30). No
+value changed. [MEASURED] ±1.5 pt.
+
+## Glass edge (2026-12-24)
+apple.com/os/ios, the close-up of a glass toolbar capsule (≈ 3 px per pt; measured only, not stored or bundled). The very
+edge is a dark hairline ≈ 0.5 pt all around: the background darkens by 0.35–0.53 at the sides and 0.13–0.22 at top and
+bottom, with the bright rim directly inside it. Before, we darkened only the sides, at 0.12 over 1.33 pt (T-GLASS.edge,
+T-GLASS.rimDark, T-GLASS.rimDarkTop). [MEASURED] from one picture of a light-appearance toolbar.
+
+**Island beside Android's timer chip** (2026-12-24, [MEASURED] on a Pixel 9 Pro screenshot): over an app the compact island covered about 4 dp of the chip, so its two halves are 46 pt wide there for timers and calls (T-ISLAND.chip).
+## Control Center glass (2026-12-24)
+The tiles now use the folders' glass (lens, light rim, dark hairline) instead of a flat white veil. Their backdrop can't be
+sampled live cheaply, so one picture is taken as the panel appears (home screen: our own layers; over other apps: the
+accessibility service's screenshot, taken when the finger lands) and blurred by T-CC.blur (`GlassStill`). Secure windows
+give no picture and keep the flat fill. Checked in a render; not yet on a phone.
+
+## Glass fixes from the phone check (2026-12-24)
+Over a light app the Control Center turned pale grey. The dim now grows until what lies behind is at most
+`T-CC.maxBack` bright ([ESTIMATED]). The lock screen buttons and the notification list's header buttons use the
+cards' glass instead of a faint fill with an edge.

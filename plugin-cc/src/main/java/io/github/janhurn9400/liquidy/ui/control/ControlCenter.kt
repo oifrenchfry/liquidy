@@ -1,5 +1,9 @@
 package io.github.janhurn9400.liquidy.ui.control
 
+import androidx.compose.ui.graphics.Outline
+import io.github.janhurn9400.liquidy.glass.drawGlassRim
+import io.github.janhurn9400.liquidy.glass.GlassStill
+import io.github.janhurn9400.liquidy.glass.GlassPane
 import androidx.compose.animation.core.animateFloatAsState
 import android.content.Context
 import android.content.Intent
@@ -95,7 +99,6 @@ import io.github.janhurn9400.liquidy.data.RootShell
 import io.github.janhurn9400.liquidy.data.SystemControls
 import io.github.janhurn9400.liquidy.design.CcLayout
 import io.github.janhurn9400.liquidy.design.DesignTokens
-import io.github.janhurn9400.liquidy.glass.drawObjectRim
 import com.kyant.backdrop.backdrops.layerBackdrop
 import io.github.janhurn9400.liquidy.glass.glassPull
 import androidx.compose.foundation.verticalScroll
@@ -491,18 +494,36 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
             }) { Canvas(Modifier.fillMaxSize()) { drawBackdrop() } }
         }
     }
+    // One blurred picture of what is behind, taken as the panel appears: the glass of the tiles refracts it
+    var still by remember { androidx.compose.runtime.mutableStateOf<CcStill?>(null) }
+    val stillLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val stillDensity = androidx.compose.ui.platform.LocalDensity.current
+    val stillDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val visible = model.visible
+    androidx.compose.runtime.LaunchedEffect(visible, drawBackdrop != null) {
+        if (!visible || drawBackdrop == null) { still = null; GlassStill.release(); return@LaunchedEffect }
+        still = runCatching {
+            stillLayer.record(stillDensity, stillDirection, androidx.compose.ui.unit.IntSize(screenW.toInt(), screenH.toInt())) { drawBackdrop() }
+            val snapshot = stillLayer.toImageBitmap()
+            val picture = GlassStill.of(snapshot, DesignTokens.ccBlur.value * density)
+            val light = picture.brightness()
+            CcStill(picture, maxOf(DesignTokens.ccDim.value, 1f - DesignTokens.ccMaxBackground.value / light.coerceAtLeast(0.01f)))
+        }.getOrNull()
+    }
     val gridNow by rememberUpdatedState(grid)
     val pageScope = rememberCoroutineScope()
     Box(
         Modifier
             .fillMaxSize()
             .graphicsLayer { alpha = p() }
-            .background(Color.Black.copy(alpha = DesignTokens.ccDim.value))
+            .drawBehind { drawRect(Color.Black.copy(alpha = still?.dim ?: DesignTokens.ccDim.value)) }
             // empty area: tap closes (or shrinks a big module), a drag follows the finger (up closes)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     var moved = false
+                    var endDy = 0f
+                    var endMs = 0L
                     val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     tracker.addPosition(down.uptimeMillis, down.position)
                     // more than one page: a vertical swipe inside the grid turns pages (rubber band at the ends)
@@ -548,8 +569,10 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
                     while (true) {
                         val ev = awaitPointerEvent()
                         val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        c.historical.forEach { tracker.addPosition(it.uptimeMillis, it.position) }
                         tracker.addPosition(c.uptimeMillis, c.position)
                         val dy = c.position.y - down.position.y
+                        endDy = dy / density; endMs = c.uptimeMillis - down.uptimeMillis
                         if (!moved && model.expanded == null && !model.editing && abs(dy) > viewConfiguration.touchSlop) moved = true
                         if (moved) { model.dragOpen(dy / density, screenPt); c.consume() }
                         if (!c.pressed) break
@@ -557,12 +580,13 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
                     // edit mode: tapping an empty spot ends it (like the original)
                     if (!moved) { when { model.editing -> model.exitEdit(); model.expanded != null -> model.collapse(); else -> model.hide() } }
                     else {
-                        val v = tracker.calculateVelocity().y / density
+                        val v = Motion.releaseVelocity(tracker.calculateVelocity().y / density, endDy, endMs)
                         if (v < -Motion.ccFlick.value || model.progress.value < 1f - Motion.ccCommit.value) model.hide(v) else model.show(v)
                     }
                 }
             }
     )
+    androidx.compose.runtime.CompositionLocalProvider(LocalCcStill provides still) {
     // the finger drives the background and the chrome (status row, + / power) …
     Box(Modifier.fillMaxSize().graphicsLayer {
         alpha = p() * (1f - e().coerceIn(0f, 1f)) * (1f - model.edit.value.coerceIn(0f, 1f))
@@ -600,6 +624,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
             Modules(context, model, grid, density)
         }
         model.expanded?.let { m -> Expanded(context, model, m, grid, density) }
+    }
     }
     if (model.pageCount > 1) PageDots(model, grid, density) { model.reveal.value * (1f - e().coerceIn(0f, 1f)) }
     // Duo: the status column below the camera turns into the Control Center's (battery ring, Wi-Fi, carrier) and back
@@ -641,7 +666,7 @@ private fun MenuCard(menu: CcMenu, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(none, null, onClick = onClose),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(DesignTokens.ccCorner.dp)
-        androidx.compose.foundation.layout.Column(Modifier.width(MENU_W.dp).clip(shape).background(MENU_FILL)) {
+        androidx.compose.foundation.layout.Column(Modifier.width(MENU_W.dp).clip(shape).background(MENU_FILL).drawWithContent { drawContent(); drawGlassRim(shape) }) {
             BasicText(menu.title, Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f)))
             menu.rows.forEach { row ->
@@ -1679,13 +1704,29 @@ private fun launch(context: Context, intent: Intent) {
 }
 
 /** Translucent module glass: light veil, hairline and the object light rim (the blurred home screen shows through). */
-private fun Modifier.ccGlass(shape: Shape, fill: Color = Color.White.copy(alpha = DesignTokens.ccFill.value)) =
-    this.clip(shape).drawBehind {
-        val outline = shape.createOutline(size, layoutDirection, this)
-        drawOutline(outline, fill)
-        drawOutline(outline, Color.White.copy(alpha = HAIRLINE), style = Stroke(1.2f * density))
-        drawObjectRim(this, shape)
-    }
+@Composable
+private fun Modifier.ccGlass(shape: Shape, fill: Color = Color.White.copy(alpha = DesignTokens.ccFill.value)): Modifier {
+    val still = LocalCcStill.current
+    val pane = remember { GlassPane() }
+    return this.onGloballyPositioned { pane.track(it) }.clip(shape).drawBehind { drawCcSurface(pane, still, shape, fill) }
+}
+
+/** What the panel's glass refracts; null = no picture yet (or a secure window): flat fill. */
+private val LocalCcStill = androidx.compose.runtime.compositionLocalOf<CcStill?> { null }
+
+/** The picture behind the panel and how far it is dimmed (more over light ones). */
+private class CcStill(val picture: GlassStill, val dim: Float)
+
+/** A tile's surface: the folders' glass for the faint white tiles, the plain [fill] for switched-on and coloured ones. */
+private fun DrawScope.drawCcSurface(pane: GlassPane, still: CcStill?, shape: Shape, fill: Color) {
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val faint = fill.alpha < 0.5f && fill.red == 1f && fill.green == 1f && fill.blue == 1f
+    val radius = (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
+    val glass = faint && still != null &&
+        pane.draw(this, still.picture, outline, minOf(radius, size.minDimension / 2f), still.dim, fill.alpha)
+    if (!glass) drawOutline(outline, fill)
+    drawGlassRim(shape, if (glass) 0f else DesignTokens.glassRimHighlight.value)
+}
 
 /**
  * M-CC-PRESS: grows a little under the finger and springs back; tap and optional long press. For things without
@@ -1712,8 +1753,11 @@ private fun Modifier.ccGlassPress(shape: Shape, fill: Color = Color.White.copy(a
     val s = remember { Animatable(1f) }
     val pull = remember { io.github.janhurn9400.liquidy.glass.GlassPull(scope) }
     val tap = rememberUpdatedState(onTap); val long = rememberUpdatedState(onLong)
+    val still = LocalCcStill.current
+    val pane = remember { GlassPane() }
     return this
         .composedPress(s, pull, tap, long, grow = true, stretch = true)
+        .onGloballyPositioned { pane.track(it) }
         // the element (with its icon) stretches only along x/y …
         .graphicsLayer {
             val st = pull.stretch(density) ?: return@graphicsLayer
@@ -1729,12 +1773,8 @@ private fun Modifier.ccGlassPress(shape: Shape, fill: Color = Color.White.copy(a
                     rotate(st.angle, pv); scale(1f + st.e, st.thin, pv); rotate(-st.angle, pv)
                 }
             }) {
-                val outline = shape.createOutline(size, layoutDirection, this)
-                drawOutline(outline, fill)
-                if (!plain) {
-                    drawOutline(outline, Color.White.copy(alpha = HAIRLINE), style = Stroke(1.2f * density))
-                    drawObjectRim(this, shape)
-                }
+                if (plain) drawOutline(shape.createOutline(size, layoutDirection, this), fill)
+                else drawCcSurface(pane, still, shape, fill)
                 drawGlassGlow(pull, shape)
             }
         }
