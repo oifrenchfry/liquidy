@@ -1,7 +1,5 @@
 package io.github.janhurn9400.liquidy.ui.home
 
-import io.github.janhurn9400.liquidy.design.DesignTokens
-
 /**
  * Grid placement like iOS: items in order into the first free spot (row by row) they fit into.
  * Icons occupy 1 cell, widgets 2×2 / 4×2 / 4×4 / 4×6 and snap like on iOS only into column 0 or 2 and into the row pairs
@@ -9,8 +7,8 @@ import io.github.janhurn9400.liquidy.design.DesignTokens
  * cell = row · columns + column.
  */
 object GridPlacement {
-    private const val COLS = DesignTokens.GRID_COLUMNS
-    private const val ROWS = DesignTokens.GRID_ROWS
+    private val COLS get() = io.github.janhurn9400.liquidy.data.Tweaks.gridColumns
+    private val ROWS get() = io.github.janhurn9400.liquidy.data.Tweaks.gridRows
     /** Multi-row widgets only in even rows (iOS). */
     private val rowPairs get() = !io.github.janhurn9400.liquidy.data.Quirks.freeWidgetRows
 
@@ -138,7 +136,7 @@ object GridPlacement {
         val (c, r) = size(key)
         var col = (cell % COLS).coerceIn(0, COLS - 1)
         var row = (cell / COLS).coerceIn(0, ROWS - r)
-        if (c > 1) col = (col / 2 * 2).coerceAtMost(COLS - c)
+        if (c > 1) col = (col / 2 * 2).coerceAtMost((COLS - c) / 2 * 2) // an odd column is none (5-column grid)
         if (r > 1 && rowPairs) row = (row / 2 * 2).coerceAtMost(ROWS - r)
         val target = row * COLS + col
         val cells = place(keys, size)

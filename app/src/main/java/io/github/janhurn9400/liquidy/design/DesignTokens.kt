@@ -61,6 +61,17 @@ object DesignTokens {
     val dockCorner = dpToken("T-DOCK-R", "Dock corner radius", "Dock", 38.33f, 0f, 60f)
     val dockIconPitch = dpToken("T-DOCK-ICONS.pitch", "Dock icon pitch", "Dock", 88.22f, 64f, 110f)
     const val DOCK_SLOTS = 4
+    /** T-TWEAK-DOCK: an icon of the scrolling dock is gone this far (share of the pitch) past the first / last slot. */
+    const val SCROLL_DOCK_FADE = 0.6f
+    /** T-TWEAK-SWIPE: how far (dp) a finger travels before a swipe with its own action runs it. */
+    const val TWEAK_SWIPE = 48f
+    /** T-TWEAK-SHEET: height (share of the screen) and dim behind the sheet of a swiped icon. */
+    const val TWEAK_SHEET_SHARE = 0.62f
+    const val TWEAK_SHEET_DIM = 0.35f
+    /** Folder inside a folder (Tweaks): drawn size in px, white plate alpha (0…255), size the content grows in from. */
+    const val SUBFOLDER_TILE_PX = 192
+    const val SUBFOLDER_PLATE = 90
+    const val SUBFOLDER_FROM = 0.9f
 
     // ── Liquid Glass (T-GLASS*) — blur/tint [ESTIMATED], edge behaviour [MEASURED] qualitatively ──
     val glassBlur = dpToken("T-GLASS.blur", "Glass blur radius", "Glass", 0.6f, 0f, 40f) // [MEASURED] recording7 (cat): blades of grass in the dock almost sharp → 0.6 dp (was 1.5)
@@ -92,7 +103,10 @@ object DesignTokens {
     val glassWhiteTint = tunable("T-GLASS.white", "Glass brightening", "Glass", 0.0f, 0f, 0.5f)
     val glassRimWidth = dpToken("T-GLASS.rim", "Rim width", "Glass", 1.33f, 0f, 3f) // [MEASURED] recording7: soft transition ≈ 10 px instead of a line
     val glassRimHighlight = tunable("T-GLASS.rimLight", "Light rim top/bottom – opacity", "Glass", 0.38f, 0f, 1f) // user: line too hard; iOS has no hard line
-    val glassRimShadow = tunable("T-GLASS.rimDark", "Dark side rim – opacity", "Glass", 0.12f, 0f, 1f) // iOS: no dark band below the light edge
+    // iOS 27 draws a dark hairline on the very edge, all around, stronger at the sides than at top/bottom (RESEARCH "Glass edge")
+    val glassEdgeWidth = dpToken("T-GLASS.edge", "Dark edge width", "Glass", 0.5f, 0f, 2f) // [MEASURED] ≈ 1 px on the official picture
+    val glassRimShadow = tunable("T-GLASS.rimDark", "Dark edge at the sides – opacity", "Glass", 0.38f, 0f, 1f) // [MEASURED] 0.35–0.53
+    val glassEdgeTop = tunable("T-GLASS.rimDarkTop", "Dark edge top/bottom – opacity", "Glass", 0.15f, 0f, 1f) // [MEASURED] 0.13–0.22
 
     // ── Icon feedback (T-PRESS) [MEASURED]: 57 % brightness ≙ black α 0.43 ───────
     val pressDarkAlpha = tunable("T-PRESS.alpha", "Dimming on tap", "Icon", 0.43f, 0f, 1f)
@@ -391,6 +405,8 @@ object DesignTokens {
     // folder background snapshot: the open folder's icon is cut out (padding and label height as shares of the icon)
     const val FOLDER_SNAP_PAD = 0.2f
     const val FOLDER_SNAP_LABEL = 0.5f
+    /** Blur radius (dp) at which the blurred still over a live wallpaper is fully there [ESTIMATED]. */
+    const val LIVE_BLUR_FADE = 8f
     const val WALLPAPER_DARK_DIM = 0.3f
     /** Customise › large icons: icon scale (labels hidden, the icon grows into their space) [ESTIMATED]. */
     const val LARGE_ICON_SCALE = 1.2f
@@ -881,6 +897,14 @@ object AskLayout {
     const val RESULTS_DIM = 0.82f  // [ESTIMATED] behind the results while typing
     /** The top-edge pull opens it when it starts within this share of the width around the middle. */
     const val ZONE_SHARE = 0.34f
+    // The on-phone assistant's answers [ESTIMATED]
+    const val ANSWER_SP = 17f
+    const val QUESTION_SP = 14f
+    const val ANSWER_PAD = 20f
+    const val ANSWER_GAP = 12f
+    const val CHIP_H = 40f
+    const val CHIP_PAD = 18f
+    const val ANSWER_ROOM = 24f   // kept free under the answers, above the keyboard
 }
 
 object IslandLayout {
@@ -893,6 +917,7 @@ object IslandLayout {
     val height = tunable("T-ISLAND.h", "Island: height", "Dynamic Island", 36.67f, 24f, 60f, "pt")           // [SOURCED]
     val idle = tunable("T-ISLAND.idle", "Island: width without activity", "Dynamic Island", 126f, 30f, 200f, "pt")
     val side = tunable("T-ISLAND.side", "Island: leading / trailing width", "Dynamic Island", 52.33f, 20f, 90f, "pt") // [SOURCED]
+    val sideByChip = tunable("T-ISLAND.chip", "Island: leading / trailing width beside Android's timer chip", "Dynamic Island", 46f, 20f, 90f, "pt") // [MEASURED] 4 dp overlap on a Pixel 9 Pro
     val halfInset = tunable("T-ISLAND.inset", "Island: content inset at both ends", "Dynamic Island", 8f, 0f, 24f, "pt")
     val expandedSide = tunable("T-ISLAND.margin", "Island expanded: side margin", "Dynamic Island", 11f, 0f, 40f, "pt") // [DERIVED] (393 − 371) / 2
     val expandedCorner = tunable("T-ISLAND.corner", "Island expanded: corner", "Dynamic Island", 44f, 10f, 60f, "pt")
