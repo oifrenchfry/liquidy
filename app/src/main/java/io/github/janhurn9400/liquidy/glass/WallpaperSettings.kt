@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.glass
 
+import io.github.janhurn9400.liquidy.data.frozen
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -82,7 +83,7 @@ object WallpaperStore {
         android.graphics.Canvas(out).drawBitmap(bmp.asAndroidBitmap(),
             android.graphics.Rect(kotlin.math.round(r.left).toInt(), kotlin.math.round(r.top).toInt(), kotlin.math.round(r.right).toInt(), kotlin.math.round(r.bottom).toInt()),
             android.graphics.Rect(0, 0, bmp.width, bmp.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
-        return out.asImageBitmap()
+        return out.frozen().asImageBitmap()
     }
 
     /**
@@ -187,7 +188,8 @@ object WallpaperRenderer {
             WallpaperKind.Colour -> solid(toned(s.color, s.tone), w, h)
             WallpaperKind.Gradient -> gradient(toned(s.color, s.tone), w, h)
             WallpaperKind.Photo -> photo(context, s, w, h) ?: Wallpaper.generate(w, h)
-        }
+        // immutable, or the home screen makes a second screen-sized copy of it (gpuCacheable)
+        }.let { it.asAndroidBitmap().frozen().asImageBitmap() }
     }
 
     private fun solid(c: Int, w: Int, h: Int): ImageBitmap {
@@ -285,7 +287,7 @@ object WallpaperRenderer {
      * Softly blurred copy of the wallpaper for glass sources (Today view/App Library): the glass should refract the same blurred
      * background you see. Shrink, 3× box blur, scale up again.
      */
-    suspend fun softBlur(src: ImageBitmap, radiusPx: Float): ImageBitmap = withContext(Dispatchers.Default) {
+    suspend fun softBlur(src: ImageBitmap, radiusPx: Float, fullSize: Boolean = true): ImageBitmap = withContext(Dispatchers.Default) {
         val b = src.asAndroidBitmap()
         val sw = (b.width / SOFT_DOWNSCALE).coerceAtLeast(1); val sh = (b.height / SOFT_DOWNSCALE).coerceAtLeast(1)
         val small = Bitmap.createScaledBitmap(b, sw, sh, true)
@@ -296,8 +298,9 @@ object WallpaperRenderer {
         val r = ((-1f + kotlin.math.sqrt(1f + 4f * sigma * sigma)) / 2f).roundToInt().coerceAtLeast(1)
         repeat(3) { boxBlur(px, sw, sh, r) }
         small.setPixels(px, 0, sw, 0, 0, sw, sh)
+        // [fullSize] false: left small (a sixteenth of the memory), for callers that stretch it over [src]'s size as they draw
         // immutable → cached on the GPU instead of uploaded on every draw
-        Bitmap.createScaledBitmap(small, b.width, b.height, true).let { it.copy(it.config ?: Bitmap.Config.ARGB_8888, false) }.asImageBitmap()
+        (if (fullSize) Bitmap.createScaledBitmap(small, b.width, b.height, true) else small).let { it.copy(it.config ?: Bitmap.Config.ARGB_8888, false) }.asImageBitmap()
     }
 
     private const val SOFT_DOWNSCALE = 4 // 8 rounded the radius too coarsely (folder background ≈ 20 % too blurred)
@@ -377,7 +380,7 @@ object SystemWallpaper {
                 c.scale(correction.zoom, correction.zoom, w / 2f, h / 2f)
             }
             d.draw(c)
-            out.asImageBitmap()
+            out.frozen().asImageBitmap()
         }.onFailure { android.util.Log.w("SystemWallpaper", "not readable", it) }.getOrNull()
     }
 }

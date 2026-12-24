@@ -285,6 +285,10 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                     val p = listOf(0.16f to 0.7f, 0.34f to 0.52f, 0.48f to 0.62f, 0.66f to 0.36f, 0.84f to 0.28f)
                     p.zipWithNext { a, b -> drawLine(Color(0xFF30D158), Offset(s * a.first, s * a.second), Offset(s * b.first, s * b.second), s * 0.06f, StrokeCap.Round) }
                 }
+                IosWidgetTypes.MONTH -> { // a page of days under a red head
+                    drawRect(Color(0xFFFF453A), Offset.Zero, Size(s, s * 0.26f))
+                    for (i in 0 until 12) drawCircle(Color(0xFF3A3A3C), s * 0.045f, Offset(s * (0.23f + 0.18f * (i % 4)), s * (0.45f + 0.18f * (i / 4))))
+                }
                 IosWidgetTypes.NEWS -> { // a red page with headlines
                     drawRect(Color(0xFFFF375F))
                     for (i in 0..3) drawLine(Color.White, Offset(s * 0.22f, s * (0.28f + 0.15f * i)), Offset(s * (if (i == 3) 0.56f else 0.78f), s * (0.28f + 0.15f * i)), s * (if (i == 0) 0.1f else 0.05f), StrokeCap.Round)
@@ -326,6 +330,7 @@ private fun DetailSheet(
     val drag = remember { Animatable(0f) }
     val pager = rememberPagerState { entries.size }
     val e = entries[pager.currentPage.coerceIn(0, entries.lastIndex)]
+    val accent = addColour(e.iosType)
     val density = LocalDensity.current.density
     // Button: 448 pt below the sheet edge (Duo), kept above the bottom edge on short displays
     val buttonY = minOf(BUTTON_Y, screenH - top - BUTTON_H - BUTTON_BOTTOM)
@@ -390,7 +395,7 @@ private fun DetailSheet(
         }
         Box(
             Modifier.padding(top = buttonY.dp, start = BUTTON_SIDE.dp, end = BUTTON_SIDE.dp).fillMaxWidth().height(BUTTON_H.dp)
-                .clip(CircleShape).background(GREEN)
+                .clip(CircleShape).background(accent)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onAdd(e) },
             contentAlignment = Alignment.Center,
         ) {
@@ -398,8 +403,8 @@ private fun DetailSheet(
                 Canvas(Modifier.size(18.dp)) {
                     drawCircle(Color.White, size.width / 2)
                     val a = size.width * 0.27f; val sw = size.width * 0.12f
-                    drawLine(GREEN, center + Offset(-a, 0f), center + Offset(a, 0f), sw, StrokeCap.Round)
-                    drawLine(GREEN, center + Offset(0f, -a), center + Offset(0f, a), sw, StrokeCap.Round)
+                    drawLine(accent, center + Offset(-a, 0f), center + Offset(a, 0f), sw, StrokeCap.Round)
+                    drawLine(accent, center + Offset(0f, -a), center + Offset(0f, a), sw, StrokeCap.Round)
                 }
                 Spacer(Modifier.width(8.dp))
                 BasicText(stringResource(R.string.add_widget), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = 18.sp, color = Color.White))
@@ -422,6 +427,7 @@ private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
     IosWidgetTypes.NOTES -> stringResource(R.string.widget_notes)
     IosWidgetTypes.STOCKS -> stringResource(R.string.widget_stocks)
     IosWidgetTypes.NEWS -> stringResource(R.string.widget_news)
+    IosWidgetTypes.MONTH -> stringResource(R.string.widget_month)
     IosWidgetTypes.CONTACTS -> stringResource(R.string.widget_contacts)
     else -> e.subtitle
 }
@@ -472,3 +478,10 @@ private const val BACK_DIM = 0.13f
 private val GREY_TEXT = Color(0xFF8E8E93)
 private val SEPARATOR = Color(0xFFDCDCE0)
 private val GREEN = Color(0xFF34C759)
+
+/** The button takes the app's own colour: calendar and music are red (review video 3:30), the rest keep the measured green. */
+private fun addColour(type: String?) = when (type) {
+    IosWidgetTypes.CALENDAR -> Color(0xFFFF3B30)
+    IosWidgetTypes.MUSIC -> Color(0xFFFA2D48)
+    else -> GREEN
+}
