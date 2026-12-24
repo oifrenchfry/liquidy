@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
         android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(colorsListener, android.os.Handler(mainLooper))
         refreshSystemWallpaperId()
 
-        // Launcher: Back only ends edit mode
+        // Launcher: Back closes what is on top, at last edit mode
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val m = model ?: return
@@ -113,6 +113,11 @@ class MainActivity : ComponentActivity() {
                     m.searchOpen || m.askOpen -> m.closeSearch()
                     m.openCategory != null -> m.closeCategory()
                     m.libListActive -> m.closeLibList()
+                    m.editMenuOpen -> m.closeEditMenu()
+                    m.resetAsk -> m.resetAsk = false
+                    m.pendingRemoval != null -> m.pendingRemoval = null
+                    m.contextMenu != null -> m.closeContextMenu()
+                    m.stackEditKey != null -> m.closeStackEditor()
                     m.openFolder != null -> m.closeFolder()
                     else -> m.exitEdit()
                 }
@@ -135,6 +140,8 @@ class MainActivity : ComponentActivity() {
                 io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = { // a pull on the island while the home screen is up (phone style)
                     if (!homeModel.searchOpen) homeModel.openAsk() }
                 homeModel.onAndroidWidgetRemoved = { widgetHost.delete(it) }
+                homeModel.canReconfigureAndroidWidget = widgetHost::canReconfigure
+                homeModel.reconfigureAndroidWidget = { widgetHost.reconfigure(this@MainActivity, it) }
                 homeModel.androidWidgetOffersXl = { id -> widgetHost.info(id)?.let { io.github.janhurn9400.liquidy.ui.home.WIDGET_XL in widgetHost.iosSizes(it) } == true }
                 val appWidgets = io.github.janhurn9400.liquidy.ui.widgets.AppWidgets(this@MainActivity, widgetHost)
                 homeModel.appWidgetSizes = appWidgets::sizes
@@ -156,6 +163,7 @@ class MainActivity : ComponentActivity() {
                     when {
                         // Launcher settings behave like an app → the home gesture/button closes them (instead of an ×)
                         homeModel.settingsOpen -> homeModel.closeSettings()
+                        homeModel.customiseOpen -> homeModel.closeCustomise()
                         io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen ->
                             io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen = false
                         homeModel.control?.open == true -> homeModel.control?.hide()
@@ -613,6 +621,8 @@ class MainActivity : ComponentActivity() {
             // Back from an app → stay on the page, the app flies into its icon (GestureNavContract), home screen grows in.
             val alreadyOnHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
             val contract = io.github.janhurn9400.liquidy.data.GestureNavContract.fromIntent(intent)
+            // a panel pulled from a status zone over the home screen has the focus, so no resume follows: close it here
+            io.github.janhurn9400.liquidy.data.StatusOverlay.onHomeShown()
             if (alreadyOnHome && contract == null) homePressed.tryEmit(Unit)
             else { if (contract != null) returnAnimating = true; model?.onReturnFromApp(contract) }
         }

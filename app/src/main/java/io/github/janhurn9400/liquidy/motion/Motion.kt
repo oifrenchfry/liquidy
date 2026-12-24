@@ -240,6 +240,8 @@ object Motion {
     // At +0.82 s the menu opens: icon in ≈ 0.08 s to 1.15 and 10 pt up; menu grows out of the icon (≈ 0.15 s, ≈ 1 % overshoot,
     // text scales along); background to 48 % in ≈ 0.2 s. Close: menu gone in ≈ 0.1 s, background ≈ 0.22 s.
     val ctxDelay = tunable("M-CTXMENU.delay", "Menu opens after", "Context menu", 820f, 300f, 1500f, "ms")
+    // held on after the menu is open, the icons start to jiggle (iPhone User Guide, "Perform quick actions"); time [ESTIMATED]
+    val ctxToEdit = tunable("M-CTXMENU.toEdit", "Jiggle if still held after", "Context menu", 900f, 300f, 2000f, "ms")
     val ctxGrowDelay = tunable("M-CTXMENU.growDelay", "Icon grows from", "Context menu", 200f, 0f, 800f, "ms")
     val ctxGrowDuration = tunable("M-CTXMENU.grow", "Icon grows over", "Context menu", 530f, 50f, 1200f, "ms")
     val ctxPressScale = tunable("M-CTXMENU.pressScale", "Icon grows to", "Context menu", 1.23f, 1f, 1.5f, "×")
@@ -394,6 +396,9 @@ object Motion {
     // M-CC-PRESS — modules grow a little under the finger (glass lift). [ESTIMATED]
     val ccPressScale = tunable("M-CC-PRESS.scale", "Module grows while pressed", "Control Center", 1.1f, 1f, 1.2f, "×")
     val ccPress = iosSpring("M-CC-PRESS", "Module press", response = 0.22f, dampingFraction = 0.7f)
+    // the glow of a touched tile reaches its neighbours (WWDC25 session 219); reach and strength [ESTIMATED]
+    val ccGlowReach = tunable("M-CC-PRESS.reach", "Glow reaches neighbours", "Control Center", 110f, 0f, 250f, "pt")
+    val ccGlowSpread = tunable("M-CC-PRESS.spread", "Glow on neighbours (× own)", "Control Center", 0.5f, 0f, 1f, "×")
     val ccLongPress = tunable("M-CC-PRESS.long", "Long press expands after", "Control Center", 380f, 150f, 900f, "ms") // [ESTIMATED]
 
     // M-SWIPE — swipe to delete [MEASURED user's iPhone 11-26, Messages @ 30 fps]: past the full-swipe point the red capsule
@@ -550,6 +555,8 @@ object Motion {
     val islandHold = tunable("M-ISLAND.hold", "Island – hold until it expands", "Dynamic Island", 350f, 100f, 1000f, "ms")
     val islandAlert = tunable("M-ISLAND.alert", "Island – stays expanded on its own", "Dynamic Island", 5000f, 1000f, 15000f, "ms")
     val islandStarted = tunable("M-ISLAND.started", "Island – a timer just started stays expanded", "Dynamic Island", 3500f, 1000f, 8000f, "ms") // [MEASURED] ≈ 3–4 s
+    val islandDecline = tunable("M-ISLAND.decline", "Island – swipe up on a ringing call to decline", "Dynamic Island", 24f, 12f, 60f, "pt") // [ESTIMATED]
+    val islandText = tunable("M-ISLAND.text", "Island – changed text blurs over", "Dynamic Island", 250f, 100f, 600f, "ms") // [ESTIMATED]
     val islandNotice = tunable("M-ISLAND.notice", "Island – system message stays", "Dynamic Island", 2500f, 1000f, 8000f, "ms")
     // M-ASK — "Search or Ask" grows out of the island [MEASURED] video, 30 fps: full width after 2 frames, settled after ≈ 8
     val askOpen = iosSpring("M-ASK", "Search or Ask opens / closes", response = 0.32f, dampingFraction = 0.86f)
