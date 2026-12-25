@@ -946,6 +946,7 @@ object IslandLayout {
     const val ART = 60f                // expanded: artwork / picture
     const val COMPACT_ART = 24f
     const val ROUND = 48f              // call / timer: round buttons and the caller's picture
+    const val CALL_GAP = 18f           // [MEASURED] between decline and answer (19 pt ±3), youtube VAzZIJESxok 0:27, filmed iOS 27 phone
     /** Thin light line around the pill in dark mode ([SOURCED] HIG: "a key line appears around the Dynamic Island"). */
     const val KEY_LINE = 0.75f
     const val CHANGE_BLUR = 6f         // [ESTIMATED] blur of text while it changes

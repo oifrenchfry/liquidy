@@ -981,3 +981,8 @@ reachable. [SOURCED]
   holds (weather, calendar, reminders), its gallery glyph and its place in the list are our choice.
 - Not matched: muting an app keeps the original's notifications in Notification Center, ours are snoozed with Android and
   come back afterwards (a listener cannot silence another app). Disconnecting Wi-Fi without turning it off is not open to apps.
+
+## Guesses replaced with footage (2026-12-25)
+- **Call card** [MEASURED] filmed iOS 27 phone, youtube VAzZIJESxok 0:27: picture left, the line above the name, decline then answer at the right, about 84 pt high. Buttons ≈ 48 pt (as before), 19 pt apart (was 12; T-ISLAND CALL_GAP), ±3 pt.
+- **Island expanding** [MEASURED] same video, 0:26.4–0:26.8, every frame: the height settles first (response 0.375 s, damping 0.8, M-ISLAND.openTall), the width after it (0.485 s / 0.86, M-ISLAND.open). Measured on the arrival of a call; used for a held island too [DERIVED]. Collapsing is still [ESTIMATED].
+- **Music card** (youtube h8GDsYHSJUw 2:26, iOS 27): art and title top, waveform right, progress, three controls with the output button right. Agrees with ours; no change.

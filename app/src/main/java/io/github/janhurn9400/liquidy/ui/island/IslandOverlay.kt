@@ -290,6 +290,7 @@ object IslandOverlay {
     private fun Island(d: Float, top: Float, screenW: Float) {
         val list = activities()
         val open = remember { Animatable(0f) }      // 0 compact … 1 expanded
+        val tall = remember { Animatable(0f) }      // the same for the height, which has its own spring on the way out
         val show = remember { Animatable(0f) }      // 0 empty pill … 1 with its two halves
         val exist = remember { Animatable(0f) }     // the pill itself
         val split = remember { Animatable(0f) }     // second activity detached
@@ -323,8 +324,17 @@ object IslandOverlay {
             if (notice == null) messageShown = false
         }
         LaunchedEffect(expandedKey != null) {
-            if (expandedKey != null) { resize(true); open.animateTo(1f, Motion.islandOpen.spec()) }
-            else { open.animateTo(0f, Motion.islandClose.spec()); if (large) resize(false) }
+            if (expandedKey != null) {
+                resize(true)
+                launch { tall.animateTo(1f, Motion.islandOpenTall.spec()) }
+                open.animateTo(1f, Motion.islandOpen.spec())
+            } else {
+                kotlinx.coroutines.coroutineScope {
+                    launch { tall.animateTo(0f, Motion.islandClose.spec()) }
+                    open.animateTo(0f, Motion.islandClose.spec())
+                }
+                if (large) resize(false)
+            }
         }
         var bigH by remember { mutableFloatStateOf(L.expandedMin.value * d) }
         val bigW = minOf(screenW - 2 * L.expandedSide.value * d, L.MAX_W * d)
@@ -338,10 +348,11 @@ object IslandOverlay {
             val left = (middle / 2 + side * show.value) * d * e
             val right = (middle / 2 + side * show.value * (1f - split.value)) * d * e
             fun mix(a: Float, b: Float) = a + (b - a) * o
-            val h = mix(h0 * e, bigH)
+            val t = tall.value
+            val h = h0 * e + (bigH - h0 * e) * t
             val k = press.value * (1f - o) + o
             val l = mix(left, bigW / 2) * k; val r = mix(right, bigW / 2) * k
-            return Rect(w / 2 - l, top + (h0 - h0 * e) / 2 * (1f - o), w / 2 + r, top + (h0 - h0 * e) / 2 * (1f - o) + h * k)
+            return Rect(w / 2 - l, top + (h0 - h0 * e) / 2 * (1f - o), w / 2 + r, top + (h0 - h0 * e) / 2 * (1f - o) + h * (press.value * (1f - t) + t))
         }
         fun circle(w: Float): Rect {
             // splits off the pill's right end
