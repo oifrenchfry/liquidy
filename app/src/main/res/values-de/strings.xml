@@ -644,7 +644,7 @@
     <string name="widget_screen_time_desc">Deine Zeit in Apps heute.</string>
     <string name="widget_screen_time_access">Tippen, um Nutzungszugriff zu erlauben</string>
     <string name="widget_music">Musik</string>
-    <string name="widget_music_desc">Abspielen und skippen.</string>
+    <string name="widget_music_desc">Was läuft und was davor lief.</string>
     <string name="widget_music_idle">Keine Wiedergabe</string>
     <string name="widget_music_recent">Zuletzt gespielt</string>
     <string name="widget_shortcuts">Kurzbefehle</string>
@@ -841,4 +841,7 @@
     <string name="widget_today">Heute</string>
     <string name="widget_yesterday">Gestern</string>
     <string name="widget_hours">%sSTD.</string>
+    <string name="widget_music_now">Läuft gerade</string>
+    <string name="widget_music_play">Wiedergabe</string>
+    <string name="widget_music_pause">Pause</string>
 </resources>

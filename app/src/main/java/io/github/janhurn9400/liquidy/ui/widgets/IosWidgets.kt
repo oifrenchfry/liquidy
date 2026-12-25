@@ -440,7 +440,11 @@ private fun BatteryList(level: Int, modifier: Modifier) {
                     androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height * 0.4f))
             }
         }
-        Box(Modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = 0.12f)))
+        // the unused places keep their lines
+        repeat(6) {
+            Box(Modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = 0.12f)))
+            Spacer(Modifier.height(48.dp))
+        }
     }
 }
 

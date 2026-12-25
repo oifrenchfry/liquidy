@@ -1009,13 +1009,10 @@ object MusicWidgetLayout {
     val artEmpty = Color(0xFF3A3A3C)
     const val pad = 16f
     const val artSmall = 64f
-    const val artWide = 112f
     const val artCorner = 8f
     const val titleSize = 15f           // sp
     const val artistSize = 13f          // sp
     const val artistAlpha = 0.6f
-    const val button = 36f
-    const val glyph = 22f
     const val refreshMs = 1000L
     // large and extra large: a "Recently Played" list. Measured off a published iOS 27 screenshot of the extra large
     // widget (9to5Mac, June 2026); how many rows large holds is a guess
@@ -1038,6 +1035,12 @@ object MusicWidgetLayout {
     const val recentMax = 9
     const val recentArtPx = 216
     const val recentArtQuality = 85
+    // small to large: the player (pictures of iOS 17)
+    const val plateShade = 0.45f        // the cover's average colour, this far towards black
+    const val caption = 11f             // sp
+    const val capsuleGap = 8f
+    const val capsuleAlpha = 0.18f
+    const val headArt = 112f
 }
 
 /** The Shortcuts widget; [ESTIMATED] except where noted. */
@@ -1098,7 +1101,7 @@ object StocksWidgetLayout {
     const val pad = 14f
     const val gap = 6f
     const val symbol = 17f          // sp, like the other text sizes
-    const val price = 20f
+    const val bigPrice = 28f
     const val body = 14f
     const val small = 12f
     const val sparkH = 24f
