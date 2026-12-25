@@ -119,9 +119,9 @@ object Motion {
     val unlockStaggerBase = tunable("M-UNLOCK.staggerBase", "Unlock zoom – response factor at the centre", "Motion", 0.79f, 0.3f, 2f, "×")
     val unlockStaggerSlope = tunable("M-UNLOCK.staggerSlope", "Unlock zoom – response factor per screen width", "Motion", 0.82f, 0f, 3f, "×")
     /** The spring already runs this long when the first frame is shown (first visible frame ≈ 4.4×) [MEASURED 2.5 frames]. */
-    /** Space live wallpapers, all [ESTIMATED]: one turn of the Earth, one sway of the Moon, how fast Mercury circles the
+    /** Space live wallpapers, all [ESTIMATED]: one sway of the Earth and of the Moon, how fast Mercury circles the
      * Sun, and the frame rate (also the glass's). */
-    val earthTurn = tunable("M-EARTH.turn", "Earth wallpaper – one turn", "Motion", 240f, 60f, 900f, "s")
+    val earthSway = tunable("M-EARTH.sway", "Earth wallpaper – one sway", "Motion", 90f, 30f, 600f, "s")
     val moonSway = tunable("M-MOON.sway", "Moon wallpaper – one sway", "Motion", 40f, 10f, 120f, "s")
     val solarDrift = tunable("M-SOLAR.drift", "Solar system wallpaper – inner planet", "Motion", 6f, 1f, 30f, "°/s")
     val spaceFps = tunable("M-SPACE.fps", "Space wallpapers – frames per second", "Motion", 20f, 5f, 60f, "1/s")

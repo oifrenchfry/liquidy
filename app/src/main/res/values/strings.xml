@@ -801,10 +801,12 @@
     <string name="settings_access_widgets">Widgets</string>
     <string name="settings_access_live">Live Activities</string>
     <string name="live_wallpaper">Live Wallpaper</string>
-    <string name="live_wallpaper_footer">Pick one to see Android’s preview and set it.</string>
-    <string name="live_wallpaper_none">No live wallpapers are installed. You can get them from the Play Store, or use a video instead.</string>
+    <string name="live_wallpaper_ours">Works with Liquid Glass</string>
+    <string name="live_wallpaper_ours_footer">Pick one to see Android’s preview and set it.</string>
+    <string name="live_wallpaper_others">From Other Apps</string>
+    <string name="live_wallpaper_others_footer">These run, but Liquid Glass can’t bend them: Android doesn’t let Liquidy see their picture. The glass stays clear.</string>
     <string name="earth_wallpaper">Earth</string>
-    <string name="earth_wallpaper_about">A turning planet in the light of your time of day. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
+    <string name="earth_wallpaper_about">Your side of the planet, sunlit as it is right now. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
     <string name="moon_wallpaper">Moon</string>
     <string name="moon_wallpaper_about">Tonight’s moon in its current phase. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
     <string name="solar_wallpaper">Solar System</string>

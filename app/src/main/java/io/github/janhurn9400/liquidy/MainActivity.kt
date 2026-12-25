@@ -281,7 +281,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val skyStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sky, w, h) {
                     value = sky?.let { s -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        io.github.janhurn9400.liquidy.glass.SpaceScene.still(s, w, h,
+                        io.github.janhurn9400.liquidy.glass.SpaceScene.still(this@MainActivity, s, w, h,
                             io.github.janhurn9400.liquidy.glass.WallpaperCropModel.liveZoom(this@MainActivity, w, h))?.asImageBitmap()
                     } }
                 }

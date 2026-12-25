@@ -79,7 +79,7 @@ object MovingWallpaper {
     /** The same for the space wallpapers: nothing is copied, the glass draws the scene at the wallpaper's own pace. */
     suspend fun runSpace(context: Context, sky: SpaceScene.Sky, screenW: Int, screenH: Int) {
         val zoom = WallpaperCropModel.liveZoom(context, screenW, screenH)
-        val picture = withContext(Dispatchers.Default) { SpaceScene.picture(sky, screenW, screenH) }
+        val picture = withContext(Dispatchers.Default) { SpaceScene.picture(context, sky, screenW, screenH) }
         picture.shader.setLocalMatrix(Matrix().apply { setScale(zoom, zoom, screenW / 2f, screenH / 2f) })
         var drawn = -1f
         while (true) {
