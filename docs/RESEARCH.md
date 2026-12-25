@@ -1019,6 +1019,6 @@ Android limit: Liquidy can only press what the clock's notification offers. Goog
 ## Zoom on unlock for the space wallpapers (2026-12-25)
 
 - The original's Astronomy wallpaper shows the whole body on the Lock Screen and flies in on unlock (from memory, not measured). [ESTIMATED]
-- The five views follow the user's sketch: right edge, left edge, horizon, overhead, close-up, plus "Change Each Time". Positions and sizes (T-ASTRO) and the 1.2 s flight (M-ASTRO.zoom) are estimates; none are the original's.
-- Solar System: the five choices are angles on the whole system (tipped, turned, in perspective; AstronomyViews.system), not close-ups of one planet. All [ESTIMATED].
+- The five views follow the user's sketch: right edge, left edge, horizon, overhead, close-up, plus "Change Each Time". Positions and sizes (T-ASTRO) and the 1.8 s flight (M-ASTRO.zoom) are estimates; none are the original's.
+- Solar System: the five choices are composed film-style shots (AstronomyViews.shots: sunrise over Earth, Saturn's rings, Jupiter eclipse, Mars crescent, from Neptune) with backlight, rim light and sun glare. Asked for by the user; not the original's behaviour. All [ESTIMATED].
 - One camera (glass/SpaceCamera) for the wallpaper service, the glass and the stills. It runs at 60 fps only during the flight, then 20 fps as before. Off in battery saver and with animations removed (the close view is shown without flying).
