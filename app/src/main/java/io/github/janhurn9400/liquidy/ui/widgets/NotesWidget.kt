@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -95,19 +98,59 @@ internal fun NotesWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
     remember { NotesStore.load(context) }
     val notes = NotesStore.items
+    val small = cols < 4 && rows < 4
+    if (small) { SmallNote(notes.firstOrNull(), modifier); return }
     Column(modifier.background(widgetBackground(L.background)).padding(horizontal = L.pad.dp, vertical = L.padV.dp)) {
         BasicText(stringResource(R.string.widget_notes), style = style(L.head, L.accent, FontWeight.SemiBold))
         Spacer(Modifier.height(L.gap.dp))
         if (notes.isEmpty()) BasicText(stringResource(R.string.notes_none), style = style(L.body, L.grey))
-        else if (cols < 4 && rows < 4) {
-            BasicText(notes[0].title, style = style(L.title, weight = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            BasicText(notes[0].preview, style = style(L.body, L.grey), maxLines = 3, overflow = TextOverflow.Ellipsis)
-        } else notes.take(if (rows >= 4) L.listLarge else L.listWide).forEach { n ->
+        else notes.take(if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else L.listWide).forEach { n ->
             BasicText(n.title, style = style(L.title, weight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (rows >= 4) BasicText(n.preview.ifEmpty { " " }, style = style(L.body, L.grey), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(L.gap.dp))
         }
     }
+}
+
+/**
+ * Small: one note under a yellow band naming the app, the time it was changed at the bottom (the date from the next day on).
+ * After the iPadOS 27 user guide's Home Screen picture.
+ */
+@Composable
+private fun SmallNote(note: NotesStore.Note?, modifier: Modifier) {
+    val tinted = LocalWidgetTinted.current
+    val ink = if (tinted) Color.White else Color.Black
+    Box(modifier.background(widgetBackground(Color.White))) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().fillMaxHeight(0.26f).background(widgetBackground(L.accent)).padding(horizontal = L.pad.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                val onBand = Color.White
+                Canvas(Modifier.size(width = 15.dp, height = 12.dp)) { // own folder glyph
+                    val line = androidx.compose.ui.graphics.drawscope.Stroke(1.4.dp.toPx())
+                    drawRoundRect(onBand, androidx.compose.ui.geometry.Offset(0f, size.height * 0.1f),
+                        androidx.compose.ui.geometry.Size(size.width, size.height * 0.9f),
+                        androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()), style = line)
+                    drawLine(onBand, androidx.compose.ui.geometry.Offset(0f, size.height * 0.38f),
+                        androidx.compose.ui.geometry.Offset(size.width, size.height * 0.38f), 1.4.dp.toPx())
+                }
+                Spacer(Modifier.width(6.dp))
+                BasicText(stringResource(R.string.widget_notes), style = style(L.head, onBand, FontWeight.SemiBold), maxLines = 1)
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = L.pad.dp, vertical = L.padV.dp)) {
+                BasicText(note?.title ?: stringResource(R.string.notes_none), style = style(L.title, ink, FontWeight.Medium),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                BasicText(note?.preview.orEmpty(), Modifier.weight(1f), style = style(L.body, L.grey), overflow = TextOverflow.Ellipsis)
+                if (note != null) BasicText(changed(note.changed),
+                    style = style(L.body, L.grey), maxLines = 1)
+            }
+        }
+    }
+}
+
+private fun changed(at: Long): String {
+    val format = if (android.text.format.DateUtils.isToday(at)) java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
+        else java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT)
+    return format.format(java.util.Date(at))
 }
 
 /** The list of notes and, after picking one or "New", the page to write on. */

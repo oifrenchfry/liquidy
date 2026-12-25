@@ -199,9 +199,9 @@
     <string name="settings_sec_diagnostics">Diagnostics</string>
     <string name="settings_diagnostics_copy">Copy Diagnostics</string>
     <string name="settings_diagnostics_copied">Copied</string>
-    <string name="settings_diagnostics_footer">Technical details only — no apps or personal data. Nothing is sent until you send the email or submit the issue on GitHub.</string>
+    <string name="settings_diagnostics_footer">Technical details only — no apps or personal data. Nothing is sent until you submit the issue on GitHub.</string>
     <string name="settings_report">Report a Problem</string>
-    <string name="settings_report_about">Found a bug or something that looks different from the original? Report it on GitHub or by email — the technical details below are filled in for you, just describe what happened.</string>
+    <string name="settings_report_about">Found a bug or something that looks different from the original? Report it on GitHub — the technical details below are filled in for you, just describe what happened.</string>
     <string name="settings_report_github">Report on GitHub</string>
     <string name="settings_report_included">Included Details</string>
     <string name="settings_report_template">**What happened?**\n\n\n**What did you expect?**\n\n\n**Steps to reproduce**\n1. \n\n**Device details** (filled in by Liquidy)</string>
@@ -644,8 +644,9 @@
     <string name="widget_screen_time_desc">Your time in apps today.</string>
     <string name="widget_screen_time_access">Tap to allow Usage access</string>
     <string name="widget_music">Music</string>
-    <string name="widget_music_desc">Play, pause and skip.</string>
+    <string name="widget_music_desc">What is playing and what played before.</string>
     <string name="widget_music_idle">Nothing playing</string>
+    <string name="widget_music_recent">Recently Played</string>
     <string name="widget_shortcuts">Shortcuts</string>
     <string name="widget_shortcuts_desc">Quick app actions.</string>
     <string name="widget_shortcuts_empty">No app shortcuts found</string>
@@ -665,11 +666,11 @@
     <string name="wcfg_symbols">Symbols</string>
     <string name="widget_news">News</string>
     <string name="widget_news_desc">The latest headlines.</string>
-    <string name="widget_news_top">Latest Stories</string>
+    <string name="widget_news_top">Top Stories</string>
     <string name="wcfg_news_title">News Feed</string>
     <string name="wcfg_feed">Feed</string>
     <string name="wcfg_feed_hint">RSS or Atom address</string>
-    <string name="wcfg_news_long">Headlines from Global Voices (free to reuse under CC BY), or from a feed you enter.</string>
+    <string name="wcfg_news_long">Headlines from Global Voices (free to reuse under CC BY), or from a feed you enter. Story pictures load only from the feed\'s own site.</string>
     <string name="widget_news_waiting">Waiting for headlines</string>
     <string name="widget_contacts">Contacts</string>
     <string name="widget_smart_stack">Smart Stack</string>
@@ -827,4 +828,20 @@
     <string name="neptune_wallpaper_about">Neptune, slowly turning. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
     <string name="planets_wallpaper">Planets</string>
     <string name="planets_wallpaper_about">All eight planets, true to size. Liquid Glass bends them. Pauses when hidden and in battery saver.</string>
+    <plurals name="widget_all_day">
+        <item quantity="one">%d all-day event</item>
+        <item quantity="other">%d all-day events</item>
+    </plurals>
+    <plurals name="widget_more_events">
+        <item quantity="one">%d more event</item>
+        <item quantity="other">%d more events</item>
+    </plurals>
+    <string name="widget_tomorrow">TOMORROW</string>
+    <string name="widget_tomorrow_short">Tomorrow</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_yesterday">Yesterday</string>
+    <string name="widget_hours">%sHRS</string>
+    <string name="widget_music_now">Now Playing</string>
+    <string name="widget_music_play">Play</string>
+    <string name="widget_music_pause">Pause</string>
 </resources>

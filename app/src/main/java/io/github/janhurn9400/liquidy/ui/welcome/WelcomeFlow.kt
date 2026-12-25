@@ -309,7 +309,7 @@ private const val WIDE_TEXT_SHARE = 0.42f
 private const val WIDE_GAP = 40f
 private const val MAGISK_GUIDE_URL = "https://topjohnwu.github.io/Magisk/install.html"
 
-internal const val MODULE_URL = "https://github.com/janhurn9400/liquidy/releases/latest/download/liquidy-magisk.zip"
+internal const val MODULE_URL = "https://github.com/oifrenchfry/liquidy/releases/latest/download/liquidy-magisk.zip"
 
 private enum class Glyph { Home, Lock, Appearance, Fold, Sparkle, Check }
 

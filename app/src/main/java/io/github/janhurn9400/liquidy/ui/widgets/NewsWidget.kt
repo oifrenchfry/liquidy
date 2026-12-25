@@ -2,8 +2,16 @@ package io.github.janhurn9400.liquidy.ui.widgets
 
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,19 +40,36 @@ import kotlinx.coroutines.delay
 private fun style(size: Float, colour: Color = Color.White, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = Inter, fontSize = size.sp, lineHeight = (size * 1.22f).sp, color = colour, fontWeight = weight)
 
-/** Top stories: one headline small, two wide, five large. */
+/** Top stories: one headline small, two wide, five large, eight extra large. */
 @Composable
 internal fun NewsWidget(cols: Int, rows: Int, modifier: Modifier, config: String? = null) {
     val context = LocalContext.current
-    LaunchedWhileStarted(config) { while (true) { NewsRepository.refresh(context, config); delay(L.checkMs) } }
+    val count = newsCount(cols, rows)
+    LaunchedWhileStarted(config, count) {
+        while (true) {
+            NewsRepository.refresh(context, config)
+            if (cols >= 4) NewsRepository.loadPictures(context, config, count)
+            delay(L.checkMs)
+        }
+    }
     NewsContent(NewsRepository.stories(config), cols, rows, modifier)
 }
+
+private fun newsCount(cols: Int, rows: Int) = if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else if (cols >= 4) L.listWide else 1
 
 @Composable
 internal fun NewsContent(stories: List<NewsRepository.Story>, cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
     Column(modifier.background(widgetBackground(L.background)).padding(horizontal = L.pad.dp, vertical = L.padV.dp)) {
-        BasicText(stringResource(R.string.widget_news_top), style = style(L.head, L.accent, FontWeight.Bold), maxLines = 1)
+        // "Top Stories" with the app's mark opposite, on white (iOS 27 user guide, Today View picture)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(stringResource(R.string.widget_news_top), Modifier.weight(1f), style = style(L.head, L.accent, FontWeight.Bold), maxLines = 1)
+            Canvas(Modifier.size(L.mark.dp)) { // own glyph: a folded sheet
+                drawRoundRect(L.accent, cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.2f))
+                for (k in 0..2) drawLine(Color.White, androidx.compose.ui.geometry.Offset(size.width * 0.22f, size.height * (0.3f + k * 0.2f)),
+                    androidx.compose.ui.geometry.Offset(size.width * (if (k == 2) 0.6f else 0.78f), size.height * (0.3f + k * 0.2f)), size.height * 0.09f)
+            }
+        }
         Spacer(Modifier.height(L.gap.dp))
         if (stories.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -52,15 +77,23 @@ internal fun NewsContent(stories: List<NewsRepository.Story>, cols: Int, rows: I
             }
             return@Column
         }
-        val count = if (rows >= 4) L.listLarge else if (cols >= 4) L.listWide else 1
+        val count = newsCount(cols, rows)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(L.gap.dp)) {
             repeat(count) { i ->
                 val story = stories.getOrNull(i)
                 if (story == null) Spacer(Modifier.weight(1f))
-                else Column(Modifier.weight(1f).fillMaxWidth().widgetTap { openLink(context, story.link) }) {
-                    BasicText(story.source, style = style(L.source, L.grey, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText(story.title, style = style(L.title, weight = FontWeight.SemiBold),
-                        maxLines = if (count == 1) L.linesSmall else 2, overflow = TextOverflow.Ellipsis)
+                else Row(Modifier.weight(1f).fillMaxWidth().widgetTap { openLink(context, story.link) }) {
+                    Column(Modifier.weight(1f)) {
+                        BasicText(story.source, style = style(L.source, L.grey, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BasicText(story.title, style = style(L.title, if (LocalWidgetTinted.current) Color.White else Color.Black, FontWeight.SemiBold),
+                            maxLines = if (count == 1) L.linesSmall else 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    // the story's picture, a rounded square at the right (none on the small widget)
+                    val picture = if (cols >= 4) NewsRepository.picture(story) else null
+                    if (picture != null) {
+                        Spacer(Modifier.width(L.gap.dp))
+                        Image(picture, null, Modifier.size(L.picture.dp).clip(RoundedCornerShape(L.pictureCorner.dp)), contentScale = ContentScale.Crop)
+                    }
                 }
             }
         }

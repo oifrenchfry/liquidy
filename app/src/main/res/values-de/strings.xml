@@ -199,9 +199,9 @@
     <string name="settings_sec_diagnostics">Diagnose</string>
     <string name="settings_diagnostics_copy">Diagnose kopieren</string>
     <string name="settings_diagnostics_copied">Kopiert</string>
-    <string name="settings_diagnostics_footer">Nur technische Angaben – keine Apps oder persönlichen Daten. Gesendet wird erst, wenn du die E-Mail oder das Issue auf GitHub abschickst.</string>
+    <string name="settings_diagnostics_footer">Nur technische Angaben – keine Apps oder persönlichen Daten. Gesendet wird erst, wenn du das Issue auf GitHub abschickst.</string>
     <string name="settings_report">Problem melden</string>
-    <string name="settings_report_about">Einen Fehler gefunden oder sieht etwas anders aus als im Original? Melde ihn auf GitHub oder per E-Mail – die technischen Details unten sind schon ausgefüllt, du beschreibst nur, was passiert ist.</string>
+    <string name="settings_report_about">Einen Fehler gefunden oder sieht etwas anders aus als im Original? Melde ihn auf GitHub – die technischen Details unten sind schon ausgefüllt, du beschreibst nur, was passiert ist.</string>
     <string name="settings_report_github">Auf GitHub melden</string>
     <string name="settings_report_included">Enthaltene Details</string>
     <string name="settings_report_template">**Was ist passiert?**\n\n\n**Was hast du erwartet?**\n\n\n**Schritte zum Nachstellen**\n1. \n\n**Gerätedetails** (von Liquidy ausgefüllt)</string>
@@ -644,8 +644,9 @@
     <string name="widget_screen_time_desc">Deine Zeit in Apps heute.</string>
     <string name="widget_screen_time_access">Tippen, um Nutzungszugriff zu erlauben</string>
     <string name="widget_music">Musik</string>
-    <string name="widget_music_desc">Abspielen und skippen.</string>
+    <string name="widget_music_desc">Was läuft und was davor lief.</string>
     <string name="widget_music_idle">Keine Wiedergabe</string>
+    <string name="widget_music_recent">Zuletzt gespielt</string>
     <string name="widget_shortcuts">Kurzbefehle</string>
     <string name="widget_shortcuts_desc">Schnelle App-Aktionen.</string>
     <string name="widget_shortcuts_empty">Keine App-Kurzbefehle gefunden</string>
@@ -665,11 +666,11 @@
     <string name="wcfg_symbols">Symbole</string>
     <string name="widget_news">Nachrichten</string>
     <string name="widget_news_desc">Die neuesten Schlagzeilen.</string>
-    <string name="widget_news_top">Neueste Meldungen</string>
+    <string name="widget_news_top">Top-Meldungen</string>
     <string name="wcfg_news_title">Nachrichtenfeed</string>
     <string name="wcfg_feed">Feed</string>
     <string name="wcfg_feed_hint">RSS- oder Atom-Adresse</string>
-    <string name="wcfg_news_long">Schlagzeilen von Global Voices (frei nutzbar unter CC BY) oder aus einem eigenen Feed.</string>
+    <string name="wcfg_news_long">Schlagzeilen von Global Voices (frei nutzbar unter CC BY) oder aus einem eigenen Feed. Bilder zu Meldungen werden nur von der Seite des Feeds geladen.</string>
     <string name="widget_news_waiting">Warte auf Schlagzeilen</string>
     <string name="widget_contacts">Kontakte</string>
     <string name="widget_smart_stack">Smart-Stapel</string>
@@ -827,4 +828,20 @@
     <string name="neptune_wallpaper_about">Neptun, langsam drehend. Liquid Glass bricht ihn. Pausiert, wenn verdeckt und im Energiesparmodus.</string>
     <string name="planets_wallpaper">Planeten</string>
     <string name="planets_wallpaper_about">Alle acht Planeten im richtigen Größenverhältnis. Liquid Glass bricht sie. Pausiert, wenn verdeckt und im Energiesparmodus.</string>
+    <plurals name="widget_all_day">
+        <item quantity="one">%d ganztägiges Ereignis</item>
+        <item quantity="other">%d ganztägige Ereignisse</item>
+    </plurals>
+    <plurals name="widget_more_events">
+        <item quantity="one">%d weiteres Ereignis</item>
+        <item quantity="other">%d weitere Ereignisse</item>
+    </plurals>
+    <string name="widget_tomorrow">MORGEN</string>
+    <string name="widget_tomorrow_short">Morgen</string>
+    <string name="widget_today">Heute</string>
+    <string name="widget_yesterday">Gestern</string>
+    <string name="widget_hours">%sSTD.</string>
+    <string name="widget_music_now">Läuft gerade</string>
+    <string name="widget_music_play">Wiedergabe</string>
+    <string name="widget_music_pause">Pause</string>
 </resources>

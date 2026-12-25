@@ -981,3 +981,29 @@ reachable. [SOURCED]
   holds (weather, calendar, reminders), its gallery glyph and its place in the list are our choice.
 - Not matched: muting an app keeps the original's notifications in Notification Center, ours are snoozed with Android and
   come back afterwards (a listener cannot silence another app). Disconnecting Wi-Fi without turning it off is not open to apps.
+
+## Guesses replaced with footage (2026-12-25)
+- **Call card** [MEASURED] filmed iOS 27 phone, youtube VAzZIJESxok 0:27: picture left, the line above the name, decline then answer at the right, about 84 pt high. Buttons ≈ 48 pt (as before), 19 pt apart (was 12; T-ISLAND CALL_GAP), ±3 pt.
+- **Island expanding** [MEASURED] same video, 0:26.4–0:26.8, every frame: the height settles first (response 0.375 s, damping 0.8, M-ISLAND.openTall), the width after it (0.485 s / 0.86, M-ISLAND.open). Measured on the arrival of a call; used for a held island too [DERIVED]. Collapsing is still [ESTIMATED].
+- **Music card** (youtube h8GDsYHSJUw 2:26, iOS 27): art and title top, waveform right, progress, three controls with the output button right. Agrees with ours; no change.
+
+## App switcher (2026-12-25)
+[MEASURED] filmed iOS 27 phone, youtube noh8VsDBvSs, 7–14 s, phone width = 402 pt:
+- Card 0.685 of the screen both ways, about 10 pt above the middle, corner ≈ the screen's corner at that scale.
+- The cards overlap, newer on top. With one card in front, the next newer one starts 0.74 card widths to its right, the older ones peek out 0.25 and 0.33 widths to its left and are about 1 % smaller.
+- Icon (24 pt) and name (17 pt semibold) 23 pt above the card, 24 pt in from its left edge; a card behind shows only its icon.
+- Still [ESTIMATED]: opening, settling on a card, quitting, background blur and dim.
+
+## Delete dialog (2026-12-25)
+[MEASURED] filmed iOS 27 phone, youtube 0771BifTAt4, 36.7–41 s:
+- Order: "Remove from Home Screen", then "Delete App" (red), then Cancel. Liquidy had the first two the other way round.
+- Title and message are left aligned, 23 pt in from the edge.
+- Dialog ≈ 279 pt wide, corner ≈ 33 pt, buttons ≈ 253 × 43 pt, 7–10 pt apart: T-ALERT confirmed.
+- It fades and shrinks into place in about 0.2 s; too coarse to replace M-ALERT [ESTIMATED].
+
+## Icon menu (2026-12-25)
+[MEASURED] same video, 28–36 s: a menu above the icon reads, top down, "Remove App" (red), "Require Face ID", "Edit Home Screen", the app's own entries, then a row of the icon and widget sizes. Liquidy now keeps that order and puts its Android extras (app info, change icon) after it.
+
+## Timer in the island (2026-12-25)
+[MEASURED] youtube QdUH3XCnch4 0:31, iOS 27: an expanded running timer has orange pause, then a grey stop cross, "Timer" and the time on the right.
+Android limit: Liquidy can only press what the clock's notification offers. Google's clock has "Pause" and "Add 1 min" while running and "Resume" and "Reset" while paused (read on a Pixel), so the cross presses Pause and then Reset. Other clocks show a cross only if their notification has a stop action.

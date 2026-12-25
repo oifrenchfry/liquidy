@@ -905,14 +905,22 @@ object AskLayout {
     const val ANSWER_ROOM = 24f   // kept free under the answers, above the keyboard
 }
 
-/** The app switcher (ui/home/AppSwitcherView). All [ESTIMATED]: Apple publishes no dimensions. */
+/** The app switcher (ui/home/AppSwitcherView). [MEASURED] values from a filmed iOS 27 phone (RESEARCH "App switcher"). */
 object SwitcherLayout {
-    const val CARD_SCALE = 0.68f   // of the screen, both ways
-    const val GAP = 16f            // dp between cards
-    const val CORNER = 28f
-    const val HEADER = 32f         // icon and name above a card
-    const val ICON = 24f
-    const val BIG_ICON = 72f       // card without a picture
+    const val CARD_SCALE = 0.685f  // [MEASURED] of the screen, both ways
+    const val RAISE = 10f          // [MEASURED] dp the cards sit above the middle
+    const val CORNER = 42f         // [MEASURED] the screen's corner at card scale
+    const val HEADER = 46f         // [MEASURED] icon and name centred 23 dp above a card
+    const val HEADER_INSET = 24f   // [MEASURED]
+    const val ICON = 24f           // [MEASURED]
+    const val NAME_SIZE = 17f      // [MEASURED] sp
+    // The stack: a card s places newer than the one in front sits STEP × s card widths to the right and covers it;
+    // older ones crowd together behind it, at FAN × (3^s − 1). [MEASURED] 0.74 newer, −0.25 and −0.33 older
+    const val STEP = 0.74f
+    const val FAN = 0.375f
+    const val OLDER_SHRINK = 0.012f // [MEASURED] per place back
+    const val FLING = 0.15f        // [ESTIMATED] s of the release speed that picks the card to settle on
+    const val BIG_ICON = 72f       // card without a picture [ESTIMATED], like the rest below
     const val BLUR = 30f
     const val DIM = 0.35f
     const val FROM_SCALE = 1.12f   // cards start this large and settle
@@ -946,6 +954,7 @@ object IslandLayout {
     const val ART = 60f                // expanded: artwork / picture
     const val COMPACT_ART = 24f
     const val ROUND = 48f              // call / timer: round buttons and the caller's picture
+    const val CALL_GAP = 18f           // [MEASURED] between decline and answer (19 pt ±3), youtube VAzZIJESxok 0:27, filmed iOS 27 phone
     /** Thin light line around the pill in dark mode ([SOURCED] HIG: "a key line appears around the Dynamic Island"). */
     const val KEY_LINE = 0.75f
     const val CHANGE_BLUR = 6f         // [ESTIMATED] blur of text while it changes
@@ -1009,27 +1018,53 @@ object MusicWidgetLayout {
     val artEmpty = Color(0xFF3A3A3C)
     const val pad = 16f
     const val artSmall = 64f
-    const val artWide = 112f
     const val artCorner = 8f
     const val titleSize = 15f           // sp
     const val artistSize = 13f          // sp
     const val artistAlpha = 0.6f
-    const val button = 36f
-    const val glyph = 22f
     const val refreshMs = 1000L
+    // large and extra large: a "Recently Played" list. Measured off a published iOS 27 screenshot of the extra large
+    // widget (9to5Mac, June 2026); how many rows large holds is a guess
+    val listTop = Color(0xFFF2637A)
+    val listBottom = Color(0xFFF5233F)
+    const val listStart = 15f
+    const val listEnd = 13f
+    const val listHead = 49f            // the first row starts this far down
+    const val rowArt = 72f
+    const val rowCorner = 5f
+    const val rowTextGap = 20f
+    const val rowsLarge = 3
+    const val rowsXl = 6
+    const val headSize = 17f            // sp
+    const val headGlyph = 18f
+    const val rowTitleSize = 14f        // sp
+    const val rowArtistSize = 13f       // sp
+    const val playCircle = 23f
+    const val playAlpha = 0.25f
+    const val recentMax = 9
+    const val recentArtPx = 216
+    const val recentArtQuality = 85
+    // small to large: the player (pictures of iOS 17)
+    const val plateShade = 0.45f        // the cover's average colour, this far towards black
+    const val caption = 11f             // sp
+    const val capsuleGap = 8f
+    const val capsuleAlpha = 0.18f
+    const val headArt = 112f
 }
 
-/** The Shortcuts widget, all [ESTIMATED]. */
+/** The Shortcuts widget; [ESTIMATED] except where noted. */
 object ShortcutsWidgetLayout {
     val background = Color(0xFF1C1C1E)
     val tiles = listOf(Color(0xFFFF6B6B) to Color(0xFFE5484D), Color(0xFF5AA9FF) to Color(0xFF2F7CF6), Color(0xFF4CD4A8) to Color(0xFF1FA67A),
         Color(0xFFFFB340) to Color(0xFFF08A00), Color(0xFFB98CFF) to Color(0xFF8A55E6), Color(0xFFFF85B8) to Color(0xFFE2508C))
     val glassTile = Color.White.copy(alpha = 0.16f)   // tiles in the Clear and Tinted icon styles
-    const val pad = 11f
+    // spacing measured off a published iOS 27 screenshot of the extra large widget (9to5Mac, June 2026)
+    const val pad = 6f
     const val gap = 8f
-    const val corner = 16f
-    const val tilePad = 8f
-    const val icon = 24f
+    const val corner = 17f
+    const val tilePad = 11f
+    const val icon = 20f
+    const val platterAlpha = 0.18f      // the see-through panel behind the tiles; the value is a guess
     const val textSize = 12f            // sp
     const val minTextSize = 8f
     const val hintAlpha = 0.65f
@@ -1050,6 +1085,7 @@ object NotesLayout {
     const val body = 13f
     const val listWide = 4
     const val listLarge = 6
+    const val listXl = 12
     const val sheetW = 380f
     const val sheetH = 460f
     const val sheetCorner = 38f
@@ -1074,21 +1110,63 @@ object StocksWidgetLayout {
     const val pad = 14f
     const val gap = 6f
     const val symbol = 17f          // sp, like the other text sizes
-    const val price = 20f
+    const val bigPrice = 28f
     const val body = 14f
     const val small = 12f
     const val sparkH = 24f
     const val line = 1.5f
     const val fill = 0.35f          // alpha under the curve of the small widget
-    const val pillCorner = 4f
+    // list rows as in a published iOS 27 screenshot of the large and extra large sizes (allthings.how, June 2026); sizes estimated
+    const val mark = 9f             // the up / down triangle, sp
+    const val markGap = 3f
+    const val separator = 0.5f
+    val separatorColour = Color.White.copy(alpha = 0.12f)
     const val listWide = 3
     const val listLarge = 6
+    const val listXl = 9
     const val checkMs = 60_000L     // how often the repository is asked whether its quotes are too old
+}
+
+/**
+ * The Calendar widget. Colours, small and extra large measured off the pictures in the iOS 27 user guide
+ * (support.apple.com); medium and large values are guesses.
+ */
+object CalendarWidgetLayout {
+    val red = Color(0xFFFF3B30)
+    const val pad = 17f
+    const val gap = 5f
+    const val weekday = 11.5f       // sp, like the other text sizes
+    const val day = 30f
+    const val badge = 16f
+    const val title = 13f
+    const val event = 12f
+    const val eventTime = 11f
+    const val boxCorner = 4f
+    const val boxAlpha = 0.14f
+    const val bar = 3f
+    const val textShade = 0.45f     // event text: the calendar colour moved this far towards the ink
+    const val faded = 0.5f
+    const val line = 0.1f
+    const val listDate = 58f
+    const val listHeading = 26f
+    const val listRow = 36f
+    const val listDays = 7
+    const val listMax = 8
+    const val loadSmall = 8
+    // extra large: two columns of hours
+    const val columnGap = 10f
+    const val gutter = 16f          // where the hour numbers stand
+    const val hour = 50f            // one hour is this tall
+    const val hourTop = 7f          // half an hour-number line
+    const val minBlock = 23f
+    const val detailFrom = 36f      // blocks this tall also name the time
+    const val morning = 9
+    const val tickMs = 60_000L
 }
 
 /** The News widget, all [ESTIMATED]. */
 object NewsWidgetLayout {
-    val background = Color(0xFF1C1C1E)
+    val background = Color.White
     val accent = Color(0xFFFF375F)
     val grey = Color(0xFF8E8E93)
     const val pad = 15f
@@ -1100,12 +1178,16 @@ object NewsWidgetLayout {
     const val linesSmall = 5
     const val listWide = 2
     const val listLarge = 5
+    const val listXl = 8
     const val checkMs = 5 * 60_000L
+    const val mark = 18f
+    const val picture = 52f         // story picture, from an older News widget picture (iDownloadBlog, 2022)
+    const val pictureCorner = 8f
 }
 
 /** The Contacts widget, all [ESTIMATED]. */
 object ContactsWidgetLayout {
-    val background = Color(0xFF1C1C1E)
+    val background = Color.White
     val grey = Color(0xFF8E8E93)
     val monogramTop = Color(0xFFA5ABB8)
     val monogramBottom = Color(0xFF858994)
