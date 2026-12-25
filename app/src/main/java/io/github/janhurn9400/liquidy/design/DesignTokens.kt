@@ -1114,6 +1114,32 @@ object ParallaxLayout {
     const val shift = 8f
 }
 
+/** Where the space wallpapers' camera ends up after unlocking (T-ASTRO). After the user's sketch; all [ESTIMATED]. */
+object AstronomyViews {
+    /**
+     * The planet's middle: ([x], [y]) of the screen, plus ([radiiX], [radiiY]) of its radius. [radius] is a share of the
+     * screen height. [planet]: which one to fly to when there are several (0 = Mercury … 7 = Neptune).
+     */
+    class Target(val x: Float, val y: Float, val radius: Float, val radiiX: Float = 0f, val radiiY: Float = 0f, val planet: Int = 0,
+        /** where the light comes from there (right, up) */ val sunX: Float = -0.62f, val sunUp: Float = 0.36f)
+
+    val one = mapOf(
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.RightEdge to Target(0.38f, 0.50f, 0.48f, radiiX = 1f),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.LeftEdge to Target(0.62f, 0.50f, 0.48f, radiiX = -1f, sunX = 0.62f),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Horizon to Target(0.50f, 0.68f, 0.75f, radiiY = 1f),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Overhead to Target(0.50f, 0.30f, 0.75f, radiiY = -1f, sunX = -0.40f, sunUp = -0.60f),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.CloseUp to Target(0.50f, 0.50f, 0.66f),
+    )
+    val several = mapOf(
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.RightEdge to Target(0.70f, 0.55f, 0.11f, planet = 5),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.LeftEdge to Target(0.28f, 0.45f, 0.17f, planet = 4),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Horizon to Target(0.50f, 0.74f, 0.16f, planet = 2),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Overhead to Target(0.50f, 0.32f, 0.14f, planet = 3),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.CloseUp to Target(0.50f, 0.52f, 0.20f, planet = 7),
+    )
+    const val ringedShare = 0.6f
+}
+
 /** The Stocks widget, all [ESTIMATED]. */
 object StocksWidgetLayout {
     val background = Color(0xFF1C1C1E)

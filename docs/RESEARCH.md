@@ -1020,3 +1020,9 @@ Android limit: Liquidy can only press what the clock's notification offers. Goog
 - Whether iOS 27 still offers Perspective Zoom for the Home Screen is unconfirmed. Built because the user asked for it; off by default (Settings › Appearance).
 - Still wallpapers only (we draw the enlarged picture ourselves). Zoom 1.05, shift 8 pt, direction and smoothing (data/TiltParallax) [ESTIMATED].
 - Off while Android's "Remove animations" is on (read when the sensor starts); the sensor runs only while the home screen is started.
+
+## Zoom on unlock for the space wallpapers (2026-12-25)
+
+- The original's Astronomy wallpaper shows the whole body on the Lock Screen and flies in on unlock (from memory, not measured). [ESTIMATED]
+- The five views follow the user's sketch: right edge, left edge, horizon, overhead, close-up, plus "Change Each Time". Positions and sizes (T-ASTRO) and the 1.2 s flight (M-ASTRO.zoom) are estimates; none are the original's.
+- One camera (glass/SpaceCamera) for the wallpaper service, the glass and the stills. It runs at 60 fps only during the flight, then 20 fps as before. Off in battery saver and with animations removed (the close view is shown without flying).

@@ -14,6 +14,7 @@ import android.graphics.Shader
 import android.hardware.HardwareBuffer
 import android.media.ImageReader
 import android.os.SystemClock
+import io.github.janhurn9400.liquidy.design.AstronomyViews
 import io.github.janhurn9400.liquidy.motion.Motion
 import java.util.Calendar
 import java.util.TimeZone
@@ -154,8 +155,8 @@ object SpaceScene {
         }
         private val bodies = FloatArray(orbits.size * 4)
 
-        /** Sets the picture to the current moment. */
-        fun update(): RuntimeShader {
+        /** Sets the picture to the current moment; [zoomed] = how far the camera has flown in ([SpaceCamera]). */
+        fun update(zoomed: Float = SpaceCamera.progress()): RuntimeShader {
             when (sky) {
                 Sky.Earth -> updateEarth()
                 Sky.Moon -> updateMoon()
@@ -163,7 +164,39 @@ object SpaceScene {
                 Sky.Planets -> updateParade()
                 else -> shader.setFloatUniform("turn", turn())
             }
+            updateCamera(zoomed)
             return shader
+        }
+
+        private fun updateCamera(zoomed: Float) {
+            val view = SpaceCamera.view
+            val lit = sky == Sky.Planets || look != null // the others are lit by the real Sun
+            if (view == null || zoomed <= 0f) {
+                shader.setFloatUniform("camera", 1f, 0f, 0f)
+                if (lit) shader.setFloatUniform("sunSide", SUN_X, SUN_UP)
+                return
+            }
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val x0: Float
+            val y0: Float
+            val r0: Float
+            val to: AstronomyViews.Target
+            if (sky == Sky.Solar || sky == Sky.Planets) {
+                // several planets: fly to one of them, near enough to feel the move, far enough to see the others
+                to = AstronomyViews.several.getValue(view)
+                val i = if (sky == Sky.Solar) to.planet else parade.indexOfFirst { it[3].toInt() == to.planet }
+                x0 = bodies[i * 4]; y0 = bodies[i * 4 + 1]; r0 = bodies[i * 4 + 2]
+            } else {
+                to = AstronomyViews.one.getValue(view)
+                x0 = w * 0.5f; y0 = h * 0.64f
+                r0 = if (look != null) min(w * look.size, h * look.size * 0.70f) else min(w * 0.43f, h * 0.30f)
+            }
+            // a ringed planet comes less close, so its rings stay recognisable
+            val r1 = to.radius * h * if (sky == Sky.Saturn) AstronomyViews.ringedShare else 1f
+            val c = SpaceCamera.transform(x0, y0, to.x * w + to.radiiX * r1, to.y * h + to.radiiY * r1, r1 / r0, zoomed)
+            shader.setFloatUniform("camera", c[0], c[1], c[2])
+            if (lit) shader.setFloatUniform("sunSide", SUN_X + (to.sunX - SUN_X) * zoomed, SUN_UP + (to.sunUp - SUN_UP) * zoomed)
         }
 
         private fun updateEarth() {
@@ -242,7 +275,7 @@ object SpaceScene {
         val renderer = HardwareRenderer()
         try {
             val node = RenderNode("sky").apply { setPosition(0, 0, width, height) }
-            val shader = picture(context, sky, width, height).update()
+            val shader = picture(context, sky, width, height).update(zoomed = 1f)
             shader.setLocalMatrix(Matrix().apply { setScale(zoom, zoom, width / 2f, height / 2f) })
             node.beginRecording().drawPaint(Paint().apply { this.shader = shader })
             node.endRecording()
@@ -257,9 +290,13 @@ object SpaceScene {
 
     // ── Shaders ──────────────────────────────────────────────────────────────
     private const val SUN_Y = 0.6f
+    // where a single planet's light comes from before any zoom: left and a little above
+    private const val SUN_X = -0.62f
+    private const val SUN_UP = 0.36f
 
     private const val STARS = """
 uniform float2 size;
+uniform float3 camera;   // zoom on unlock: scene = screen * camera.x + camera.yz
 
 float starLayer(float2 p, float rare, float sharp) {
     float2 cell = floor(p);
@@ -270,8 +307,9 @@ float starLayer(float2 p, float rare, float sharp) {
     return d * d * (0.35 + 0.65 * fract(h * 913.7));
 }
 
-// many faint ones, a few bright ones
-float3 stars(float2 coord) {
+// many faint ones, a few bright ones; far away, so the camera barely moves them
+float3 stars(float2 screen) {
+    float2 coord = (screen - size * 0.5) * mix(1.0, camera.x, 0.12) + size * 0.5;
     float s = starLayer(coord / (size.x / 70.0), 0.90, 4.5) * 0.55 + starLayer(coord / (size.x / 17.0), 0.90, 13.0) * 1.3;
     return float3(s * 0.92, s * 0.95, s);
 }
@@ -283,14 +321,15 @@ uniform float2 surfaceSize;
 uniform float3 sun;
 uniform float sway;
 
-float4 main(float2 coord) {
+float4 main(float2 screen) {
+    float2 coord = screen * camera.x + camera.yz;
     // the whole disc, under where the clock sits
     float radius = min(size.x * 0.43, size.y * 0.30);
     float2 centre = float2(size.x * 0.5, size.y * 0.64);
     float2 p = (coord - centre) / radius;
     p.y = -p.y;
     float r = length(p);
-    float3 space = float3(0.004, 0.005, 0.012) + stars(coord);
+    float3 space = float3(0.004, 0.005, 0.012) + stars(screen);
     if (r >= 1.0) {
         // a soft halo, stronger the fuller the moon
         float full = 0.5 + 0.5 * sun.z;
@@ -369,6 +408,7 @@ float3 ringed(float3 behind, float3 planet, float cover, float2 p, float3 axis, 
 """
 
     private const val PLANET = GLOBE + """
+uniform float2 sunSide;
 uniform shader surface;
 uniform float2 surfaceSize;
 uniform float3 axis;
@@ -379,19 +419,20 @@ uniform float share;    // radius as a share of the width
 uniform float hasRings;
 uniform float turn;
 
-float4 main(float2 coord) {
+float4 main(float2 screen) {
+    float2 coord = screen * camera.x + camera.yz;
     // the whole planet, under where the clock sits
     float radius = min(size.x * share, size.y * share * 0.70);
     float2 p = (coord - float2(size.x * 0.5, size.y * 0.64)) / radius;
     p.y = -p.y;
     float r = length(p);
-    float3 sun = normalize(float3(-0.62, 0.36, 0.70));
-    float3 space = float3(0.003, 0.004, 0.010) + stars(coord);
+    float3 sun = normalize(float3(sunSide, 0.70)); // turns with the view, so the near side is lit
+    float3 space = float3(0.003, 0.004, 0.010) + stars(screen);
     if (r > 1.0 && airAmount > 0.0) {
         float lit = 0.12 + 0.88 * smoothstep(-0.3, 0.5, dot(float3(p / r, 0.0), sun));
         space += air * (exp(-(r - 1.0) * 45.0) * 0.8 + exp(-(r - 1.0) * 11.0) * 0.18) * airAmount * lit;
     }
-    float cover = smoothstep(1.0 + 1.0 / radius, 1.0 - 1.0 / radius, r);
+    float cover = smoothstep(1.0 + camera.x / radius, 1.0 - camera.x / radius, r);
     float3 colour = float3(0.0);
     if (cover > 0.0) {
         float3 n = float3(p, sqrt(max(1.0 - r * r, 0.0)));
@@ -425,7 +466,7 @@ float3 planet(float3 behind, float2 coord, float2 centre, float radius, float wh
     if (abs(p.x) > reach || abs(p.y) > reach) return behind;
     float r = length(p);
     float3 axis = isRinged ? float3(-0.359, 0.849, 0.388) : float3(-0.098, 0.975, 0.199);
-    float cover = smoothstep(1.0 + 1.0 / radius, 1.0 - 1.0 / radius, r);
+    float cover = smoothstep(1.0 + camera.x / radius, 1.0 - camera.x / radius, r);
     float3 colour = float3(0.0);
     if (cover > 0.0) {
         float3 n = float3(p, sqrt(max(1.0 - r * r, 0.0)));
@@ -439,9 +480,10 @@ float3 planet(float3 behind, float2 coord, float2 centre, float radius, float wh
 
     private const val SOLAR = EIGHT + """
 uniform float2 sunAt;
-float4 main(float2 coord) {
+float4 main(float2 screen) {
+    float2 coord = screen * camera.x + camera.yz;
     float unit = min(size.x, size.y);
-    float3 colour = float3(0.004, 0.005, 0.016) + stars(coord);
+    float3 colour = float3(0.004, 0.005, 0.016) + stars(screen);
     float sunR = unit * 0.055;
     float fromSun = length(coord - sunAt);
     float away = max(fromSun - sunR, 0.0) / unit;
@@ -463,9 +505,11 @@ float4 main(float2 coord) {
 """
 
     private const val PARADE = EIGHT + """
-float4 main(float2 coord) {
-    float3 colour = float3(0.003, 0.004, 0.012) + stars(coord);
-    float3 sun = normalize(float3(-0.62, 0.36, 0.70));
+uniform float2 sunSide;
+float4 main(float2 screen) {
+    float2 coord = screen * camera.x + camera.yz;
+    float3 colour = float3(0.003, 0.004, 0.012) + stars(screen);
+    float3 sun = normalize(float3(sunSide, 0.70)); // turns with the view, so the near side is lit
     for (int i = 0; i < 8; i++) colour = planet(colour, coord, body[i].xy, body[i].z, body[i].w, sun);
     return float4(colour, 1.0);
 }
@@ -488,13 +532,14 @@ float3 tip(float3 n) {
     return float3(n.x, n.y * cos(view) + n.z * sin(view), n.z * cos(view) - n.y * sin(view));
 }
 
-float4 main(float2 coord) {
+float4 main(float2 screen) {
+    float2 coord = screen * camera.x + camera.yz;
     float radius = min(size.x * 0.43, size.y * 0.30);
     float2 middle = float2(size.x * 0.5, size.y * 0.64);
     float2 p = (coord - middle) / radius;
     p.y = -p.y;
     float r = length(p);
-    float3 space = float3(0.002, 0.003, 0.008) + stars(coord);
+    float3 space = float3(0.002, 0.003, 0.008) + stars(screen);
     float3 air = float3(0.32, 0.58, 1.0);
     float3 outside = space;
     if (r > 0.99) {
@@ -503,7 +548,7 @@ float4 main(float2 coord) {
         float h = max(r - 1.0, 0.0);
         outside += air * (exp(-h * 60.0) * 0.85 + exp(-h * 13.0) * 0.22) * lit;
     }
-    if (r >= 1.0 + 1.0 / radius) return float4(outside, 1.0);
+    if (r >= 1.0 + camera.x / radius) return float4(outside, 1.0);
     float3 n = float3(p, sqrt(max(1.0 - r * r, 0.0)));
     float3 m = tip(n);
     float u = atan(m.x, m.z) / 6.2831853 + 0.5 + centre;
@@ -531,7 +576,7 @@ float4 main(float2 coord) {
     // the air seen edge on
     float haze = pow(1.0 - n.z, 2.4);
     colour = mix(colour, air * (0.25 + 0.85 * t), haze * (0.12 + 0.70 * t));
-    return float4(mix(outside, colour, smoothstep(1.0 + 1.0 / radius, 1.0 - 1.0 / radius, r)), 1.0);
+    return float4(mix(outside, colour, smoothstep(1.0 + camera.x / radius, 1.0 - camera.x / radius, r)), 1.0);
 }
 """
 }

@@ -82,10 +82,16 @@ object MovingWallpaper {
         val picture = withContext(Dispatchers.Default) { SpaceScene.picture(context, sky, screenW, screenH) }
         picture.shader.setLocalMatrix(Matrix().apply { setScale(zoom, zoom, screenW / 2f, screenH / 2f) })
         var drawn = -1f
+        var zoomed = -1f
+        var view: SpaceCamera.View? = null
         while (true) {
             val now = SpaceScene.seconds()
-            if (now != drawn || !available) { drawn = now; frame = picture.update(); available = true }
-            delay((1000 / Motion.spaceFps.value).toLong())
+            val z = SpaceCamera.progress()
+            if (now != drawn || z != zoomed || view != SpaceCamera.view || !available) {
+                drawn = now; zoomed = z; view = SpaceCamera.view
+                frame = picture.update(z); available = true
+            }
+            delay(if (SpaceCamera.flying) 16L else (1000 / Motion.spaceFps.value).toLong())
         }
     }
 

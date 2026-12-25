@@ -12,6 +12,7 @@ import android.os.HandlerThread
 import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
+import io.github.janhurn9400.liquidy.glass.SpaceCamera
 import io.github.janhurn9400.liquidy.glass.SpaceScene
 import io.github.janhurn9400.liquidy.motion.Motion
 
@@ -31,20 +32,29 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         private var picture: SpaceScene.Picture? = null
         @Volatile private var play = false
         private val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = update()
+            override fun onReceive(context: Context, intent: Intent) {
+                when (intent.action) {
+                    Intent.ACTION_SCREEN_OFF -> SpaceCamera.lock(context)
+                    Intent.ACTION_USER_PRESENT -> SpaceCamera.unlock(context)
+                    Intent.ACTION_SCREEN_ON -> if (!isPreview) SpaceCamera.sync(context)
+                }
+                update()
+            }
         }
         private val frame = object : Runnable {
             override fun run() {
                 draw()
-                if (play) handler.postDelayed(this, (1000 / Motion.spaceFps.value).toLong())
+                // smooth while the camera flies (a second or so), then back to the slow pace
+                if (play) handler.postDelayed(this, if (SpaceCamera.flying) FLIGHT_FRAME_MS else (1000 / Motion.spaceFps.value).toLong())
             }
         }
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
+            SpaceCamera.load(this@SpaceWallpaperService)
             registerReceiver(receiver, IntentFilter().apply {
                 addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
-                addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
             })
         }
 
@@ -63,7 +73,10 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
             super.onSurfaceDestroyed(holder)
         }
 
-        override fun onVisibilityChanged(visible: Boolean) = update()
+        override fun onVisibilityChanged(visible: Boolean) {
+            if (visible && !isPreview) SpaceCamera.sync(this@SpaceWallpaperService)
+            update()
+        }
 
         override fun onDestroy() {
             stop()
@@ -120,6 +133,8 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
             PlanetsWallpaperService::class.java.name -> SpaceScene.Sky.Planets
             else -> null
         }
+
+        private const val FLIGHT_FRAME_MS = 16L
 
         /** Engines on screen, of all of them: the clock runs while there is one. Main thread only. */
         private val moving = HashSet<Engine>()
