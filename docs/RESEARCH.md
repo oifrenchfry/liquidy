@@ -1007,3 +1007,9 @@ reachable. [SOURCED]
 ## Timer in the island (2026-12-25)
 [MEASURED] youtube QdUH3XCnch4 0:31, iOS 27: an expanded running timer has orange pause, then a grey stop cross, "Timer" and the time on the right.
 Android limit: Liquidy can only press what the clock's notification offers. Google's clock has "Pause" and "Add 1 min" while running and "Resume" and "Reset" while paused (read on a Pixel), so the cross presses Pause and then Reset. Other clocks show a cross only if their notification has a stop action.
+
+## Control Center Focus list (2026-12-25)
+[MEASURED] filmed iOS 27 phone, youtube L-AsK8wivl8, 5:22 and 5:54:
+- Holding Focus clears the grid and shows a column of capsules, about 320 x 68 pt and 10 pt apart: icon left, name centred (a second line for "Silence all notifications"), three dots right; the Focus that is on is white. Liquidy had a titled dark card.
+- A held control's small menu (there: stop timer, stopwatch, alarm) has no heading. Its place beside the control and its glass are not copied yet.
+- The end times behind the three dots are still a [GUESS].

@@ -640,6 +640,7 @@
     <string name="cc_minutes">%1$d Min.</string>
     <string name="cc_photo">Foto aufnehmen</string>
     <string name="cc_video">Video aufnehmen</string>
+    <string name="cc_dnd_note">Alle Mitteilungen stummschalten</string>
     <string name="widget_screen_time">Bildschirmzeit</string>
     <string name="widget_screen_time_desc">Deine Zeit in Apps heute.</string>
     <string name="widget_screen_time_access">Tippen, um Nutzungszugriff zu erlauben</string>
