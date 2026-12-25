@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.design.WidgetConfigSheetTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -142,8 +143,8 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                     IosWidgetTypes.PHOTOS -> Brush.linearGradient(listOf(Color(0xFFFFB300), Color(0xFFFF375F), Color(0xFF5E5CE6)))
                     IosWidgetTypes.CALENDAR -> Brush.verticalGradient(listOf(Color.White, Color.White))
                     IosWidgetTypes.CLOCK -> Brush.verticalGradient(listOf(Color(0xFF1C1C1E), Color.Black))
-                    IosWidgetTypes.STOCKS -> Brush.verticalGradient(listOf(Color(0xFF1C1C1E), Color.Black))
-                    IosWidgetTypes.NEWS -> Brush.verticalGradient(listOf(Color(0xFFFF375F), Color(0xFFD70040)))
+                    IosWidgetTypes.STOCKS -> Brush.verticalGradient(listOf(WidgetConfigSheetTokens.angleColor, Color.Black))
+                    IosWidgetTypes.NEWS -> Brush.verticalGradient(listOf(WidgetConfigSheetTokens.angleColor2, WidgetConfigSheetTokens.angleColor3))
                     else -> Brush.verticalGradient(listOf(Color(0xFF2E7DD7), Color(0xFF7FB8EE)))
                 }), contentAlignment = Alignment.Center) {
                     when (spec.type) {
@@ -154,10 +155,10 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                             drawLine(Color.Black, center, center + Offset(0f, -r * 0.6f), r * 0.14f, StrokeCap.Round)
                             drawLine(Color.Black, center, center + Offset(r * 0.45f, 0f), r * 0.14f, StrokeCap.Round)
                         }
-                        IosWidgetTypes.STOCKS -> Canvas(Modifier.size(24.dp)) {
+                        IosWidgetTypes.STOCKS -> Canvas(Modifier.size(WidgetConfigSheetTokens.angleSize)) {
                             val s = size.width
                             val p = listOf(0f to 0.8f, 0.3f to 0.5f, 0.55f to 0.65f, 1f to 0.2f)
-                            p.zipWithNext { a, b -> drawLine(Color(0xFF30D158), Offset(s * a.first, s * a.second), Offset(s * b.first, s * b.second), s * 0.09f, StrokeCap.Round) }
+                            p.zipWithNext { a, b -> drawLine(WidgetConfigSheetTokens.angleDrawLineColor, Offset(s * a.first, s * a.second), Offset(s * b.first, s * b.second), s * 0.09f, StrokeCap.Round) }
                         }
                         IosWidgetTypes.NEWS -> BasicText("N", style = text(22f, FontWeight.Bold, Color.White))
                         else -> WeatherIcon(2, true, null, 26.dp)

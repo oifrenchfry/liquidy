@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.design.NotesWidgetTokens
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -120,11 +121,11 @@ fun NotesSheet(amount: () -> Float, onClose: () -> Unit) {
     var text by remember { mutableStateOf("") }
     val noRipple = remember { MutableInteractionSource() }
     fun open(n: NotesStore.Note?) { id = n?.id; text = n?.text.orEmpty(); editing = true }
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = amount().coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = 0.35f))
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = amount().coerceIn(0f, 1f) }.background(NotesWidgetTokens.openBackgroundColor)
         .clickable(noRipple, null, onClick = onClose).windowInsetsPadding(WindowInsets.ime), contentAlignment = Alignment.Center) {
         Column(Modifier.width(L.sheetW.dp).height(L.sheetH.dp)
             .graphicsLayer { val k = 0.92f + 0.08f * amount(); scaleX = k; scaleY = k }
-            .clip(RoundedCornerShape(L.sheetCorner.dp)).background(L.background).clickable(noRipple, null) { }.padding(22.dp)) {
+            .clip(RoundedCornerShape(L.sheetCorner.dp)).background(L.background).clickable(noRipple, null) { }.padding(NotesWidgetTokens.openPadding)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (editing) BasicText("‹ " + stringResource(R.string.widget_notes), Modifier.weight(1f).clickable(noRipple, null) { editing = false },
                     style = style(L.link, L.accent))
@@ -133,17 +134,17 @@ fun NotesSheet(amount: () -> Float, onClose: () -> Unit) {
                     if (!editing) open(null) else { id?.let { NotesStore.remove(context, it) }; editing = false }
                 }, style = style(L.link, L.accent))
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(NotesWidgetTokens.openHeight))
             // every keystroke is saved, so closing the sheet never loses anything
             if (editing) BasicTextField(text, { text = it; id = NotesStore.put(context, id, it) }, textStyle = style(L.field),
                 cursorBrush = SolidColor(L.accent), modifier = Modifier.weight(1f).fillMaxWidth())
             else Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 NotesStore.items.forEach { n ->
-                    Column(Modifier.fillMaxWidth().clickable(noRipple, null) { open(n) }.padding(vertical = 8.dp)) {
+                    Column(Modifier.fillMaxWidth().clickable(noRipple, null) { open(n) }.padding(vertical = NotesWidgetTokens.openPaddingVertical)) {
                         BasicText(n.title, style = style(L.field, weight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         BasicText(n.preview.ifEmpty { " " }, style = style(L.body + 2, L.grey), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Box(Modifier.fillMaxWidth().height(0.6.dp).background(Color.White.copy(alpha = 0.12f)))
+                    Box(Modifier.fillMaxWidth().height(NotesWidgetTokens.openHeight2).background(NotesWidgetTokens.openBackgroundColor2))
                 }
             }
         }

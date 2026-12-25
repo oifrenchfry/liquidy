@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.island
 
+import io.github.janhurn9400.liquidy.design.IslandOverlayTokens
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.graphics.PixelFormat
@@ -200,7 +201,7 @@ object IslandOverlay {
     /** The camera in the middle of the top edge, null = none there. */
     private fun camera(wm: WindowManager, d: Float): android.graphics.Rect? {
         val m = wm.currentWindowMetrics
-        return m.windowInsets.displayCutout?.boundingRectTop?.takeIf { !it.isEmpty && abs(it.exactCenterX() - m.bounds.width() / 2f) < CENTRED * d }
+        return m.windowInsets.displayCutout?.boundingRectTop?.takeIf { !it.isEmpty && abs(it.exactCenterX() - m.bounds.width() / 2f) < IslandOverlayTokens.CENTRED * d }
     }
 
     private fun sync() {
@@ -226,7 +227,7 @@ object IslandOverlay {
     private fun params(s: AccessibilityService, wm: WindowManager, large: Boolean): WindowManager.LayoutParams {
         val d = s.resources.displayMetrics.density
         val top = topPx(wm, d)
-        val slack = (SLACK * d).roundToInt()
+        val slack = (IslandOverlayTokens.SLACK * d).roundToInt()
         return WindowManager.LayoutParams(
             if (large) WindowManager.LayoutParams.MATCH_PARENT else (reach(wm, d, activities().size) * 2).roundToInt() + 2 * slack,
             if (large) (L.WINDOW_H * d).roundToInt() else (top + L.height.value * d).roundToInt() + slack,
@@ -354,8 +355,8 @@ object IslandOverlay {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val w = size.width.toFloat()
-                    val onPill = pill(w).inflate(TOUCH_SLACK * d).contains(down.position)
-                    val onCircle = split.value > 0.5f && open.value < 0.5f && circle(w).inflate(TOUCH_SLACK * d).contains(down.position)
+                    val onPill = pill(w).inflate(IslandOverlayTokens.TOUCH_SLACK * d).contains(down.position)
+                    val onCircle = split.value > 0.5f && open.value < 0.5f && circle(w).inflate(IslandOverlayTokens.TOUCH_SLACK * d).contains(down.position)
                     if (!onPill && !onCircle) { expandedKey = null; return@awaitEachGesture }
                     down.consume(); alertJob?.cancel()
                     if (SystemNotices.current != null) { SystemNotices.dismiss(); return@awaitEachGesture } // a touch puts a message away
@@ -451,7 +452,7 @@ object IslandOverlay {
                     .layout { m, c ->
                         // laid out at its final width, revealed by the growing pill
                         val p = m.measure(Constraints(minWidth = bigW.roundToInt(), maxWidth = bigW.roundToInt()))
-                        val h = p.height.toFloat().coerceIn(L.expandedMin.value * d, L.WINDOW_H * d - top - SLACK * d)
+                        val h = p.height.toFloat().coerceIn(L.expandedMin.value * d, L.WINDOW_H * d - top - IslandOverlayTokens.SLACK * d)
                         if (bigH != h) bigH = h
                         layout(c.maxWidth, c.maxHeight) { p.placeRelative(((c.maxWidth - bigW) / 2).roundToInt(), top.roundToInt()) }
                     }
@@ -484,8 +485,5 @@ object IslandOverlay {
         layout(c.maxWidth, c.maxHeight) { p.place(q.left.roundToInt(), q.top.roundToInt()) }
     }
 
-    private const val SLACK = 6f        // dp around the pill in its small window (overshoot, swelling)
-    private const val TOUCH_SLACK = 4f
-    private const val CENTRED = 24f     // dp a camera may lie off the middle
     private const val JUST_STARTED_MS = 3000L
 }

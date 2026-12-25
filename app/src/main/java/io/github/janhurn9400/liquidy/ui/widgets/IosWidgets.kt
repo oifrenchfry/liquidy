@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.design.IosWidgetsTokens
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
@@ -152,7 +153,7 @@ private fun StyledIosWidget(type: String, cols: Int, rows: Int, modifier: Modifi
     }
     if (look == WidgetLook.Dark) { // full colour on a solid dark card
         androidx.compose.runtime.CompositionLocalProvider(LocalWidgetTinted provides true) {
-            IosWidgetContent(type, cols, rows, modifier.background(DARK_CARD), config)
+            IosWidgetContent(type, cols, rows, modifier.background(IosWidgetsTokens.DARK_CARD), config)
         }
         return
     }
@@ -297,36 +298,36 @@ private fun CalendarList(rows: Int, modifier: Modifier, config: String?) {
     val today = LocalDate.now()
     val xl = rows >= 6
     val events by produceState(emptyList<CalEvent>(), today, config, xl) {
-        value = loadEvents(context, config, days = if (xl) LIST_DAYS_XL else LIST_DAYS_LARGE, max = if (xl) LIST_MAX_XL else LIST_MAX_LARGE)
+        value = loadEvents(context, config, days = if (xl) IosWidgetsTokens.LIST_DAYS_XL else IosWidgetsTokens.LIST_DAYS_LARGE, max = if (xl) IosWidgetsTokens.LIST_MAX_XL else IosWidgetsTokens.LIST_MAX_LARGE)
     }
     val locale = Locale.getDefault()
     val heading = remember(locale) { java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEdMMM"), locale) }
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.background(widgetBackground(Color.Black)).padding(WIDGET_PAD.dp)) {
         // only whole rows: count what fits below the date
-        var room = maxHeight.value - LIST_DATE_H
+        var room = maxHeight.value - IosWidgetsTokens.LIST_DATE_H
         val shown = ArrayList<Pair<LocalDate, List<CalEvent>>>()
         for ((date, list) in events.groupBy { it.date }.toSortedMap()) {
-            if (date != today) room -= LIST_HEADING_H
-            val n = (room / LIST_ROW_H).toInt().coerceIn(0, list.size)
+            if (date != today) room -= IosWidgetsTokens.LIST_HEADING_H
+            val n = (room / IosWidgetsTokens.LIST_ROW_H).toInt().coerceIn(0, list.size)
             if (n == 0) break
             shown += date to list.take(n)
-            room -= n * LIST_ROW_H
+            room -= n * IosWidgetsTokens.LIST_ROW_H
             if (n < list.size) break
         }
         Column(Modifier.fillMaxWidth()) {
-            Column(Modifier.height(LIST_DATE_H.dp)) {
+            Column(Modifier.height(IosWidgetsTokens.LIST_DATE_H.dp)) {
                 BasicText(today.dayOfWeek.getDisplayName(JTextStyle.FULL, locale).uppercase(locale),
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = RED))
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = IosWidgetsTokens.calendarListFontSize, color = RED))
                 BasicText(today.dayOfMonth.toString(),
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 32.sp, lineHeight = 34.sp, color = Color.White))
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = IosWidgetsTokens.calendarListFontSize2, lineHeight = IosWidgetsTokens.calendarListLineHeight, color = Color.White))
             }
-            if (shown.firstOrNull()?.first != today) Box(Modifier.height(LIST_ROW_H.dp)) { EventList(emptyList(), max = 0) } // "No more events today"
+            if (shown.firstOrNull()?.first != today) Box(Modifier.height(IosWidgetsTokens.LIST_ROW_H.dp)) { EventList(emptyList(), max = 0) } // "No more events today"
             shown.forEach { (date, list) ->
-                if (date != today) Box(Modifier.height(LIST_HEADING_H.dp), contentAlignment = Alignment.CenterStart) {
+                if (date != today) Box(Modifier.height(IosWidgetsTokens.LIST_HEADING_H.dp), contentAlignment = Alignment.CenterStart) {
                     BasicText(date.format(heading).uppercase(locale), maxLines = 1,
-                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = Color(0x99FFFFFF)))
+                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = IosWidgetsTokens.calendarListFontSize3, color = IosWidgetsTokens.calendarListColor))
                 }
-                list.forEach { e -> Box(Modifier.height(LIST_ROW_H.dp)) { EventList(listOf(e), max = 1) } }
+                list.forEach { e -> Box(Modifier.height(IosWidgetsTokens.LIST_ROW_H.dp)) { EventList(listOf(e), max = 1) } }
             }
         }
     }
@@ -410,7 +411,7 @@ private fun BatteryWidget(modifier: Modifier) {
     val context = LocalContext.current
     var level by remember { mutableStateOf(batteryLevel(context)) }
     LaunchedWhileStarted { while (true) { level = batteryLevel(context); delay(60_000) } }
-    Box(modifier.background(widgetBackground(DARK_CARD)), contentAlignment = Alignment.Center) {
+    Box(modifier.background(widgetBackground(IosWidgetsTokens.DARK_CARD)), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(BATTERY_PAD.dp)) {
             val sw = size.minDimension * 0.09f
             val r = size.minDimension / 2 - sw / 2
@@ -436,17 +437,17 @@ private fun ScreenTimeWidget(cols: Int, modifier: Modifier) {
     Row(modifier.background(widgetBackground(Color.White)).padding(WIDGET_PAD.dp)) {
         Column(Modifier.weight(1f)) {
             BasicText(stringResource(R.string.widget_screen_time), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp, color = ink.copy(alpha = 0.55f)), maxLines = 1)
+                fontSize = IosWidgetsTokens.screenTimeWidgetFontSize, color = ink.copy(alpha = 0.55f)), maxLines = 1)
             BasicText(day?.let { io.github.janhurn9400.liquidy.data.ScreenTime.text(it.total) } ?: stringResource(R.string.widget_screen_time_access),
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = if (day == null) 14.sp else 30.sp, color = ink))
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = if (day == null) IosWidgetsTokens.screenTimeWidgetFontSize2 else IosWidgetsTokens.screenTimeWidgetTextStyle, color = ink))
         }
-        if (cols >= 4) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (cols >= 4) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(IosWidgetsTokens.screenTimeWidgetSpacedBy)) {
             day?.top?.forEach { (name, ms) ->
                 Row {
-                    BasicText(name, Modifier.weight(1f), style = TextStyle(fontFamily = Inter, fontSize = 14.sp, color = ink), maxLines = 1,
+                    BasicText(name, Modifier.weight(1f), style = TextStyle(fontFamily = Inter, fontSize = IosWidgetsTokens.screenTimeWidgetFontSize2, color = ink), maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                     BasicText(io.github.janhurn9400.liquidy.data.ScreenTime.text(ms),
-                        style = TextStyle(fontFamily = Inter, fontSize = 14.sp, color = ink.copy(alpha = 0.55f)))
+                        style = TextStyle(fontFamily = Inter, fontSize = IosWidgetsTokens.screenTimeWidgetFontSize2, color = ink.copy(alpha = 0.55f)))
                 }
             }
         }
@@ -462,14 +463,6 @@ private fun batteryLevel(context: Context): Int {
 private val RED = Color(0xFFFF3B30)
 private const val WIDGET_PAD = 16f   // [ESTIMATED] padding of iOS widgets
 private const val MEDIUM_DATE_W = 110f
-// Calendar list (large / extra large) [ESTIMATED]
-private const val LIST_DATE_H = 60f     // weekday + day number
-private const val LIST_HEADING_H = 26f  // day heading above its events
-private const val LIST_ROW_H = 36f      // event 32 pt + gap
-private const val LIST_DAYS_LARGE = 7
-private const val LIST_DAYS_XL = 14
-private const val LIST_MAX_LARGE = 8
-private const val LIST_MAX_XL = 16
 private const val CLOCK_DIAL_SHARE = 0.434f // dial radius ÷ widget edge [MEASURED 10-18: 182 / 420 px, side by side]
 private val CLOCK_NIGHT_PLATE_TOP = Color(0xFF3A3A3C)    // [MEASURED] plate 58 at the top …
 private val CLOCK_NIGHT_PLATE_BOTTOM = Color(0xFF2A2A2C) // … 42 at the bottom
@@ -481,5 +474,4 @@ private val CLOCK_DAY_LABEL = Color(0xFF8E8E93)
 private val CLOCK_SECOND = Color(0xFFFF9F0A)
 private const val CLOCK_DAY_FROM = 6     // iOS: light dial from 6 h …
 private const val CLOCK_NIGHT_FROM = 18  // … dark from 18 h (local time of the city) [ESTIMATED]
-private val DARK_CARD = Color(0xFF1C1C1E)
 private const val BATTERY_PAD = 30f

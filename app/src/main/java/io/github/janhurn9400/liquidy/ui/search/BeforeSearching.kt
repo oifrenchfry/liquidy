@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.search
 
+import io.github.janhurn9400.liquidy.design.BeforeSearchingTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,8 +21,6 @@ import io.github.janhurn9400.liquidy.design.DesignTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val GLYPH = 18f
-
 /**
  * What shows before anything is typed, besides the suggested apps: one shortcut each of the apps most likely meant, and the
  * last searches. Each only when switched on (Settings › Search › Before Searching).
@@ -34,7 +33,7 @@ internal fun BeforeSearching(model: SearchHost, modifier: Modifier,
     fill: Color = DesignTokens.searchCardFill) {
     val context = LocalContext.current
     remember { AppSearch.load(context) }
-    val glyphPx = with(LocalDensity.current) { GLYPH.dp.roundToPx() }
+    val glyphPx = with(LocalDensity.current) { BeforeSearchingTokens.GLYPH.dp.roundToPx() }
     val wanted = AppSearch.suggestShortcuts
     val apps = if (wanted) model.searchSuggestions(maxRows * 2) else emptyList()
     val found by produceState(emptyList<AppSearch.Hit>(), apps.map { it.key }) {

@@ -1,5 +1,7 @@
 package io.github.janhurn9400.liquidy.design
 
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -1118,4 +1120,543 @@ object ContactsWidgetLayout {
     const val columns = 4
     const val rowsLarge = 3
     const val refreshMs = 60_000L
+}
+
+// ── Values of views added for the iOS 27 work, one object per file ──────────────────────────────
+// [ESTIMATED] unless a comment names a source: set by eye, or a proportion chosen while building the view.
+
+/** ui/home/AppIcon.kt */
+object AppIconTokens {
+    // Colours/tints [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
+    val DARK_TOP = Color(0xFF262628)
+    val DARK_BOTTOM = Color(0xFF101012)
+}
+
+/** ui/home/AppSwitcherView.kt */
+object AppSwitcherViewTokens {
+    val cardPaddingStart = 4.dp
+    val cardWidth = 8.dp
+    val cardFontSize = 13.sp
+    val cardBackgroundColor = Color(0xFF1C1C1E)
+    val noAccessPadding = 32.dp
+    val noAccessHeight = 20.dp
+    val noAccessHeight2 = 12.dp
+    val messageFontSize = 15.sp
+    val choiceCorner = 22.dp
+    val choiceBackgroundColor = Color.White.copy(alpha = 0.18f)
+    val choicePaddingHorizontal = 24.dp
+    val choicePaddingVertical = 12.dp
+    val choiceFontSize = 15.sp
+}
+
+/** ui/home/AssistantSection.kt */
+object AssistantSectionTokens {
+    val assistantSectionPaddingStart = 20.dp
+    val assistantSectionPaddingEnd = 18.dp
+    val assistantSectionColor = Color(0xFF007AFF)
+    val textRowPaddingHorizontal = 20.dp
+}
+
+/** ui/home/ContextMenu.kt */
+object ContextMenuTokens {
+    const val SIZE_CELL_NARROW = 43f // five in a row (icon + four sizes)
+}
+
+/** ui/home/CustomiseSheet.kt */
+object CustomiseSheetTokens {
+    const val LOUPE_R = 46f // eyedropper ring, radius to the middle of the colour band [ESTIMATED]
+    const val LOUPE_RING = 16f // width of the colour band [ESTIMATED]
+    val pickStroke = 1.5.dp
+    val pickDrawCircle = 2.dp
+}
+
+/** ui/home/EditControls.kt */
+object EditControlsTokens {
+    const val ALERT_LONE_TITLE_TOP = 8f
+    const val ALERT_BUTTON_PAD = 8f // pt, label to capsule edge
+}
+
+/** ui/home/HomeGeometry.kt */
+object HomeGeometryTokens {
+    // iPhone Duo dimensions [MEASURED] Device Hub recordings 10-08 21:28/21:29 (simulator iPhone Duo, iOS 27.1; 0.634 pt/px)
+    const val PHONE_W = 402f
+    const val PHONE_H = 874f
+    const val PHONE_MAX_WIDER = 60f // columns stop spreading there [ESTIMATED]
+    const val PHONE_MAX_NARROWER = 24f
+    const val PHONE_MAX_ROW_EXTRA = 18f // ≈ the original's row spread on its largest phone [ESTIMATED]
+}
+
+/** ui/home/IconSheet.kt */
+object IconSheetTokens {
+    const val PREVIEW_NOTES = 5
+    const val ROW_CORNER = 16
+    val closePaddingHorizontal = 16.dp
+    val closeHeight = 24.dp
+    val previewHeight = 16.dp
+    val moreAppsHeight = 16.dp
+    val appRowPaddingBottom = 6.dp
+    val appRowPaddingHorizontal = 14.dp
+    val appRowPaddingVertical = 8.dp
+    val appRowSize = 36.dp
+    val appRowCorner = 9.dp
+    val appRowWidth = 12.dp
+    val sheetRowPaddingBottom = 6.dp
+    val sheetRowPaddingHorizontal = 14.dp
+    val sheetRowPaddingVertical = 12.dp
+    val headerPaddingStart = 4.dp
+    val headerPaddingTop = 8.dp
+    val headerPaddingBottom = 8.dp
+    val notePaddingStart = 4.dp
+    val notePaddingBottom = 6.dp
+    val noteFontSize = 16.sp
+    val noteFontSize2 = 14.sp
+    val noteColor = Color.White.copy(alpha = 0.7f)
+}
+
+/** ui/home/LauncherSettings.kt */
+object LauncherSettingsTokens {
+    const val CARRIER_MAX = 20
+    const val PREVIEW_PAD = 14f
+    const val PREVIEW_IMAGE_H = 170f
+    const val PREVIEW_CONTROL_H = 40f
+    const val PREVIEW_CONTROLS_BOTTOM = 14f
+    val detailBodyPaddingEnd = 44.dp // clear of the close button
+    val categoryIconColor = Color(0xFFAF52DE)
+    val liveWallpaperPagePaddingHorizontal = 20.dp
+    val liveWallpaperPagePaddingBottom = 14.dp
+    val liveWallpaperPageColor = Color(0xFF007AFF)
+    val liveWallpaperPagePaddingBottom2 = 18.dp
+    val liveWallpaperPageFontSize = 28.sp
+    val liveWallpaperPagePaddingStart = 20.dp
+    val liveWallpaperPagePaddingEnd = 20.dp
+    val liveWallpaperPagePaddingTop = 8.dp
+    val liveWallpaperPagePaddingBottom3 = 30.dp
+    val liveWallpaperPageFontSize2 = 13.sp
+    val checkRowPaddingStart = 20.dp
+    val checkRowPaddingEnd = 18.dp
+    val checkRowSize = 15.dp
+    val checkRowSize2 = 13.dp
+    val checkRowSw = 2.2.dp
+    val checkRowCColor = Color(0xFF007AFF)
+    val tweaksBodyPaddingStart = 20.dp
+    val tweaksBodyPaddingEnd = 20.dp
+    val tweaksBodyFontSize = 13.sp
+    val tweaksBodyPaddingHorizontal = 20.dp
+    val gesturePagePaddingHorizontal = 20.dp
+    val gesturePagePaddingBottom = 14.dp
+    val gesturePageColor = Color(0xFF007AFF)
+    val searchSettingsPagePaddingHorizontal = 20.dp
+    val searchSettingsPagePaddingBottom = 14.dp
+    val searchSettingsPageSize = 10.dp
+    val searchSettingsPageSize2 = 17.dp
+    val searchSettingsPageSw = 2.4.dp
+    val searchSettingsPageCColor = Color(0xFF007AFF)
+    val searchSettingsPageWidth = 6.dp
+    val searchSettingsPageColor = Color(0xFF007AFF)
+    val searchSettingsPagePaddingBottom2 = 18.dp
+    val searchSettingsPageFontSize = 28.sp
+    val searchSettingsPagePaddingStart = 20.dp
+    val searchSettingsPagePaddingEnd = 16.dp
+    val searchSettingsPageSize3 = 15.dp
+    val searchSettingsPageSw2 = 2.2.dp
+    val searchSettingsPagePaddingBottom3 = 8.dp
+    val searchSettingsPageFontSize2 = 17.sp
+    val searchSettingsPagePaddingStart2 = 16.dp
+    val searchSettingsPagePaddingEnd2 = 14.dp
+    val searchSettingsPageWidth2 = 12.dp
+    val searchSettingsPagePaddingEnd3 = 20.dp
+    val searchSettingsPagePaddingTop = 8.dp
+    val searchSettingsPagePaddingBottom4 = 40.dp
+    val searchSettingsPageFontSize3 = 13.sp
+    val pickTimePaddingHorizontal = 20.dp
+    val pickTimePaddingBottom = 14.dp
+    val pickTimeSize = 10.dp
+    val pickTimeSize2 = 17.dp
+    val pickTimeSw = 2.4.dp
+    val pickTimeCColor = Color(0xFF007AFF)
+    val pickTimeWidth = 6.dp
+    val pickTimeColor = Color(0xFF007AFF)
+    val pickTimePaddingBottom2 = 18.dp
+    val pickTimeFontSize = 28.sp
+    val pickTimePaddingStart = 20.dp
+    val pickTimePaddingEnd = 16.dp
+    val pickTimeColor2 = Color(0xFFFF3B30)
+    val pickTimePaddingBottom3 = 8.dp
+    val pickTimeFontSize2 = 17.sp
+    val pickTimePaddingStart2 = 16.dp
+    val pickTimePaddingEnd2 = 14.dp
+    val pickTimeWidth2 = 12.dp
+    val pickTimeHeight = 40.dp
+    val glassPreviewCardPaddingTop = 6.dp
+    val glassPreviewCardFontSize = 15.sp
+    val glassPreviewCardLineHeight = 20.sp
+    val glassPreviewCardColor = Color(0xFF3C3C43)
+}
+
+/** ui/home/LicensesPage.kt */
+object LicensesPageTokens {
+    val licensesPagePaddingHorizontal = 20.dp
+    val licensesPagePaddingBottom = 14.dp
+    val licensesPageFontSize = 17.sp
+    val licensesPageColor = Color(0xFF007AFF)
+    val licensesPagePaddingBottom2 = 18.dp
+    val licensesPageFontSize2 = 28.sp
+    val licensesPagePaddingBottom3 = 40.dp
+    val licensesPagePaddingBottom4 = 12.dp
+    val licensesPageFontSize3 = 12.sp
+    val licensesPageLineHeight = 16.sp
+}
+
+/** ui/home/SearchPill.kt */
+object SearchPillTokens {
+    val keyboardTopPxDrawLineColor = Color.Black.copy(alpha = 0.6f)
+}
+
+/** ui/home/StatusSymbols.kt */
+object StatusSymbolsTokens {
+    val iosStatusBarDrawPathColor = Color.Black.copy(alpha = 0.55f)
+}
+
+/** ui/island/ActivityViews.kt */
+object ActivityViewsTokens {
+    const val HANG_UP_TURN = 135f
+    val GREEN = Color(0xFF30D158)
+    val RED = Color(0xFFFF453A)
+    val ORANGE = Color(0xFFFF9F0A)
+    val BLUE = Color(0xFF0A84FF)
+    val compactLeadingCorner = 6.dp
+    val compactTrailingSize = 20.dp
+    val compactTrailingSize2 = 18.dp
+    val compactTrailingCorner = 6.dp
+    val smallMinFontSize = 8.sp
+    val activityCardCorner = 14.dp
+    val activityCardWidth = 12.dp
+    val activityCardHeight = 16.dp
+    val activityCardSize = 28.dp
+    val activityCardSize2 = 24.dp
+    val activityCardHeight2 = 14.dp
+    val activityCardHeight3 = 12.dp
+    val activityCardSpacedBy = 36.dp
+    val activityCardSpacedBy2 = 8.dp
+    val activityCardHeight4 = 40.dp
+    val activityCardBackgroundColor = Color.White.copy(alpha = 0.18f)
+    val callRowWidth = 12.dp
+    val timerRowWidth = 10.dp
+    val timerRowRoundColor = Color.White.copy(alpha = 0.2f)
+    val timerRowPaddingHorizontal = 12.dp
+    val timerRowPaddingEnd = 8.dp
+    val timerRowMax = 96.dp
+    val roundMax = 92.dp
+    val barHeight = 6.dp
+    val barDrawRoundRectColor = Color.White.copy(alpha = 0.22f)
+    val ringSize = 20.dp
+    val ringDrawArcColor = Color.White.copy(alpha = 0.25f)
+    val musicProgressWidth = 10.dp
+    val musicProgressToFloatColor = Color.White.copy(alpha = 0.85f)
+    val pFAINTColor = Color.White.copy(alpha = 0.6f)
+}
+
+/** ui/island/Banners.kt */
+object BannersTokens {
+    const val AWAY_SHARE = 0.3f
+    const val AWAY_V = 300f // pt/s
+    const val GLASS_BLUR = 14f
+    const val GLASS_DARK = 0.32f
+    val FALLBACK = Color(0xF02C2C2E)
+    const val MAX_KNOWN = 200
+    val cardWidth = 6.dp
+    val cardColor = Color.White.copy(alpha = 0.6f)
+    val cardColor2 = Color.White.copy(alpha = 0.92f)
+}
+
+/** ui/island/IslandOverlay.kt */
+object IslandOverlayTokens {
+    const val SLACK = 6f // dp around the pill in its small window (overshoot, swelling)
+    const val TOUCH_SLACK = 4f
+    const val CENTRED = 24f // dp a camera may lie off the middle
+}
+
+/** ui/island/NoticeViews.kt */
+object NoticeViewsTokens {
+    val tintOfColor = Color(0xFF30D158)
+    val tintOfColor2 = Color(0xFFFF453A)
+    val tintOfColor3 = Color(0xFF7D7AFF)
+    val noticeTrailingSize = 5.dp
+    val wordFontSize = 13.sp
+    val wordMinFontSize = 8.sp
+    val wordMaxFontSize = 13.sp
+    val signSize = 20.dp
+    val batterySize = 24.dp
+    val batterySize2 = 12.dp
+    val batterySize3 = 2.5.dp
+}
+
+/** ui/lock/LockPages.kt */
+object LockPagesTokens {
+    val cellBackgroundColor = Color(0xFF1C1C1E)
+    val cellFontSize = 15.sp
+}
+
+/** ui/search/AskPanel.kt */
+object AskPanelTokens {
+    const val PER_ROW = 4
+    val launchHeight = 1.dp
+}
+
+/** ui/search/BeforeSearching.kt */
+object BeforeSearchingTokens {
+    const val GLYPH = 18f
+}
+
+/** ui/search/SearchOverlay.kt */
+object SearchOverlayTokens {
+    const val SHORTCUT_GLYPH = 18f
+    val lockedResultsHeight = 10.dp
+    val lockedResultsPaddingHorizontal = 8.dp
+}
+
+/** ui/search/SearchResults.kt */
+object SearchResultsTokens {
+    val askRowFontSize = 14.sp
+    val shortcutRowFontSize = 14.sp
+    val shortcutRowSize = 18.dp
+}
+
+/** ui/standby/StandByScreen.kt */
+object StandByScreenTokens {
+    /** The clock page's faces, top to bottom. */
+    const val FACES = 3
+    val atDrawLineColor = Color(0xFFFF9F0A)
+    val atDrawCircleColor = Color(0xFFFF9F0A)
+}
+
+/** ui/wallpaper/PhotoPicker.kt */
+object PhotoPickerTokens {
+    val closePadding = 6.dp
+    val closeSize = 24.dp
+    val closeCorner = 12.dp
+    val closeBackgroundColor = Color(0xFF007AFF)
+    val closeFontSize = 13.sp
+    val closePaddingBottom = 36.dp
+    val closeCorner2 = 24.dp
+    val closePaddingHorizontal = 28.dp
+    val closePaddingVertical = 13.dp
+    val closeFontSize2 = 17.sp
+}
+
+/** ui/widgets/AndroidWidgets.kt */
+object AndroidWidgetsTokens {
+    const val SLOT_XL_H = 555f
+    const val LOCK_GLYPH = 34f
+    val androidWidgetBackgroundColor = Color(0xFF1C1C1E)
+    val lockedWidgetBackgroundColor = Color(0xFF1C1C1E)
+    val lockedWidgetInkColor = Color.White.copy(alpha = 0.55f)
+}
+
+/** ui/widgets/DuoWidgetPicker.kt */
+object DuoWidgetPickerTokens {
+    val pickerAppIconDrawRoundRectColor = Color.Black.copy(alpha = 0.25f)
+    val pickerAppIconDrawRoundRectColor2 = Color.Black.copy(alpha = 0.6f)
+    val pickerAppIconDrawRoundRectColor3 = Color(0xFF5E5CE6)
+    val pickerAppIconColor = Color(0xFFFF5A5F)
+    val pickerAppIconColor2 = Color(0xFF2F7CF6)
+    val pickerAppIconColor3 = Color(0xFF1FA67A)
+    val pickerAppIconColor4 = Color(0xFFF08A00)
+    val pickerAppIconDrawRectColor = Color(0xFFFFD60A)
+    val pickerAppIconDrawLineColor = Color(0xFFC7C7CC)
+    val pickerAppIconDrawRectColor2 = Color(0xFF1C1C1E)
+    val pickerAppIconDrawLineColor2 = Color(0xFF30D158)
+    val pickerAppIconDrawRectColor3 = Color(0xFFFF453A)
+    val pickerAppIconDrawCircleColor = Color(0xFF3A3A3C)
+    val pickerAppIconDrawRectColor4 = Color(0xFFFF375F)
+    val pickerAppIconDrawCircleColor2 = Color(0xFF8E8E93)
+    val pickerAppIconDrawArcColor = Color(0xFF8E8E93)
+    val pickerAppIconDrawCircleColor3 = Color(0xFFFF2D55)
+    val pickerAppIconDrawLineColor3 = Color(0xFFFF2D55)
+    val addColourColor = Color(0xFFFF3B30)
+    val addColourColor2 = Color(0xFFFA2D48)
+}
+
+/** ui/widgets/IosWidgets.kt */
+object IosWidgetsTokens {
+    // Calendar list (large / extra large) [ESTIMATED]
+    const val LIST_DATE_H = 60f // weekday + day number
+    const val LIST_HEADING_H = 26f // day heading above its events
+    const val LIST_ROW_H = 36f // event 32 pt + gap
+    const val LIST_DAYS_LARGE = 7
+    const val LIST_DAYS_XL = 14
+    const val LIST_MAX_LARGE = 8
+    const val LIST_MAX_XL = 16
+    val DARK_CARD = Color(0xFF1C1C1E)
+    val calendarListFontSize = 12.sp
+    val calendarListFontSize2 = 32.sp
+    val calendarListLineHeight = 34.sp
+    val calendarListFontSize3 = 11.sp
+    val calendarListColor = Color(0x99FFFFFF)
+    val screenTimeWidgetFontSize = 13.sp
+    val screenTimeWidgetFontSize2 = 14.sp
+    val screenTimeWidgetTextStyle = 30.sp
+    val screenTimeWidgetSpacedBy = 8.dp
+}
+
+/** ui/widgets/MonthWidget.kt */
+object MonthWidgetTokens {
+    val MONTH_RED = Color(0xFFFF453A)
+    val stylePadding = 16.dp
+    val stylePadding2 = 10.dp
+    val styleSpacedBy = 2.dp
+    val styleStyleColor = Color.White.copy(alpha = 0.5f)
+    val styleBackgroundColor = Color.White.copy(alpha = 0.14f)
+    val arrowSize = 30.dp
+    val arrowSize2 = 18.dp
+    val arrowStroke = 2.dp
+}
+
+/** ui/widgets/NotesWidget.kt */
+object NotesWidgetTokens {
+    val openBackgroundColor = Color.Black.copy(alpha = 0.35f)
+    val openPadding = 22.dp
+    val openHeight = 12.dp
+    val openPaddingVertical = 8.dp
+    val openHeight2 = 0.6.dp
+    val openBackgroundColor2 = Color.White.copy(alpha = 0.12f)
+}
+
+/** ui/widgets/RemindersWidget.kt */
+object RemindersWidgetTokens {
+    const val TICK_PAD = 3f // half the gap between two rows (pt at the medium widget's scale)
+    val glyphOnColourColor = Color(0xFF1C1C1E)
+}
+
+/** ui/widgets/StocksWidget.kt */
+object StocksWidgetTokens {
+    val stocksContentPaddingHorizontal = 4.dp
+    val yY = 1.dp
+    val yFloatArrayOf = 3.dp
+    val yToPx = 3.dp
+}
+
+/** ui/widgets/WeatherWidget.kt */
+object WeatherWidgetTokens {
+    const val REF_XL_H = 564f // large + two row pitches [DERIVED]
+    const val LARGE_DAYS = 5
+    const val XL_DAYS = 10
+    const val DAY_PITCH_XL = 34f // ten rows fill the extra-large widget [ESTIMATED]
+}
+
+/** ui/widgets/WidgetConfigSheet.kt */
+object WidgetConfigSheetTokens {
+    val angleColor = Color(0xFF1C1C1E)
+    val angleColor2 = Color(0xFFFF375F)
+    val angleColor3 = Color(0xFFD70040)
+    val angleSize = 24.dp
+    val angleDrawLineColor = Color(0xFF30D158)
+}
+
+/** ui/control/ControlCenter.kt */
+object ControlCenterTokens {
+    const val MENU_W = 270f
+    val MENU_FILL = Color(0xF22C2C2E)
+    val menuCardBackgroundColor = Color.Black.copy(alpha = 0.55f)
+    val menuCardPaddingStart = 20.dp
+    val menuCardPaddingTop = 16.dp
+    val menuCardPaddingBottom = 8.dp
+    val menuCardFontSize = 13.sp
+    val menuCardColor = Color.White.copy(alpha = 0.6f)
+    val menuCardHeight = 0.5.dp
+    val menuCardBackgroundColor2 = Color.White.copy(alpha = 0.15f)
+    val menuCardHeight2 = 52.dp
+    val menuCardPaddingHorizontal = 20.dp
+    val menuCardFontSize2 = 17.sp
+    val menuCardPaddingStart2 = 8.dp
+    val menuCardSize = 36.dp
+    val menuCardFontSize3 = 19.sp
+    val menuCardColor2 = Color.White.copy(alpha = 0.7f)
+    val statusRowDrawPathColor = Color.Black.copy(alpha = 0.55f)
+    val mediaCompactSize = 18.dp
+    val focusModuleMinFontSize = 9.sp
+    val sPaddingHorizontal = 8.dp
+    val sSpacedBy = 6.dp
+    val sSize = 12.sp
+}
+
+/** ui/control/TimerPanel.kt */
+object TimerPanelTokens {
+    val ORANGE_TEXT = Color(0xFFFF8A3D)
+    const val DIM = 0.35f
+    const val FADE_PT = 60f
+}
+
+/** ui/notifications/LockEditor.kt */
+object LockEditorTokens {
+    const val SIZE_BUTTON_D = 32f // compact clock button in Font & Colour [ESTIMATED]
+    const val PANEL_ACTION_END = 14f
+    const val PANEL_COMPACT_H = 140f // Font & Colour with only the colours (compact clock) [ESTIMATED]
+    const val OPTIONS_D = 44f // wallpaper options button [ESTIMATED size]
+    const val OPTIONS_END = 48f // centre at x 332 of 402 [MEASURED 50.0 s]
+    const val OPTIONS_BOTTOM = 142f // centre at y 710 of 874
+    const val FOCUS_LIST_H = 180f // four OptionRows
+    const val OPTIONS_MENU_W = 210f
+    val galleryChromeSize = 20.dp // trash can
+    val galleryChromeRedColor = Color(0xFFFF453A)
+    val galleryChromeCColor = Color(0xFFFF453A)
+    val galleryChromePaddingHorizontal = 12.dp
+    val galleryChromeGlassRect = 22.dp
+    val galleryChromePaddingVertical = 6.dp
+    val wallpaperOptionsSize = 8.dp
+    val wallpaperOptionsGlassRect = 22.dp
+    val wallpaperOptionsPaddingVertical = 6.dp
+    val wallpaperOptionsBackgroundColor = Color.Black.copy(alpha = 0.35f)
+    val wallpaperOptionsBorder = 1.dp
+    val wallpaperOptionsBorderColor = Color.White.copy(alpha = 0.4f)
+    val optionRowPaddingHorizontal = 16.dp
+    val optionRowPaddingVertical = 11.dp
+    val optionRowWidth = 24.dp
+    val addNewSheetSpacedBy = 10.dp
+    val drawCategoryDrawCircleColor = Color(0xFFFFD60A)
+    val drawCategoryDrawCircleColor2 = Color(0xFFD9D6CF)
+    val drawCategoryDrawCircleColor3 = Color(0xFF2C2C2E)
+    val drawCategoryDrawRoundRectColor = Color(0xFF5AC8FA)
+    val drawCategoryDrawRoundRectColor2 = Color(0xFFFF9F0A)
+    val clockSizeButtonHalf = 7.dp
+    val clockSizeButtonH = 2.5.dp
+    val clockSizeButtonSize = 3.5.dp
+    val clockSizeButtonToPx = 3.5.dp
+    val numeralsListPaddingHorizontal = 20.dp
+    val numeralsListPaddingVertical = 10.dp
+    val numeralsListWidth = 28.dp
+    val numeralsListTextColor = Color.White.copy(alpha = 0.7f)
+}
+
+/** ui/notifications/LockFace.kt */
+object LockFaceTokens {
+    const val APP_GLYPH = 1.4f // app icon on a bottom button, × the glyph height
+    val lockWidgetContentPaddingHorizontal = 6.dp
+    val windSmallSize = 14.dp
+    val weatherWideWeatherIcon = 18.dp
+    val weatherWidePaddingStart = 6.dp
+    val nextAlarmSize = 20.dp
+    val openRemindersPaddingHorizontal = 12.dp
+    val latestNotePaddingHorizontal = 12.dp
+}
+
+/** ui/notifications/NotificationCenter.kt */
+object NotificationCenterTokens {
+    val listShrinkPaddingHorizontal = 24.dp
+    val listShrinkPaddingVertical = 12.dp
+}
+
+/** ui/notifications/PhotoExtend.kt */
+object PhotoExtendTokens {
+    const val HEADROOM = 0.18f // share of the screen freed above a photo that would fill it
+    const val TOP_SHARE = 0.65f // of the free height, for a photo that doesn't: more room on top
+    const val SOFT_W = 12 // width of the far parts' copy
+    const val FEATHER = 0.14f // of the screen height, from sharp at the photo's edge to soft
+}
+
+/** ui/notifications/PhotoStyles.kt */
+object PhotoStylesTokens {
+    const val WORK_W = 720 // filtered at this width, then scaled back: fast enough for a variant swipe
+    const val EDGE_FROM = 24
+    const val EDGE_SPAN = 60f
 }

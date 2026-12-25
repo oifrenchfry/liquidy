@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.island
 
+import io.github.janhurn9400.liquidy.design.BannersTokens
 import android.accessibilityservice.AccessibilityService
 import android.app.Notification
 import android.app.NotificationManager
@@ -144,7 +145,7 @@ object Banners {
     internal fun pops(l: Context, sbn: StatusBarNotification, ranking: NotificationListenerService.RankingMap?): Boolean {
         val n = sbn.notification
         val known = alerted.put(sbn.key, sbn.postTime)
-        if (alerted.size > MAX_KNOWN) alerted.keys.retainAll(NotificationStore.items.map { it.key }.toSet() + sbn.key)
+        if (alerted.size > BannersTokens.MAX_KNOWN) alerted.keys.retainAll(NotificationStore.items.map { it.key }.toSet() + sbn.key)
         if (known != null && (known == sbn.postTime || n.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)) return false
         if (sbn.isOngoing || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
         if (sbn.packageName == l.packageName && n.flags and Notification.FLAG_LOCAL_ONLY != 0) return false
@@ -242,7 +243,7 @@ object Banners {
                         val s = host
                         when {
                             !dragging -> { if (s != null) NotificationStore.open(s, n); scope.launch { leave() } }
-                            dy < -size.height * AWAY_SHARE || v < -AWAY_V * d -> scope.launch { leave(v) }
+                            dy < -size.height * BannersTokens.AWAY_SHARE || v < -BannersTokens.AWAY_V * d -> scope.launch { leave(v) }
                             // back to its place, and away on its own a little later
                             else -> scope.launch { y.animateTo(0f, Motion.bannerIn.spec()); delay(Motion.bannerStay.value.toLong() / 2); leave() }
                         }
@@ -257,9 +258,9 @@ object Banners {
         val back = shot
         Box(modifier.fillMaxWidth().padding(horizontal = NcLayout.side.value.dp)) {
             // glass over a still of what lies behind; a dark card where Android gives no picture (secure apps)
-            if (back != null) io.github.janhurn9400.liquidy.glass.WallpaperGlass(back, shape, Modifier.matchParentSize(), blur = GLASS_BLUR.dp,
-                whiteTint = 0f, blackTint = GLASS_DARK, soft = null, softAmount = { 0f })
-            else Box(Modifier.matchParentSize().clip(shape).background(FALLBACK))
+            if (back != null) io.github.janhurn9400.liquidy.glass.WallpaperGlass(back, shape, Modifier.matchParentSize(), blur = BannersTokens.GLASS_BLUR.dp,
+                whiteTint = 0f, blackTint = BannersTokens.GLASS_DARK, soft = null, softAmount = { 0f })
+            else Box(Modifier.matchParentSize().clip(shape).background(BannersTokens.FALLBACK))
             Row(Modifier.padding(horizontal = NcLayout.padH.value.dp, vertical = NcLayout.padV.value.dp), verticalAlignment = Alignment.CenterVertically) {
                 val size = NcLayout.icon.value.dp
                 val face = if (n.messages.isNotEmpty()) n.largeIcon else null
@@ -271,22 +272,16 @@ object Banners {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BasicText(n.title?.toString()?.takeIf { it.isNotBlank() } ?: n.appLabel, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = NcLayout.title.value.sp, color = Color.White))
-                        Spacer(Modifier.width(6.dp))
-                        BasicText(stringResource(R.string.banner_now), style = TextStyle(fontFamily = Inter, fontSize = NcLayout.time.value.sp, color = Color.White.copy(alpha = 0.6f)))
+                        Spacer(Modifier.width(BannersTokens.cardWidth))
+                        BasicText(stringResource(R.string.banner_now), style = TextStyle(fontFamily = Inter, fontSize = NcLayout.time.value.sp, color = BannersTokens.cardColor))
                     }
                     val body = n.messages.lastOrNull()?.text?.toString() ?: n.text?.toString().orEmpty()
                     if (body.isNotBlank()) BasicText(body, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(fontFamily = Inter, fontSize = NcLayout.body.value.sp, color = Color.White.copy(alpha = 0.92f)))
+                        style = TextStyle(fontFamily = Inter, fontSize = NcLayout.body.value.sp, color = BannersTokens.cardColor2))
                 }
             }
         }
     }
 
     private const val OUT = -1e6f        // not placed yet
-    private const val AWAY_SHARE = 0.3f
-    private const val AWAY_V = 300f      // pt/s
-    private const val GLASS_BLUR = 14f
-    private const val GLASS_DARK = 0.32f
-    private val FALLBACK = Color(0xF02C2C2E)
-    private const val MAX_KNOWN = 200
 }

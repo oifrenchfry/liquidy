@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.design.StatusSymbolsTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -152,7 +153,7 @@ fun IosStatusBar(info: StatusInfo, height: Float, density: Float, color: Color) 
                     moveTo(l + w * 0.65f, t); lineTo(l, t + h * 0.58f); lineTo(l + w * 0.45f, t + h * 0.58f)
                     lineTo(l + w * 0.35f, t + h); lineTo(l + w, t + h * 0.42f); lineTo(l + w * 0.55f, t + h * 0.42f); close()
                 }
-                drawPath(bolt, Color.Black.copy(alpha = 0.55f), style = Stroke(1.6f * u))
+                drawPath(bolt, StatusSymbolsTokens.iosStatusBarDrawPathColor, style = Stroke(1.6f * u))
                 drawPath(bolt, Color.White)
             }
         }

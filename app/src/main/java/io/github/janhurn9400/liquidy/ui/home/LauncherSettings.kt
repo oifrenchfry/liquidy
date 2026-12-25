@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.design.LauncherSettingsTokens
 import io.github.janhurn9400.liquidy.data.PageEffect
 import io.github.janhurn9400.liquidy.data.TweakAction
 import io.github.janhurn9400.liquidy.data.TweakGesture
@@ -325,7 +326,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                 BasicText(stringResource(R.string.settings_general_desc), style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = GREY))
             }
             Spacer(Modifier.height(SECTION_GAP.dp))
-        } else if (inlineTitle && c != Category.About) BasicText(categoryTitle(c), Modifier.padding(end = 44.dp, bottom = 18.dp), // clear of the close button
+        } else if (inlineTitle && c != Category.About) BasicText(categoryTitle(c), Modifier.padding(end = LauncherSettingsTokens.detailBodyPaddingEnd, bottom = 18.dp), // clear of the close button
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Color.Black))
         when (c) {
             Category.General -> {
@@ -697,7 +698,7 @@ private fun CategoryIcon(c: Category, sizePt: Float = ICON) {
         Category.Appearance -> Color(0xFF0A0A0A)
         Category.HomeScreen, Category.Permissions -> Color(0xFF028CFC)
         Category.Quirks -> Color(0xFFFF9500)
-        Category.Tweaks -> Color(0xFFAF52DE)
+        Category.Tweaks -> LauncherSettingsTokens.categoryIconColor
         Category.Plugins -> Color(0xFF34C759)
         Category.Advanced -> Color(0xFF636366)
     }
@@ -1173,12 +1174,12 @@ private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {
                 .mapNotNull { runCatching { android.app.WallpaperInfo(context, it) }.getOrNull() }
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = LauncherSettingsTokens.liveWallpaperPagePaddingHorizontal)) {
         Spacer(Modifier.height(TOP_PAD.dp))
-        BasicText("‹ $backLabel", Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp),
-            style = LABEL.copy(color = Color(0xFF007AFF)))
-        BasicText(stringResource(R.string.live_wallpaper), Modifier.padding(bottom = 18.dp),
-            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
+        BasicText("‹ $backLabel", Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = LauncherSettingsTokens.liveWallpaperPagePaddingBottom),
+            style = LABEL.copy(color = LauncherSettingsTokens.liveWallpaperPageColor))
+        BasicText(stringResource(R.string.live_wallpaper), Modifier.padding(bottom = LauncherSettingsTokens.liveWallpaperPagePaddingBottom2),
+            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = LauncherSettingsTokens.liveWallpaperPageFontSize, color = Color.Black))
         val items = list.orEmpty()
         if (items.isNotEmpty()) Group {
             items.forEachIndexed { i, info ->
@@ -1193,8 +1194,8 @@ private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {
             }
         }
         if (list != null) BasicText(stringResource(if (items.isEmpty()) R.string.live_wallpaper_none else R.string.live_wallpaper_footer),
-            Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 30.dp),
-            style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY))
+            Modifier.padding(start = LauncherSettingsTokens.liveWallpaperPagePaddingStart, end = LauncherSettingsTokens.liveWallpaperPagePaddingEnd, top = LauncherSettingsTokens.liveWallpaperPagePaddingTop, bottom = LauncherSettingsTokens.liveWallpaperPagePaddingBottom3),
+            style = TextStyle(fontFamily = Inter, fontSize = LauncherSettingsTokens.liveWallpaperPageFontSize2, color = GREY))
     }
 }
 
@@ -1428,10 +1429,10 @@ private fun UnitSections() {
 private fun CheckRow(label: String, checked: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp)
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-        .semantics { selected = checked }.padding(start = 20.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        .semantics { selected = checked }.padding(start = LauncherSettingsTokens.checkRowPaddingStart, end = LauncherSettingsTokens.checkRowPaddingEnd), verticalAlignment = Alignment.CenterVertically) {
         BasicText(label, Modifier.weight(1f), style = LABEL)
-        if (checked) Canvas(Modifier.size(15.dp, 13.dp)) {
-            val sw = 2.2.dp.toPx(); val c = Color(0xFF007AFF)
+        if (checked) Canvas(Modifier.size(LauncherSettingsTokens.checkRowSize, LauncherSettingsTokens.checkRowSize2)) {
+            val sw = LauncherSettingsTokens.checkRowSw.toPx(); val c = LauncherSettingsTokens.checkRowCColor
             drawLine(c, Offset(size.width * 0.05f, size.height * 0.55f), Offset(size.width * 0.38f, size.height * 0.92f), sw, StrokeCap.Round)
             drawLine(c, Offset(size.width * 0.38f, size.height * 0.92f), Offset(size.width * 0.95f, size.height * 0.08f), sw, StrokeCap.Round)
         }
@@ -1477,8 +1478,8 @@ private enum class SubPage { None, LiveWallpapers, IconPacks, Glass, Font, Modul
 @Composable
 private fun TweaksBody(model: HomeModel, openSub: (SubPage) -> Unit) {
     val context = LocalContext.current
-    BasicText(stringResource(R.string.settings_tweaks_intro), Modifier.padding(start = 20.dp, end = 20.dp, bottom = SECTION_GAP.dp),
-        style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY))
+    BasicText(stringResource(R.string.settings_tweaks_intro), Modifier.padding(start = LauncherSettingsTokens.tweaksBodyPaddingStart, end = LauncherSettingsTokens.tweaksBodyPaddingEnd, bottom = SECTION_GAP.dp),
+        style = TextStyle(fontFamily = Inter, fontSize = LauncherSettingsTokens.tweaksBodyFontSize, color = GREY))
     Section(stringResource(R.string.tweaks_sec_effect)) {
         PageEffect.entries.forEachIndexed { i, effect ->
             if (i > 0) Divider()
@@ -1536,12 +1537,12 @@ private fun TweaksBody(model: HomeModel, openSub: (SubPage) -> Unit) {
         ToggleRow(stringResource(R.string.tweaks_hide_pill), Tweaks.hideSearchPill) { Tweaks.setHideSearchPill(context, it) }
     }
     Section(stringResource(R.string.tweaks_sec_carrier), footer = stringResource(R.string.tweaks_carrier_footer)) {
-        Box(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(horizontal = LauncherSettingsTokens.tweaksBodyPaddingHorizontal), contentAlignment = Alignment.CenterStart) {
             if (Tweaks.carrier.isEmpty()) BasicText(stringResource(R.string.tweaks_carrier_hint), style = LABEL.copy(color = GREY))
             androidx.compose.foundation.text.BasicTextField(
                 value = Tweaks.carrier,
                 onValueChange = {
-                    Tweaks.setCarrier(context, it.take(CARRIER_MAX))
+                    Tweaks.setCarrier(context, it.take(LauncherSettingsTokens.CARRIER_MAX))
                     io.github.janhurn9400.liquidy.data.SystemControls.refresh(context)
                 },
                 modifier = Modifier.fillMaxWidth(), textStyle = LABEL, singleLine = true,
@@ -1549,8 +1550,6 @@ private fun TweaksBody(model: HomeModel, openSub: (SubPage) -> Unit) {
         }
     }
 }
-
-private const val CARRIER_MAX = 20
 
 private fun effectName(e: PageEffect) = when (e) {
     PageEffect.None -> R.string.tweaks_effect_none
@@ -1577,10 +1576,10 @@ private fun actionName(a: TweakAction) = when (a) {
 @Composable
 private fun GesturePage(gesture: TweakGesture, backLabel: String, onBack: () -> Unit) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = LauncherSettingsTokens.gesturePagePaddingHorizontal)) {
         Spacer(Modifier.height(TOP_PAD.dp))
-        BasicText("‹ $backLabel", Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onBack).padding(bottom = 14.dp),
-            style = LABEL.copy(color = Color(0xFF007AFF)))
+        BasicText("‹ $backLabel", Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onBack).padding(bottom = LauncherSettingsTokens.gesturePagePaddingBottom),
+            style = LABEL.copy(color = LauncherSettingsTokens.gesturePageColor))
         Section(stringResource(when (gesture) {
             TweakGesture.DoubleTap -> R.string.tweaks_double_tap
             TweakGesture.SwipeUp -> R.string.tweaks_swipe_up
@@ -1604,20 +1603,20 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
     val service = remember(tick) { io.github.janhurn9400.liquidy.data.PowerButtonService.enabled(context) }
     val assistants = remember(tick) { search.assistants(context) }
     val apps = remember(model.apps) { model.apps.values.sortedBy { it.label.lowercase() } }
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = LauncherSettingsTokens.searchSettingsPagePaddingHorizontal)) {
         item {
             Spacer(Modifier.height(TOP_PAD.dp))
-            Row(Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Canvas(Modifier.size(10.dp, 17.dp)) {
-                    val sw = 2.4.dp.toPx(); val c = Color(0xFF007AFF)
+            Row(Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = LauncherSettingsTokens.searchSettingsPagePaddingBottom), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(LauncherSettingsTokens.searchSettingsPageSize, LauncherSettingsTokens.searchSettingsPageSize2)) {
+                    val sw = LauncherSettingsTokens.searchSettingsPageSw.toPx(); val c = LauncherSettingsTokens.searchSettingsPageCColor
                     drawLine(c, Offset(size.width * 0.9f, size.height * 0.05f), Offset(size.width * 0.1f, size.height * 0.5f), sw, StrokeCap.Round)
                     drawLine(c, Offset(size.width * 0.1f, size.height * 0.5f), Offset(size.width * 0.9f, size.height * 0.95f), sw, StrokeCap.Round)
                 }
-                Spacer(Modifier.width(6.dp))
-                BasicText(backLabel, style = LABEL.copy(color = Color(0xFF007AFF)))
+                Spacer(Modifier.width(LauncherSettingsTokens.searchSettingsPageWidth))
+                BasicText(backLabel, style = LABEL.copy(color = LauncherSettingsTokens.searchSettingsPageColor))
             }
-            BasicText(stringResource(R.string.settings_sec_search), Modifier.padding(bottom = 18.dp),
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
+            BasicText(stringResource(R.string.settings_sec_search), Modifier.padding(bottom = LauncherSettingsTokens.searchSettingsPagePaddingBottom2),
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = LauncherSettingsTokens.searchSettingsPageFontSize, color = Color.Black))
             if (!FoldableStyle.duoStyle) Section(null, footer = stringResource(R.string.settings_search_over_footer)) {
                 if (service) ToggleRow(stringResource(R.string.settings_search_over), over.enabled) { over.set(context, it) }
                 else LinkRow(stringResource(R.string.settings_search_over), stringResource(R.string.settings_status_over_apps_service)) {
@@ -1627,11 +1626,11 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
             Section(stringResource(R.string.settings_search_engine)) {
                 io.github.janhurn9400.liquidy.data.AppSearch.Engine.entries.forEachIndexed { i, e ->
                     if (i > 0) Divider()
-                    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).clickable(noRipple, null) { search.setEngine(context, e) }.padding(start = 20.dp, end = 16.dp),
+                    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).clickable(noRipple, null) { search.setEngine(context, e) }.padding(start = LauncherSettingsTokens.searchSettingsPagePaddingStart, end = LauncherSettingsTokens.searchSettingsPagePaddingEnd),
                         verticalAlignment = Alignment.CenterVertically) {
                         BasicText(e.label, Modifier.weight(1f), style = LABEL)
-                        if (search.engine == e) Canvas(Modifier.size(15.dp)) {
-                            val sw = 2.2.dp.toPx(); val c = Color(0xFF007AFF)
+                        if (search.engine == e) Canvas(Modifier.size(LauncherSettingsTokens.searchSettingsPageSize3)) {
+                            val sw = LauncherSettingsTokens.searchSettingsPageSw2.toPx(); val c = LauncherSettingsTokens.searchSettingsPageCColor
                             drawLine(c, Offset(size.width * 0.05f, size.height * 0.55f), Offset(size.width * 0.37f, size.height * 0.88f), sw, StrokeCap.Round)
                             drawLine(c, Offset(size.width * 0.37f, size.height * 0.88f), Offset(size.width * 0.95f, size.height * 0.12f), sw, StrokeCap.Round)
                         }
@@ -1643,11 +1642,11 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
                     if (i > 0) Divider()
                     // a chosen assistant that was uninstalled counts as none
                     val chosen = if (a == null) assistants.none { it.pkg == search.assistant } else search.assistant == a.pkg
-                    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).clickable(noRipple, null) { search.setAssistant(context, a?.pkg) }.padding(start = 20.dp, end = 16.dp),
+                    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).clickable(noRipple, null) { search.setAssistant(context, a?.pkg) }.padding(start = LauncherSettingsTokens.searchSettingsPagePaddingStart, end = LauncherSettingsTokens.searchSettingsPagePaddingEnd),
                         verticalAlignment = Alignment.CenterVertically) {
                         BasicText(a?.label ?: stringResource(R.string.settings_search_ask_off), Modifier.weight(1f), style = LABEL)
-                        if (chosen) Canvas(Modifier.size(15.dp)) {
-                            val sw = 2.2.dp.toPx(); val c = Color(0xFF007AFF)
+                        if (chosen) Canvas(Modifier.size(LauncherSettingsTokens.searchSettingsPageSize3)) {
+                            val sw = LauncherSettingsTokens.searchSettingsPageSw2.toPx(); val c = LauncherSettingsTokens.searchSettingsPageCColor
                             drawLine(c, Offset(size.width * 0.05f, size.height * 0.55f), Offset(size.width * 0.37f, size.height * 0.88f), sw, StrokeCap.Round)
                             drawLine(c, Offset(size.width * 0.37f, size.height * 0.88f), Offset(size.width * 0.95f, size.height * 0.12f), sw, StrokeCap.Round)
                         }
@@ -1658,11 +1657,11 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
             Section(stringResource(R.string.settings_search_before)) {
                 listOf(1 to R.string.settings_search_four, 2 to R.string.settings_search_eight, 0 to R.string.settings_search_none).forEachIndexed { i, (rows, label) ->
                     if (i > 0) Divider()
-                    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).clickable(noRipple, null) { search.setSuggestionRows(context, rows) }.padding(start = 20.dp, end = 16.dp),
+                    Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).clickable(noRipple, null) { search.setSuggestionRows(context, rows) }.padding(start = LauncherSettingsTokens.searchSettingsPagePaddingStart, end = LauncherSettingsTokens.searchSettingsPagePaddingEnd),
                         verticalAlignment = Alignment.CenterVertically) {
                         BasicText(stringResource(label), Modifier.weight(1f), style = LABEL)
-                        if (search.suggestionRows == rows) Canvas(Modifier.size(15.dp)) {
-                            val sw = 2.2.dp.toPx(); val c = Color(0xFF007AFF)
+                        if (search.suggestionRows == rows) Canvas(Modifier.size(LauncherSettingsTokens.searchSettingsPageSize3)) {
+                            val sw = LauncherSettingsTokens.searchSettingsPageSw2.toPx(); val c = LauncherSettingsTokens.searchSettingsPageCColor
                             drawLine(c, Offset(size.width * 0.05f, size.height * 0.55f), Offset(size.width * 0.37f, size.height * 0.88f), sw, StrokeCap.Round)
                             drawLine(c, Offset(size.width * 0.37f, size.height * 0.88f), Offset(size.width * 0.95f, size.height * 0.12f), sw, StrokeCap.Round)
                         }
@@ -1673,16 +1672,16 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
                 Divider()
                 ToggleRow(stringResource(R.string.settings_search_recent), search.showRecent) { search.setShowRecent(context, it) }
             }
-            BasicText(stringResource(R.string.settings_search_show), Modifier.padding(start = 20.dp, bottom = 8.dp),
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = GREY))
+            BasicText(stringResource(R.string.settings_search_show), Modifier.padding(start = LauncherSettingsTokens.searchSettingsPagePaddingStart, bottom = LauncherSettingsTokens.searchSettingsPagePaddingBottom3),
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = LauncherSettingsTokens.searchSettingsPageFontSize2, color = GREY))
         }
         items(apps.size, key = { apps[it].key }) { i ->
             val a = apps[i]
             val top = if (i == 0) GROUP_CORNER.dp else 0.dp; val end = if (i == apps.lastIndex) GROUP_CORNER.dp else 0.dp
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, end, end)).background(Color.White)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = LauncherSettingsTokens.searchSettingsPagePaddingStart2, end = LauncherSettingsTokens.searchSettingsPagePaddingEnd2), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.foundation.Image(a.icon, null, Modifier.size(APP_ROW_ICON.dp).clip(RoundedCornerShape((APP_ROW_ICON * 0.24f).dp)))
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(LauncherSettingsTokens.searchSettingsPageWidth2))
                     BasicText(a.label, Modifier.weight(1f), style = LABEL, maxLines = 2)
                     GlassToggle(a.key !in search.excluded, { search.setShown(context, a.key, it) })
                 }
@@ -1690,8 +1689,8 @@ private fun SearchSettingsPage(backLabel: String, model: HomeModel, tick: Int, o
             }
         }
         item {
-            BasicText(stringResource(R.string.settings_search_show_footer), Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp),
-                style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY))
+            BasicText(stringResource(R.string.settings_search_show_footer), Modifier.padding(start = LauncherSettingsTokens.searchSettingsPagePaddingStart, end = LauncherSettingsTokens.searchSettingsPagePaddingEnd3, top = LauncherSettingsTokens.searchSettingsPagePaddingTop, bottom = LauncherSettingsTokens.searchSettingsPagePaddingBottom4),
+                style = TextStyle(fontFamily = Inter, fontSize = LauncherSettingsTokens.searchSettingsPageFontSize3, color = GREY))
         }
     }
 }
@@ -1709,20 +1708,20 @@ private fun NotificationsPage(backLabel: String, model: HomeModel, onBack: () ->
     }.time)
     fun pickTime(start: Int, set: (Int) -> Unit) = android.app.TimePickerDialog(context, { _, h, m -> set(h * 60 + m) },
         start / 60, start % 60, android.text.format.DateFormat.is24HourFormat(context)).show()
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = LauncherSettingsTokens.pickTimePaddingHorizontal)) {
         item {
             Spacer(Modifier.height(TOP_PAD.dp))
-            Row(Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Canvas(Modifier.size(10.dp, 17.dp)) {
-                    val sw = 2.4.dp.toPx(); val c = Color(0xFF007AFF)
+            Row(Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = LauncherSettingsTokens.pickTimePaddingBottom), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(LauncherSettingsTokens.pickTimeSize, LauncherSettingsTokens.pickTimeSize2)) {
+                    val sw = LauncherSettingsTokens.pickTimeSw.toPx(); val c = LauncherSettingsTokens.pickTimeCColor
                     drawLine(c, Offset(size.width * 0.9f, size.height * 0.05f), Offset(size.width * 0.1f, size.height * 0.5f), sw, StrokeCap.Round)
                     drawLine(c, Offset(size.width * 0.1f, size.height * 0.5f), Offset(size.width * 0.9f, size.height * 0.95f), sw, StrokeCap.Round)
                 }
-                Spacer(Modifier.width(6.dp))
-                BasicText(backLabel, style = LABEL.copy(color = Color(0xFF007AFF)))
+                Spacer(Modifier.width(LauncherSettingsTokens.pickTimeWidth))
+                BasicText(backLabel, style = LABEL.copy(color = LauncherSettingsTokens.pickTimeColor))
             }
-            BasicText(stringResource(R.string.settings_notifications), Modifier.padding(bottom = 18.dp),
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
+            BasicText(stringResource(R.string.settings_notifications), Modifier.padding(bottom = LauncherSettingsTokens.pickTimePaddingBottom2),
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = LauncherSettingsTokens.pickTimeFontSize, color = Color.Black))
             Section(stringResource(R.string.settings_display_as)) {
                 io.github.janhurn9400.liquidy.data.NotificationOptions.DisplayAs.entries.reversed().forEachIndexed { i, d ->
                     if (i > 0) Divider()
@@ -1741,20 +1740,20 @@ private fun NotificationsPage(backLabel: String, model: HomeModel, onBack: () ->
                 Section(stringResource(R.string.settings_summary_times)) {
                     options.times.forEachIndexed { i, t ->
                         if (i > 0) Divider()
-                        Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = LauncherSettingsTokens.pickTimePaddingStart, end = LauncherSettingsTokens.pickTimePaddingEnd), verticalAlignment = Alignment.CenterVertically) {
                             BasicText(timeText(t), Modifier.weight(1f).clickable(noRipple, null) {
                                 pickTime(t) { new -> options.setTimes(context, options.times - t + new) }
                             }, style = LABEL)
                             if (options.times.size > 1) BasicText(stringResource(R.string.settings_summary_remove),
                                 Modifier.clickable(noRipple, null) { options.setTimes(context, options.times - t) },
-                                style = LABEL.copy(color = Color(0xFFFF3B30)))
+                                style = LABEL.copy(color = LauncherSettingsTokens.pickTimeColor2))
                         }
                     }
                     Divider()
                     LinkRow(stringResource(R.string.settings_summary_add)) { pickTime(12 * 60) { options.setTimes(context, options.times + it) } }
                 }
-                BasicText(stringResource(R.string.settings_summary_apps), Modifier.padding(start = 20.dp, bottom = 8.dp),
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = GREY))
+                BasicText(stringResource(R.string.settings_summary_apps), Modifier.padding(start = LauncherSettingsTokens.pickTimePaddingStart, bottom = LauncherSettingsTokens.pickTimePaddingBottom3),
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = LauncherSettingsTokens.pickTimeFontSize2, color = GREY))
             }
         }
         if (options.summary) items(apps.size, key = { apps[it].key }) { i ->
@@ -1762,16 +1761,16 @@ private fun NotificationsPage(backLabel: String, model: HomeModel, onBack: () ->
             val key = io.github.janhurn9400.liquidy.data.NotificationBadges.key(a.component.packageName, a.user)
             val top = if (i == 0) GROUP_CORNER.dp else 0.dp; val end = if (i == apps.lastIndex) GROUP_CORNER.dp else 0.dp
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(top, top, end, end)).background(Color.White)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(start = LauncherSettingsTokens.pickTimePaddingStart2, end = LauncherSettingsTokens.pickTimePaddingEnd2), verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.foundation.Image(a.icon, null, Modifier.size(APP_ROW_ICON.dp).clip(RoundedCornerShape((APP_ROW_ICON * 0.24f).dp)))
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(LauncherSettingsTokens.pickTimeWidth2))
                     BasicText(a.label, Modifier.weight(1f), style = LABEL, maxLines = 2)
                     GlassToggle(key in options.apps, { options.setApp(context, key, it) })
                 }
                 if (i != apps.lastIndex) Divider(start = 16f + APP_ROW_ICON + 12f)
             }
         }
-        item { Spacer(Modifier.height(40.dp)) }
+        item { Spacer(Modifier.height(LauncherSettingsTokens.pickTimeHeight)) }
     }
 }
 
@@ -1906,21 +1905,21 @@ private fun GlassPreviewCard(modifier: Modifier) {
     val image = wallpaper ?: fallback!!
     val source = rememberLayerBackdrop()
     // as on the new system's page: a light card with the text on top and the picture below, the glass lying on the picture
-    Column(modifier.clip(RoundedCornerShape(PREVIEW_CORNER.dp)).background(Color.White).padding(PREVIEW_PAD.dp)) {
-        BasicText(stringResource(R.string.settings_glass_preview_title), Modifier.padding(top = 6.dp), maxLines = 1,
+    Column(modifier.clip(RoundedCornerShape(PREVIEW_CORNER.dp)).background(Color.White).padding(LauncherSettingsTokens.PREVIEW_PAD.dp)) {
+        BasicText(stringResource(R.string.settings_glass_preview_title), Modifier.padding(top = LauncherSettingsTokens.glassPreviewCardPaddingTop), maxLines = 1,
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Color.Black))
         BasicText(stringResource(R.string.settings_glass_preview_sub), maxLines = 1,
             style = TextStyle(fontFamily = Inter, fontSize = 22.sp, color = GREY))
         BasicText(stringResource(R.string.settings_glass_preview_body), Modifier.padding(top = 8.dp, bottom = 14.dp),
-            style = TextStyle(fontFamily = Inter, fontSize = 15.sp, lineHeight = 20.sp, color = Color(0xFF3C3C43)))
-        Box(Modifier.fillMaxWidth().height(PREVIEW_IMAGE_H.dp).clip(RoundedCornerShape((PREVIEW_CORNER - PREVIEW_PAD).dp))) {
+            style = TextStyle(fontFamily = Inter, fontSize = LauncherSettingsTokens.glassPreviewCardFontSize, lineHeight = LauncherSettingsTokens.glassPreviewCardLineHeight, color = LauncherSettingsTokens.glassPreviewCardColor))
+        Box(Modifier.fillMaxWidth().height(LauncherSettingsTokens.PREVIEW_IMAGE_H.dp).clip(RoundedCornerShape((PREVIEW_CORNER - LauncherSettingsTokens.PREVIEW_PAD).dp))) {
         androidx.compose.foundation.Image(image, null, Modifier.matchParentSize().layerBackdrop(source),
             contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         // Glass over the picture: round button (filter) + search field
         CompositionLocalProvider(io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop provides source) {
-            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = PREVIEW_CONTROLS_BOTTOM.dp),
+            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = LauncherSettingsTokens.PREVIEW_CONTROLS_BOTTOM.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassCapsule(), Modifier.size(PREVIEW_CONTROL_H.dp),
+                io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassCapsule(), Modifier.size(LauncherSettingsTokens.PREVIEW_CONTROL_H.dp),
                     whiteTint = PREVIEW_GLASS_WHITE, blackTint = 0f) {
                     Canvas(Modifier.matchParentSize()) { // filter glyph: three lines getting shorter
                         val sw = 2.dp.toPx(); val cx = size.width / 2; val cy = size.height / 2
@@ -1931,7 +1930,7 @@ private fun GlassPreviewCard(modifier: Modifier) {
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassCapsule(), Modifier.weight(1f).height(PREVIEW_CONTROL_H.dp),
+                io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassCapsule(), Modifier.weight(1f).height(LauncherSettingsTokens.PREVIEW_CONTROL_H.dp),
                     whiteTint = PREVIEW_GLASS_WHITE, blackTint = 0f) {
                     Row(Modifier.matchParentSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Canvas(Modifier.size(18.dp)) { // magnifier
@@ -2224,10 +2223,6 @@ private const val HERO_TOP = 46f
 // button/search field 46 pt tall, bottom edge ≈ 44 pt above the card edge
 private const val PREVIEW_MAX_W = 420f
 private const val PREVIEW_CORNER = 26f
-private const val PREVIEW_PAD = 14f
-private const val PREVIEW_IMAGE_H = 170f
-private const val PREVIEW_CONTROL_H = 40f
-private const val PREVIEW_CONTROLS_BOTTOM = 14f
 private const val PREVIEW_GLASS_WHITE = 0.1f
 internal const val ROW_H = 52f
 private const val ICON = 29f

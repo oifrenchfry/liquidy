@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import io.github.janhurn9400.liquidy.design.LockFaceTokens
 import io.github.janhurn9400.liquidy.data.LockApps
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
@@ -631,7 +632,7 @@ fun LockWidget(id: String, modifier: Modifier = Modifier) {
 private fun LockWidgetContent(id: String) {
     // locked without previews: personal widgets only say what they are
     if (io.github.janhurn9400.liquidy.data.LockScreen.redact && id in PERSONAL_WIDGETS) {
-        BasicText(LockWidgets.type(id)?.label.orEmpty(), Modifier.padding(horizontal = 6.dp), style = label(12f, FontWeight.SemiBold), maxLines = 2)
+        BasicText(LockWidgets.type(id)?.label.orEmpty(), Modifier.padding(horizontal = LockFaceTokens.lockWidgetContentPaddingHorizontal), style = label(12f, FontWeight.SemiBold), maxLines = 2)
         return
     }
     when (id) {
@@ -686,7 +687,7 @@ private fun WindSmall() {
     val wind = w?.windKmh?.let { io.github.janhurn9400.liquidy.data.Units.wind(it) }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         // the arrow points where the wind is going
-        if (wind != null) Canvas(Modifier.size(14.dp)) {
+        if (wind != null) Canvas(Modifier.size(LockFaceTokens.windSmallSize)) {
             rotate(w.windFrom + 180f) {
                 drawPath(androidx.compose.ui.graphics.Path().apply {
                     moveTo(size.width / 2, 0f); lineTo(size.width * 0.86f, size.height)
@@ -706,8 +707,8 @@ private fun WeatherWide() {
     Column(Modifier.padding(horizontal = 12.dp).fillMaxSize(), verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (w != null) {
-                io.github.janhurn9400.liquidy.ui.widgets.WeatherIcon(w.code, w.day, null, 18.dp)
-                BasicText("${w.temp}°", Modifier.padding(start = 6.dp), style = label(15f, FontWeight.SemiBold), maxLines = 1)
+                io.github.janhurn9400.liquidy.ui.widgets.WeatherIcon(w.code, w.day, null, LockFaceTokens.weatherWideWeatherIcon)
+                BasicText("${w.temp}°", Modifier.padding(start = LockFaceTokens.weatherWidePaddingStart), style = label(15f, FontWeight.SemiBold), maxLines = 1)
             }
         }
         BasicText(w?.let { io.github.janhurn9400.liquidy.ui.widgets.conditionText(it.code, it.day) } ?: "Weather",
@@ -733,7 +734,7 @@ private fun NextAlarm() {
     var at by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(Unit) { while (true) { at = context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.triggerTime; kotlinx.coroutines.delay(LOCK_REFRESH_MS) } }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.size(20.dp)) {
+        Canvas(Modifier.size(LockFaceTokens.nextAlarmSize)) {
             LockControls.all.firstOrNull { it.id == "alarm" }?.let { with(LockControls) { drawControlGlyph(it, Color.White, size.height * 0.9f) } }
         }
         BasicText(at?.let { android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(it)) } ?: "None",
@@ -746,7 +747,7 @@ private fun OpenReminders() {
     val context = LocalContext.current
     remember { io.github.janhurn9400.liquidy.ui.widgets.RemindersStore.load(context) }
     val open = io.github.janhurn9400.liquidy.ui.widgets.RemindersStore.open
-    Column(Modifier.padding(horizontal = 12.dp).fillMaxSize(), verticalArrangement = Arrangement.Center) {
+    Column(Modifier.padding(horizontal = LockFaceTokens.openRemindersPaddingHorizontal).fillMaxSize(), verticalArrangement = Arrangement.Center) {
         BasicText(if (open.isEmpty()) "Reminders" else "${open.size} to do", style = label(13f, FontWeight.SemiBold), maxLines = 1)
         if (open.isEmpty()) BasicText("All done", style = label(14f, FontWeight.Normal), maxLines = 1)
         else open.take(2).forEach { BasicText("○ " + it.text, style = label(13f, FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -758,7 +759,7 @@ private fun LatestNote() {
     val context = LocalContext.current
     remember { io.github.janhurn9400.liquidy.ui.widgets.NotesStore.load(context) }
     val note = io.github.janhurn9400.liquidy.ui.widgets.NotesStore.items.firstOrNull()
-    Column(Modifier.padding(horizontal = 12.dp).fillMaxSize(), verticalArrangement = Arrangement.Center) {
+    Column(Modifier.padding(horizontal = LockFaceTokens.latestNotePaddingHorizontal).fillMaxSize(), verticalArrangement = Arrangement.Center) {
         BasicText(note?.title ?: "Notes", style = label(13f, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         BasicText(note?.preview ?: "No notes yet", style = label(13f, FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
@@ -793,7 +794,6 @@ private fun DayOfMonth() {
 
 private fun label(sp: Float, w: FontWeight) = TextStyle(fontFamily = Inter, fontWeight = w, fontSize = sp.sp, color = Color.White)
 private const val WIDGET_FILL = 0.14f
-private const val APP_GLYPH = 1.4f      // app icon on a bottom button, × the glyph height
 private val PERSONAL_WIDGETS = setOf("calendar", "reminders", "notes", "screenTime")
 
 // ── Controls at the bottom ─────────────────────────────────────────────────────────────────────────────────────────
@@ -837,7 +837,7 @@ object LockControls {
     fun DrawScope.drawControlGlyph(c: LockControl, colour: Color, h: Float) {
         val icon = c.icon
         if (icon != null) {
-            val s = (h * APP_GLYPH).toInt()
+            val s = (h * LockFaceTokens.APP_GLYPH).toInt()
             drawImage(icon, dstOffset = IntOffset((center.x - s / 2f).toInt(), (center.y - s / 2f).toInt()), dstSize = IntSize(s, s))
         } else when (c.id) {
             "torch" -> drawTorchGlyph(colour, h)

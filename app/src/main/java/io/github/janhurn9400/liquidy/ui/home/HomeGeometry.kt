@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.design.HomeGeometryTokens
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -90,9 +91,9 @@ class HomeGeometry(
     // Phones wider or taller than the measured 402 × 874 pt (e.g. Pixel 9 Pro, 427 × 952): the columns spread so both
     // side margins stay equal and the rows spread a little, as the original does on its larger models. Icons keep
     // their size; on very wide screens the grid stops growing and stays centred.
-    private val widthExtra get() = width / density - PHONE_W
-    private val columnsExtra get() = widthExtra.coerceIn(-PHONE_MAX_NARROWER, PHONE_MAX_WIDER)
-    private val rowExtra get() = ((height / density - PHONE_H) / DesignTokens.GRID_ROWS).coerceIn(0f, PHONE_MAX_ROW_EXTRA)
+    private val widthExtra get() = width / density - HomeGeometryTokens.PHONE_W
+    private val columnsExtra get() = widthExtra.coerceIn(-HomeGeometryTokens.PHONE_MAX_NARROWER, HomeGeometryTokens.PHONE_MAX_WIDER)
+    private val rowExtra get() = ((height / density - HomeGeometryTokens.PHONE_H) / DesignTokens.GRID_ROWS).coerceIn(0f, HomeGeometryTokens.PHONE_MAX_ROW_EXTRA)
     private val phoneLeft get() = DesignTokens.gridSide.value + (widthExtra - columnsExtra) / 2
     private val columns get() = io.github.janhurn9400.liquidy.data.Tweaks.gridColumns
     private val rows get() = io.github.janhurn9400.liquidy.data.Tweaks.gridRows
@@ -323,12 +324,6 @@ class HomeGeometry(
 
 private const val DOCK_ABOVE_NAV = 8f // pt gap between dock and gesture bar area [ESTIMATED]
 
-// iPhone Duo dimensions [MEASURED] Device Hub recordings 10-08 21:28/21:29 (simulator iPhone Duo, iOS 27.1; 0.634 pt/px)
-private const val PHONE_W = 402f
-private const val PHONE_H = 874f
-private const val PHONE_MAX_WIDER = 60f        // columns stop spreading there [ESTIMATED]
-private const val PHONE_MAX_NARROWER = 24f
-private const val PHONE_MAX_ROW_EXTRA = 18f    // ≈ the original's row spread on its largest phone [ESTIMATED]
 private const val DUO_CONTENT_CENTER = 0.4803f // grid centre ÷ dock column centre (434 / 904 pt)
 private const val DUO_STRIDE_SHARE = 0.4176f   // grid distance ÷ width (397 / 951 pt)
 private const val DUO_SIDE_SHARE = 0.4711f     // Today/App Library per page ÷ width (448 / 951 pt)

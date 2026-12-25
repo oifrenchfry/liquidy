@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.design.ContextMenuTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -311,7 +312,7 @@ private fun MenuRow(item: MenuItem, onTap: (MenuItem) -> Unit) {
 private fun SizeRow(m: ContextMenuState, model: HomeModel, onPick: (Int, Int) -> Unit) {
     val current = model.widgets[m.key]?.let { it.cols to it.rows } ?: ICON_SIZE
     val steps = (if (current == ICON_SIZE || m.asIcon) listOf(ICON_SIZE) else emptyList()) + WIDGET_SIZES + WIDGET_XL
-    val cell = if (steps.size > 4) SIZE_CELL_NARROW else SIZE_CELL_W
+    val cell = if (steps.size > 4) ContextMenuTokens.SIZE_CELL_NARROW else SIZE_CELL_W
     androidx.compose.foundation.layout.Row(
         Modifier.fillMaxWidth().padding(horizontal = SIZE_ROW_PAD.dp).heightIn(min = SIZE_ROW_H.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
@@ -360,7 +361,6 @@ private const val SIZE_ROW_PAD = 12f
 private const val SIZE_ROW_H = 52f
 private const val SIZE_CELL_W = 52f
 private const val SIZE_CELL_H = 40f
-private const val SIZE_CELL_NARROW = 43f // five in a row (icon + four sizes)
 private const val SIZE_GLYPH = 24f
 private val SIZE_SELECTED = Color(0x26FFFFFF)
 

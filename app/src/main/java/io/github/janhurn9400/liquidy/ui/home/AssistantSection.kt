@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.design.AssistantSectionTokens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -74,9 +75,9 @@ internal fun AssistantSection() {
             Divider()
             Row(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp)
                 .clickable(remember { MutableInteractionSource() }, null) { AssistantSettings.setSearch(context, source) }
-                .padding(start = 20.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                .padding(start = AssistantSectionTokens.assistantSectionPaddingStart, end = AssistantSectionTokens.assistantSectionPaddingEnd), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(stringResource(label), Modifier.weight(1f), style = LABEL)
-                if (AssistantSettings.search == source) BasicText("✓", style = LABEL.copy(color = Color(0xFF007AFF)))
+                if (AssistantSettings.search == source) BasicText("✓", style = LABEL.copy(color = AssistantSectionTokens.assistantSectionColor))
             }
         }
         if (AssistantSettings.search == SearchSource.Brave) {
@@ -104,7 +105,7 @@ private fun PollDownloads() {
 
 @Composable
 private fun TextRow(value: String, hint: String, secret: Boolean, onChange: (String) -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(horizontal = AssistantSectionTokens.textRowPaddingHorizontal), contentAlignment = Alignment.CenterStart) {
         if (value.isEmpty()) BasicText(hint, style = LABEL.copy(color = GREY))
         BasicTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = LABEL,
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)

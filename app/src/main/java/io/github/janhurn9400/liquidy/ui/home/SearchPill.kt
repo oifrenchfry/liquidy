@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.design.SearchPillTokens
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.semantics
@@ -305,8 +306,8 @@ fun SearchPill(
                     val r = size.minDimension / 2
                     drawCircle(glyph, r)
                     val a = r * 0.36f; val sw = r * 0.18f
-                    drawLine(Color.Black.copy(alpha = 0.6f), center + Offset(-a, -a), center + Offset(a, a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
-                    drawLine(Color.Black.copy(alpha = 0.6f), center + Offset(a, -a), center + Offset(-a, a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(SearchPillTokens.keyboardTopPxDrawLineColor, center + Offset(-a, -a), center + Offset(a, a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(SearchPillTokens.keyboardTopPxDrawLineColor, center + Offset(a, -a), center + Offset(-a, a), sw, androidx.compose.ui.graphics.StrokeCap.Round)
                 }
             }
         }

@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.design.WeatherWidgetTokens
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -72,7 +73,7 @@ internal fun WeatherWidget(cols: Int, rows: Int, modifier: Modifier, place: Weat
         }
     }
     BoxWithConstraints(modifier.background(if (LocalWidgetTinted.current) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(*SKY_STOPS))) {
-        val s = maxHeight.value / (if (rows >= 6) REF_XL_H else if (rows >= 4) REF_LARGE_H else REF_SMALL_H)
+        val s = maxHeight.value / (if (rows >= 6) WeatherWidgetTokens.REF_XL_H else if (rows >= 4) REF_LARGE_H else REF_SMALL_H)
         val w = (state as? WeatherRepository.State.Ready)?.w
         if (w == null) {
             Box(Modifier.fillMaxSize().padding((PAD * s).dp), contentAlignment = Alignment.BottomStart) {
@@ -82,8 +83,8 @@ internal fun WeatherWidget(cols: Int, rows: Int, modifier: Modifier, place: Weat
             return@BoxWithConstraints
         }
         when {
-            rows >= 6 -> WeatherLarge(w, s, XL_DAYS, DAY_PITCH_XL)
-            rows >= 4 -> WeatherLarge(w, s, LARGE_DAYS, DAY_PITCH)
+            rows >= 6 -> WeatherLarge(w, s, WeatherWidgetTokens.XL_DAYS, WeatherWidgetTokens.DAY_PITCH_XL)
+            rows >= 4 -> WeatherLarge(w, s, WeatherWidgetTokens.LARGE_DAYS, DAY_PITCH)
             cols >= 4 -> WeatherMedium(w, s)
             else -> WeatherSmall(w, s)
         }
@@ -340,7 +341,6 @@ private val SKY_STOPS = arrayOf(
 // Dimensions in pt of the iPhone widget (920 px = 402 pt) [MEASURED 01–03]
 private const val REF_SMALL_H = 163f
 private const val REF_LARGE_H = 363f
-private const val REF_XL_H = 564f // large + two row pitches [DERIVED]
 private const val PAD = 17.5f
 private const val PAD_V = 14f
 private const val PLACE_TEXT = 16f
@@ -354,9 +354,6 @@ private const val HOUR_ROW_H = 72f // hour to temperature ≈ 70 pt [MEASURED 03
 private const val HOUR_EDGE = 28.8f
 private const val HOUR_COL_W = 48f
 private const val DAY_PITCH = 31f
-private const val LARGE_DAYS = 5
-private const val XL_DAYS = 10
-private const val DAY_PITCH_XL = 34f // ten rows fill the extra-large widget [ESTIMATED]
 private const val DAY_ICON_X = 88.7f
 private const val DAY_LOW_RIGHT = 146f
 private const val DAY_HIGH_W = 36f

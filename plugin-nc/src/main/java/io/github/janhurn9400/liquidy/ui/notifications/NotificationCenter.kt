@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import io.github.janhurn9400.liquidy.design.NotificationCenterTokens
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.drawOutline
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
@@ -1241,7 +1242,7 @@ private fun NotificationList(
             if (io.github.janhurn9400.liquidy.data.NotificationOptions.displayAs == io.github.janhurn9400.liquidy.data.NotificationOptions.DisplayAs.Count) {
                 androidx.compose.foundation.text.BasicText(if (items.size == 1) "1 Notification" else "${items.size} Notifications",
                     Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { model.revealed = true }
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                        .padding(horizontal = NotificationCenterTokens.listShrinkPaddingHorizontal, vertical = NotificationCenterTokens.listShrinkPaddingVertical),
                     style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = NcLayout.title.value.sp, color = Color.White))
             } else NcSwipe(wallpaper, if (items.size > 1) "Clear All" else "Clear",
                 onClear = { NotificationStore.dismissAll(items.filter { it.clearable }) }, onOptions = null,

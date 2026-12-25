@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.design.RemindersWidgetTokens
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -169,7 +170,7 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
                         Row(Modifier.graphicsLayer { alpha = fade }.onGloballyPositioned { co ->
                             val b = co.boundsInWindow()
                             val k = if (co.size.height > 0) b.height / co.size.height else 1f // widget scaled (press, page)
-                            val pad = TICK_PAD * s * density.density * k
+                            val pad = RemindersWidgetTokens.TICK_PAD * s * density.density * k
                             ReminderTaps.set(token, r.id, if (b.isEmpty) b else
                                 androidx.compose.ui.geometry.Rect(b.left - 2 * pad, b.top - pad, b.left + (14 + 8) * s * density.density * k, b.bottom + pad))
                         }, verticalAlignment = Alignment.CenterVertically) {
@@ -259,7 +260,7 @@ private fun Circle(size: androidx.compose.ui.unit.Dp, done: Boolean) {
 @Composable
 private fun glyphOnColour(): Color = when (WidgetLook.current()) {
     WidgetLook.Original, WidgetLook.Dark -> Color.White
-    else -> Color(0xFF1C1C1E)
+    else -> RemindersWidgetTokens.glyphOnColourColor
 }
 
 @Composable
@@ -277,6 +278,5 @@ private fun ListGlyph(size: androidx.compose.ui.unit.Dp) = Box(Modifier.size(siz
 }
 
 private fun rowStyle(s: Float) = TextStyle(fontFamily = Inter, fontSize = (14 * s).sp, color = Color.White)
-private const val TICK_PAD = 3f // half the gap between two rows (pt at the medium widget's scale)
 private val ORANGE = Color(0xFFFF9F0A)
 private val GREY = Color(0xFF8E8E93)

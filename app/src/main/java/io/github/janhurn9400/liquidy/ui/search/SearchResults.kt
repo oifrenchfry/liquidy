@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.search
 
+import io.github.janhurn9400.liquidy.design.SearchResultsTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -113,7 +114,7 @@ internal fun AskRow(a: io.github.janhurn9400.liquidy.data.AppSearch.Assistant, q
         Spacer(Modifier.width(GAP.dp))
         Column(Modifier.weight(1f)) {
             BasicText(stringResource(R.string.search_ask, a.label), maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowText())
-            BasicText(question.trim(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowText().copy(fontSize = 14.sp, color = GREY))
+            BasicText(question.trim(), maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowText().copy(fontSize = SearchResultsTokens.askRowFontSize, color = GREY))
         }
         Arrow()
     }
@@ -128,9 +129,9 @@ internal fun ShortcutRow(h: io.github.janhurn9400.liquidy.data.AppSearch.Hit, la
         Spacer(Modifier.width(GAP.dp))
         Column(Modifier.weight(1f)) {
             BasicText(h.shortcut.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowText())
-            BasicText(h.app.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowText().copy(fontSize = 14.sp, color = GREY))
+            BasicText(h.app.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowText().copy(fontSize = SearchResultsTokens.shortcutRowFontSize, color = GREY))
         }
-        h.shortcut.glyph?.let { Image(it, null, Modifier.size(18.dp), alpha = 0.85f) }
+        h.shortcut.glyph?.let { Image(it, null, Modifier.size(SearchResultsTokens.shortcutRowSize), alpha = 0.85f) }
     }
     if (!last) Line(SIDE + ICON + GAP)
 }

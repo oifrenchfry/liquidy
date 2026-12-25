@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.design.AppSwitcherViewTokens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
@@ -119,12 +120,12 @@ private fun Card(model: HomeModel, task: AppSwitcher.Task, width: androidx.compo
                     AppSwitcher.quit(task)
                 } else lift.animateTo(0f, Motion.switcherQuit.spec(), velocity)
             })) {
-        Row(Modifier.height(SwitcherLayout.HEADER.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            app?.let { Image(it.icon, null, Modifier.size(SwitcherLayout.ICON.dp)); Spacer(Modifier.width(8.dp)) }
+        Row(Modifier.height(SwitcherLayout.HEADER.dp).padding(start = AppSwitcherViewTokens.cardPaddingStart), verticalAlignment = Alignment.CenterVertically) {
+            app?.let { Image(it.icon, null, Modifier.size(SwitcherLayout.ICON.dp)); Spacer(Modifier.width(AppSwitcherViewTokens.cardWidth)) }
             BasicText(label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White))
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = AppSwitcherViewTokens.cardFontSize, color = Color.White))
         }
-        Box(Modifier.width(width).height(height).clip(RoundedCornerShape(SwitcherLayout.CORNER.dp)).background(Color(0xFF1C1C1E))
+        Box(Modifier.width(width).height(height).clip(RoundedCornerShape(SwitcherLayout.CORNER.dp)).background(AppSwitcherViewTokens.cardBackgroundColor)
             .tapAway {
                 if (locked) { AppSwitcher.close(); AppLocks.unlock(context, label) { AppSwitcher.resume(task) } }
                 else AppSwitcher.resume(task)
@@ -140,16 +141,16 @@ private fun Card(model: HomeModel, task: AppSwitcher.Task, width: androidx.compo
 @Composable
 private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.NoAccess() {
     val context = LocalContext.current
-    Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.align(Alignment.Center).padding(AppSwitcherViewTokens.noAccessPadding), horizontalAlignment = Alignment.CenterHorizontally) {
         Message(stringResource(R.string.switcher_no_access), Modifier)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(AppSwitcherViewTokens.noAccessHeight))
         Choice(stringResource(R.string.switcher_allow)) {
             if (!ShizukuShell.requestPermission()) context.packageManager.getLaunchIntentForPackage(ShizukuShell.PACKAGE)
                 ?.let { context.startActivity(it) }
             AppSwitcher.close()
         }
         if (PowerButtonService.enabled(context)) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(AppSwitcherViewTokens.noAccessHeight2))
             Choice(stringResource(R.string.switcher_android)) { AppSwitcher.close(); openAndroidSwitcher() }
         }
     }
@@ -157,12 +158,12 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.NoAccess(
 
 @Composable
 private fun Message(text: String, modifier: Modifier) = BasicText(text, modifier,
-    style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = Color.White, textAlign = TextAlign.Center))
+    style = TextStyle(fontFamily = Inter, fontSize = AppSwitcherViewTokens.messageFontSize, color = Color.White, textAlign = TextAlign.Center))
 
 @Composable
-private fun Choice(label: String, onTap: () -> Unit) = Box(Modifier.clip(RoundedCornerShape(22.dp))
-    .background(Color.White.copy(alpha = 0.18f)).tapAway(onTap).padding(horizontal = 24.dp, vertical = 12.dp)) {
-    BasicText(label, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White))
+private fun Choice(label: String, onTap: () -> Unit) = Box(Modifier.clip(RoundedCornerShape(AppSwitcherViewTokens.choiceCorner))
+    .background(AppSwitcherViewTokens.choiceBackgroundColor).tapAway(onTap).padding(horizontal = AppSwitcherViewTokens.choicePaddingHorizontal, vertical = AppSwitcherViewTokens.choicePaddingVertical)) {
+    BasicText(label, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = AppSwitcherViewTokens.choiceFontSize, color = Color.White))
 }
 
 private fun openAndroidSwitcher() =

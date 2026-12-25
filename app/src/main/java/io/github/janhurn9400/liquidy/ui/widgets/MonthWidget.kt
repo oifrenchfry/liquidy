@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.design.MonthWidgetTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -62,28 +63,28 @@ internal fun MonthWidget(cols: Int, rows: Int, modifier: Modifier) {
     val size = if (large) 15f else 10f
     fun style(color: Color, sp: Float = size, weight: FontWeight = FontWeight.Medium) =
         TextStyle(fontFamily = Inter, fontWeight = weight, fontSize = sp.sp, color = color, textAlign = TextAlign.Center)
-    Column(modifier.background(widgetBackground(Color.Black)).padding(if (large) 16.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier.background(widgetBackground(Color.Black)).padding(if (large) MonthWidgetTokens.stylePadding else MonthWidgetTokens.stylePadding2), verticalArrangement = Arrangement.spacedBy(MonthWidgetTokens.styleSpacedBy)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // medium and large have room to leaf through; the title then leads back to this month
             val name = month.month.getDisplayName(if (cols >= 4) JTextStyle.FULL_STANDALONE else JTextStyle.SHORT_STANDALONE, locale)
             BasicText("$name ${month.year}".uppercase(locale), Modifier.weight(1f).then(if (offset != 0) Modifier.widgetTap { offset = 0 } else Modifier),
-                style = style(MONTH_RED, size + 1, FontWeight.SemiBold).copy(textAlign = TextAlign.Start), maxLines = 1)
+                style = style(MonthWidgetTokens.MONTH_RED, size + 1, FontWeight.SemiBold).copy(textAlign = TextAlign.Start), maxLines = 1)
             if (cols >= 4) { Arrow(false) { offset-- }; Arrow(true) { offset++ } }
         }
         val weeks = monthWeeks(month, locale)
         Row(Modifier.fillMaxWidth()) {
             val first = WeekFields.of(locale).firstDayOfWeek
             for (i in 0L until 7) BasicText(first.plus(i).getDisplayName(JTextStyle.NARROW_STANDALONE, locale),
-                Modifier.weight(1f), style = style(Color.White.copy(alpha = 0.5f), size - 1))
+                Modifier.weight(1f), style = style(MonthWidgetTokens.styleStyleColor, size - 1))
         }
         weeks.forEach { week ->
             val current = today in week
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Row(Modifier.fillMaxWidth().background(if (current) Color.White.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(50)),
+                Row(Modifier.fillMaxWidth().background(if (current) MonthWidgetTokens.styleBackgroundColor else Color.Transparent, RoundedCornerShape(50)),
                     verticalAlignment = Alignment.CenterVertically) {
                     week.forEach { day ->
                         Box(Modifier.weight(1f).height((size + if (large) 14 else 6).dp), contentAlignment = Alignment.Center) {
-                            if (day == today) Box(Modifier.size((size + if (large) 10 else 6).dp).background(MONTH_RED, CircleShape))
+                            if (day == today) Box(Modifier.size((size + if (large) 10 else 6).dp).background(MonthWidgetTokens.MONTH_RED, CircleShape))
                             if (day != null) BasicText("${day.dayOfMonth}",
                                 style = style(Color.White, weight = if (day == today) FontWeight.Bold else FontWeight.Medium), maxLines = 1)
                         }
@@ -96,12 +97,11 @@ internal fun MonthWidget(cols: Int, rows: Int, modifier: Modifier) {
 
 @Composable
 private fun Arrow(forward: Boolean, onClick: () -> Unit) {
-    Canvas(Modifier.size(30.dp, 18.dp).widgetTap(onClick)) {
+    Canvas(Modifier.size(MonthWidgetTokens.arrowSize, MonthWidgetTokens.arrowSize2).widgetTap(onClick)) {
         val h = size.height * 0.3f; val w = h * 0.6f * if (forward) 1f else -1f
-        val c = center; val stroke = 2.dp.toPx()
-        drawLine(MONTH_RED, Offset(c.x - w, c.y - h), Offset(c.x + w, c.y), stroke, StrokeCap.Round)
-        drawLine(MONTH_RED, Offset(c.x + w, c.y), Offset(c.x - w, c.y + h), stroke, StrokeCap.Round)
+        val c = center; val stroke = MonthWidgetTokens.arrowStroke.toPx()
+        drawLine(MonthWidgetTokens.MONTH_RED, Offset(c.x - w, c.y - h), Offset(c.x + w, c.y), stroke, StrokeCap.Round)
+        drawLine(MonthWidgetTokens.MONTH_RED, Offset(c.x + w, c.y), Offset(c.x - w, c.y + h), stroke, StrokeCap.Round)
     }
 }
 
-private val MONTH_RED = Color(0xFFFF453A)

@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.island
 
+import io.github.janhurn9400.liquidy.design.ActivityViewsTokens
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
@@ -73,32 +74,32 @@ import kotlin.math.sin
 
 /** Colour an activity is recognised by. */
 private fun tintOf(a: LiveActivities.Activity) = when (a.kind) {
-    LiveActivities.Kind.Call -> GREEN
-    LiveActivities.Kind.Timer -> ORANGE
-    LiveActivities.Kind.Navigation -> BLUE
+    LiveActivities.Kind.Call -> ActivityViewsTokens.GREEN
+    LiveActivities.Kind.Timer -> ActivityViewsTokens.ORANGE
+    LiveActivities.Kind.Navigation -> ActivityViewsTokens.BLUE
     else -> Color.White
 }
 
 /** Left of the camera: artwork, picture or the app's icon; a call its handset, a timer its ring. */
 @Composable
 internal fun CompactLeading(a: LiveActivities.Activity) {
-    if (a.kind == LiveActivities.Kind.Call) { Glyph(PHONE, 20f, GREEN); return }
+    if (a.kind == LiveActivities.Kind.Call) { Glyph(PHONE, 20f, ActivityViewsTokens.GREEN); return }
     if (a.kind == LiveActivities.Kind.Timer) { TimerRing(a); return }
     val img = a.picture ?: a.icon
     val round = a.kind == LiveActivities.Kind.Call
-    if (img != null) Image(img, null, Modifier.size(L.COMPACT_ART.dp).clip(if (round) CircleShape else RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+    if (img != null) Image(img, null, Modifier.size(L.COMPACT_ART.dp).clip(if (round) CircleShape else RoundedCornerShape(ActivityViewsTokens.compactLeadingCorner)), contentScale = ContentScale.Crop)
 }
 
 /** Right of the camera: the one thing that changes. */
 @Composable
 internal fun CompactTrailing(a: LiveActivities.Activity) {
     when {
-        a.kind == LiveActivities.Kind.Music -> Waveform(SystemControls.media.value?.playing == true, artTint(a.picture), Modifier.size(20.dp, 18.dp))
-        a.kind == LiveActivities.Kind.Call && a.clock == null -> Waveform(true, GREEN, Modifier.size(20.dp, 18.dp))
+        a.kind == LiveActivities.Kind.Music -> Waveform(SystemControls.media.value?.playing == true, artTint(a.picture), Modifier.size(ActivityViewsTokens.compactTrailingSize, ActivityViewsTokens.compactTrailingSize2))
+        a.kind == LiveActivities.Kind.Call && a.clock == null -> Waveform(true, ActivityViewsTokens.GREEN, Modifier.size(ActivityViewsTokens.compactTrailingSize, ActivityViewsTokens.compactTrailingSize2))
         a.clock != null -> ClockText(a, 13f)
         a.short != null -> Small(a.short, tintOf(a))
         a.progress != null -> Ring(a.progress, tintOf(a))
-        else -> a.icon?.let { Image(it, null, Modifier.size(L.COMPACT_ART.dp).clip(RoundedCornerShape(6.dp))) }
+        else -> a.icon?.let { Image(it, null, Modifier.size(L.COMPACT_ART.dp).clip(RoundedCornerShape(ActivityViewsTokens.compactTrailingCorner))) }
     }
 }
 
@@ -124,7 +125,7 @@ internal fun Minimal(a: LiveActivities.Activity) {
 @Composable
 private fun Small(t: String, c: Color, size: Float = 13f) = Changing(t) { BasicText(it, style = text(size, FontWeight.SemiBold, c), maxLines = 1, softWrap = false,
     // an app's status can be longer than the space beside the camera: smaller rather than cut off
-    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = size.sp)) }
+    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = ActivityViewsTokens.smallMinFontSize, maxFontSize = size.sp)) }
 
 /**
  * The expanded presentation: picture left, title + text, the clock or waveform right, below it progress and buttons.
@@ -145,28 +146,28 @@ fun ActivityCard(a: LiveActivities.Activity, modifier: Modifier = Modifier, isla
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             (a.picture ?: a.icon)?.let {
-                Image(it, null, Modifier.size(L.ART.dp).clip(if (a.kind == LiveActivities.Kind.Call) CircleShape else RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
-                Spacer(Modifier.width(12.dp))
+                Image(it, null, Modifier.size(L.ART.dp).clip(if (a.kind == LiveActivities.Kind.Call) CircleShape else RoundedCornerShape(ActivityViewsTokens.activityCardCorner)), contentScale = ContentScale.Crop)
+                Spacer(Modifier.width(ActivityViewsTokens.activityCardWidth))
             }
             Column(Modifier.weight(1f)) {
                 // the camera sits at the top middle: the text starts below it
-                if (island) Spacer(Modifier.height(16.dp))
+                if (island) Spacer(Modifier.height(ActivityViewsTokens.activityCardHeight))
                 Changing(a.title) { BasicText(it, style = text(16f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (a.text.isNotBlank()) Changing(a.text) { BasicText(it, style = text(15f, FontWeight.Normal, FAINT), maxLines = if (media != null) 1 else 2, overflow = TextOverflow.Ellipsis) }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(ActivityViewsTokens.activityCardWidth))
             when {
-                media != null -> Waveform(media.playing, artTint(a.picture), Modifier.size(28.dp, 24.dp))
+                media != null -> Waveform(media.playing, artTint(a.picture), Modifier.size(ActivityViewsTokens.activityCardSize, ActivityViewsTokens.activityCardSize2))
                 a.clock != null -> ClockText(a, 17f)
                 a.short != null -> Small(a.short, tintOf(a), 17f)
             }
         }
         if (media != null) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(ActivityViewsTokens.activityCardHeight2))
             MusicProgress(media)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(ActivityViewsTokens.activityCardHeight3))
             Box(Modifier.fillMaxWidth()) {
-                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(ActivityViewsTokens.activityCardSpacedBy), verticalAlignment = Alignment.CenterVertically) {
                     val t = media.controller.transportControls
                     Tap({ t.skipToPrevious() }) { Glyph(PREVIOUS, 32f) }
                     Tap({ if (media.playing) t.pause() else t.play() }) { Glyph(if (media.playing) PAUSE else PLAY, 38f) }
@@ -179,14 +180,14 @@ fun ActivityCard(a: LiveActivities.Activity, modifier: Modifier = Modifier, isla
             }
         }
         a.progress?.let {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(ActivityViewsTokens.activityCardHeight3))
             Bar(it, tintOf(a))
         }
         if (a.actions.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(ActivityViewsTokens.activityCardHeight3))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ActivityViewsTokens.activityCardSpacedBy2)) {
                 a.actions.take(3).forEach { act ->
-                    Box(Modifier.weight(1f).height(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f))
+                    Box(Modifier.weight(1f).height(ActivityViewsTokens.activityCardHeight4).clip(CircleShape).background(ActivityViewsTokens.activityCardBackgroundColor)
                         .pointerInput(act) { detectTapGestures { LiveActivities.perform(context, act) } }, contentAlignment = Alignment.Center) {
                         BasicText(act.title, style = text(15f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -202,7 +203,7 @@ private fun CallRow(a: LiveActivities.Activity, modifier: Modifier) {
     Row(modifier.fillMaxWidth().heightIn(min = L.ROUND.dp), verticalAlignment = Alignment.CenterVertically) {
         (a.picture ?: a.icon)?.let {
             Image(it, null, Modifier.size(L.ROUND.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(ActivityViewsTokens.callRowWidth))
         }
         Column(Modifier.weight(1f)) {
             if (a.clock != null) ClockText(a, 14f)
@@ -211,8 +212,8 @@ private fun CallRow(a: LiveActivities.Activity, modifier: Modifier) {
         }
         // hang up always first (left), answer at the outer edge; other actions (speaker …) keep their words in the app
         a.actions.filter { it.ends }.take(1).plus(a.actions.filter { it.answers }.take(1)).forEach { act ->
-            Spacer(Modifier.width(12.dp))
-            Round(act, if (act.ends) RED else GREEN) { Glyph(PHONE, 26f, Color.White, turn = if (act.ends) HANG_UP_TURN else 0f) }
+            Spacer(Modifier.width(ActivityViewsTokens.callRowWidth))
+            Round(act, if (act.ends) ActivityViewsTokens.RED else ActivityViewsTokens.GREEN) { Glyph(PHONE, 26f, Color.White, turn = if (act.ends) ActivityViewsTokens.HANG_UP_TURN else 0f) }
         }
     }
 }
@@ -224,19 +225,19 @@ private fun TimerRow(a: LiveActivities.Activity, modifier: Modifier) =
         // Android's buttons are words only. A sign is shown only for words we know: the second button of many clocks is "+1 min"
         val acts = a.actions.take(2)
         acts.forEachIndexed { i, act ->
-            if (i > 0) Spacer(Modifier.width(10.dp))
+            if (i > 0) Spacer(Modifier.width(ActivityViewsTokens.timerRowWidth))
             when (timerSign(act.title, a.countDown)) {
-                TimerSign.Pause -> Round(act, ORANGE.copy(alpha = 0.3f)) { Glyph(PAUSE, 26f, ORANGE) }
-                TimerSign.Resume -> Round(act, ORANGE.copy(alpha = 0.3f)) { Glyph(PLAY, 26f, ORANGE) }
-                TimerSign.Cancel -> Round(act, Color.White.copy(alpha = 0.2f)) { Glyph(CROSS, 24f) }
-                null -> Round(act, Color.White.copy(alpha = 0.2f), words = true) {
-                    BasicText(act.title, Modifier.padding(horizontal = 12.dp), style = text(14f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                TimerSign.Pause -> Round(act, ActivityViewsTokens.ORANGE.copy(alpha = 0.3f)) { Glyph(PAUSE, 26f, ActivityViewsTokens.ORANGE) }
+                TimerSign.Resume -> Round(act, ActivityViewsTokens.ORANGE.copy(alpha = 0.3f)) { Glyph(PLAY, 26f, ActivityViewsTokens.ORANGE) }
+                TimerSign.Cancel -> Round(act, ActivityViewsTokens.timerRowRoundColor) { Glyph(CROSS, 24f) }
+                null -> Round(act, ActivityViewsTokens.timerRowRoundColor, words = true) {
+                    BasicText(act.title, Modifier.padding(horizontal = ActivityViewsTokens.timerRowPaddingHorizontal), style = text(14f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         Spacer(Modifier.weight(1f))
-        BasicText(a.title, Modifier.padding(end = 8.dp).widthIn(max = 96.dp), style = text(14f, FontWeight.Medium, ORANGE), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (a.clock != null) ClockText(a, 38f, FontWeight.Normal) else BasicText(a.text, style = text(20f, FontWeight.Normal, ORANGE), maxLines = 1)
+        BasicText(a.title, Modifier.padding(end = ActivityViewsTokens.timerRowPaddingEnd).widthIn(max = ActivityViewsTokens.timerRowMax), style = text(14f, FontWeight.Medium, ActivityViewsTokens.ORANGE), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (a.clock != null) ClockText(a, 38f, FontWeight.Normal) else BasicText(a.text, style = text(20f, FontWeight.Normal, ActivityViewsTokens.ORANGE), maxLines = 1)
     }
 
 internal enum class TimerSign { Pause, Resume, Cancel }
@@ -253,7 +254,7 @@ internal fun timerSign(title: String, countDown: Boolean): TimerSign? = when (ti
 @Composable
 private fun Round(act: LiveActivities.Action, fill: Color, words: Boolean = false, glyph: @Composable () -> Unit) {
     val context = LocalContext.current
-    Box((if (words) Modifier.height(L.ROUND.dp).widthIn(min = L.ROUND.dp, max = 92.dp) else Modifier.size(L.ROUND.dp)).clip(CircleShape).background(fill).semantics { contentDescription = act.title }
+    Box((if (words) Modifier.height(L.ROUND.dp).widthIn(min = L.ROUND.dp, max = ActivityViewsTokens.roundMax) else Modifier.size(L.ROUND.dp)).clip(CircleShape).background(fill).semantics { contentDescription = act.title }
         .pointerInput(act) { detectTapGestures { LiveActivities.perform(context, act) } }, contentAlignment = Alignment.Center) { glyph() }
 }
 
@@ -261,11 +262,11 @@ private fun Round(act: LiveActivities.Action, fill: Color, words: Boolean = fals
 @Composable
 private fun TimerRing(a: LiveActivities.Activity) {
     val base = a.clock
-    if (base == null || !a.countDown) { Ring(1f, ORANGE); return }
+    if (base == null || !a.countDown) { Ring(1f, ActivityViewsTokens.ORANGE); return }
     var now by remember(base) { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedWhileStarted(base) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     val whole = (base - a.seen).coerceAtLeast(1)
-    Ring(((base - now).toFloat() / whole).coerceIn(0f, 1f), ORANGE)
+    Ring(((base - now).toFloat() / whole).coerceIn(0f, 1f), ActivityViewsTokens.ORANGE)
 }
 
 @Composable
@@ -281,18 +282,18 @@ private fun Glyph(p: Path, sizePt: Float, ink: Color = Color.White, turn: Float 
 }
 
 @Composable
-private fun Bar(p: Float, c: Color) = Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+private fun Bar(p: Float, c: Color) = Canvas(Modifier.fillMaxWidth().height(ActivityViewsTokens.barHeight)) {
     val r = CornerRadius(size.height / 2)
-    drawRoundRect(Color.White.copy(alpha = 0.22f), cornerRadius = r)
+    drawRoundRect(ActivityViewsTokens.barDrawRoundRectColor, cornerRadius = r)
     if (p > 0f) drawRoundRect(c, size = Size((size.width * p).coerceAtLeast(size.height), size.height), cornerRadius = r)
 }
 
 @Composable
-private fun Ring(p: Float, c: Color) = Canvas(Modifier.size(20.dp)) {
+private fun Ring(p: Float, c: Color) = Canvas(Modifier.size(ActivityViewsTokens.ringSize)) {
     val w = size.width * 0.14f
     val st = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
     val tl = Offset(w / 2, w / 2); val sz = Size(size.width - w, size.height - w)
-    drawArc(Color.White.copy(alpha = 0.25f), 0f, 360f, false, tl, sz, style = st)
+    drawArc(ActivityViewsTokens.ringDrawArcColor, 0f, 360f, false, tl, sz, style = st)
     drawArc(c, -90f, 360f * p, false, tl, sz, style = st)
 }
 
@@ -305,9 +306,9 @@ private fun MusicProgress(m: SystemControls.Media) {
     if (m.duration <= 0) return
     Row(verticalAlignment = Alignment.CenterVertically) {
         BasicText(span(pos), style = text(12f, FontWeight.Medium, FAINT))
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.weight(1f)) { Bar(pos.toFloat() / m.duration, Color.White.copy(alpha = 0.85f)) }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(ActivityViewsTokens.musicProgressWidth))
+        Box(Modifier.weight(1f)) { Bar(pos.toFloat() / m.duration, ActivityViewsTokens.musicProgressToFloatColor) }
+        Spacer(Modifier.width(ActivityViewsTokens.musicProgressWidth))
         BasicText("-" + span(m.duration - pos), style = text(12f, FontWeight.Medium, FAINT))
     }
 }
@@ -335,7 +336,7 @@ internal fun span(ms: Long): String {
 @Composable
 private fun Waveform(playing: Boolean, color: Color, modifier: Modifier) {
     var t by remember { mutableFloatStateOf(0f) }
-    LaunchedWhileStarted(playing) { while (playing) { delay(WAVE_STEP_MS); t += WAVE_STEP_MS / 1000f } }
+    LaunchedWhileStarted(playing) { while (playing) { delay(Motion.ISLAND_WAVE_STEP_MS); t += Motion.ISLAND_WAVE_STEP_MS / 1000f } }
     Canvas(modifier) {
         val n = 5; val w = size.width / (n * 1.7f)
         for (i in 0 until n) {
@@ -371,10 +372,4 @@ private val OUTPUT = p("M6,22h12l-6,-6zM21,3H3c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2
 // handset (Material "call", Apache 2.0) and a cross with round ends
 private val PHONE = p("M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z")
 private val CROSS = p("M5.2,6.6a1,1 0,0 1,1.4 -1.4L12,10.6l5.4,-5.4a1,1 0,0 1,1.4 1.4L13.4,12l5.4,5.4a1,1 0,0 1,-1.4 1.4L12,13.4l-5.4,5.4a1,1 0,0 1,-1.4 -1.4L10.6,12z")
-private const val HANG_UP_TURN = 135f
-private val FAINT = Color.White.copy(alpha = 0.6f)
-private val GREEN = Color(0xFF30D158)
-private val RED = Color(0xFFFF453A)
-private val ORANGE = Color(0xFFFF9F0A)
-private val BLUE = Color(0xFF0A84FF)
-private const val WAVE_STEP_MS = 80L
+private val FAINT = ActivityViewsTokens.pFAINTColor

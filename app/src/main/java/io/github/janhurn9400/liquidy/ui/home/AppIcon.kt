@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.design.AppIconTokens
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -147,7 +148,7 @@ fun StyledIcon(
     val tokens = io.github.janhurn9400.liquidy.design.DesignTokens
     fun vertical(top: Color, bottom: Color) = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bottom))
     when (style) {
-        io.github.janhurn9400.liquidy.design.IconStyle.Dark -> Box(modifier.background(vertical(DARK_TOP, DARK_BOTTOM))) {
+        io.github.janhurn9400.liquidy.design.IconStyle.Dark -> Box(modifier.background(vertical(AppIconTokens.DARK_TOP, AppIconTokens.DARK_BOTTOM))) {
             Image(layers.shadow, null, Modifier.matchParentSize(), colorFilter = SHADOW_BLACK)
             Image(layers.glyph, app.label, Modifier.matchParentSize())
         }
@@ -202,9 +203,6 @@ private fun IconPlate(wallpaper: ImageBitmap, glass: Boolean, black: Float, whit
     }
 }
 
-// Colours/tints [MEASURED roughly] recording7 15.6 / 17.2 / 22.4 s
-private val DARK_TOP = Color(0xFF262628)
-private val DARK_BOTTOM = Color(0xFF101012)
 private val SHADOW_BLACK = androidx.compose.ui.graphics.ColorFilter.tint(Color.Black) // the shadow bitmap is alpha only
 private val CLEAR_GLYPH_LIGHT = Color(0xF2FFFFFF)
 private val CLEAR_GLYPH_DARK = Color(0xD9FFFFFF)

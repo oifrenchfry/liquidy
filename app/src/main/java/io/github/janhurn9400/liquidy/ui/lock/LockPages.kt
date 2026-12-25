@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.lock
 
+import io.github.janhurn9400.liquidy.design.LockPagesTokens
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -239,8 +240,8 @@ internal class LockToday(private val context: Context) : LockScreen.Pull {
             .then(if (spec.type in NOTHING_TO_OPEN) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, null) { open(spec.type) })) {
             WithWallpaperGlass(wallpaper) {
                 // locked without previews: personal widgets only say what they are, like the Lock Screen's own
-                if (LockScreen.redact && spec.type in PERSONAL) Box(Modifier.fillMaxSize().background(Color(0xFF1C1C1E)), Alignment.Center) {
-                    BasicText(widgetLabel(spec), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White))
+                if (LockScreen.redact && spec.type in PERSONAL) Box(Modifier.fillMaxSize().background(LockPagesTokens.cellBackgroundColor), Alignment.Center) {
+                    BasicText(widgetLabel(spec), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = LockPagesTokens.cellFontSize, color = Color.White))
                 } else IosWidget(spec.type, spec.cols, spec.rows, Modifier.fillMaxSize(), spec.config)
             }
         }

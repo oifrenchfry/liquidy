@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.design.CustomiseSheetTokens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -206,11 +207,11 @@ internal fun Eyedropper(wallpaper: ImageBitmap, onDone: () -> Unit) {
         }
     }) {
         val p = if (at.isSpecified) at else center
-        val r = LOUPE_R.dp.toPx(); val w = LOUPE_RING.dp.toPx()
+        val r = CustomiseSheetTokens.LOUPE_R.dp.toPx(); val w = CustomiseSheetTokens.LOUPE_RING.dp.toPx()
         drawCircle(ring, r, p, style = Stroke(w))
-        drawCircle(Color.White, r + w / 2, p, style = Stroke(1.5.dp.toPx()))
-        drawCircle(Color.White, r - w / 2, p, style = Stroke(1.5.dp.toPx()))
-        drawCircle(Color.White, 2.dp.toPx(), p)
+        drawCircle(Color.White, r + w / 2, p, style = Stroke(CustomiseSheetTokens.pickStroke.toPx()))
+        drawCircle(Color.White, r - w / 2, p, style = Stroke(CustomiseSheetTokens.pickStroke.toPx()))
+        drawCircle(Color.White, CustomiseSheetTokens.pickDrawCircle.toPx(), p)
     }
 }
 
@@ -364,8 +365,6 @@ private const val HEADER_INSET = 27f  // [MEASURED 10-18] sun / size toggle cent
 private const val HEADER_HIT = 30f
 private const val SOURCE_PITCH = 78f  // [MEASURED 10-18] colour source buttons, centre to centre
 private const val SOURCE_D = 47f
-private const val LOUPE_R = 46f       // eyedropper ring, radius to the middle of the colour band [ESTIMATED]
-private const val LOUPE_RING = 16f    // width of the colour band [ESTIMATED]
 private const val TRACK = 30f
 private const val THUMB = 22f
 private const val THUMB_R = 15f

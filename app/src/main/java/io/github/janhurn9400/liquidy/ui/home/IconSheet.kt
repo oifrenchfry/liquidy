@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.design.IconSheetTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,10 +69,10 @@ fun IconSheet(model: HomeModel, request: IconSheetRequest, onOpen: (AppEntry) ->
             drawRect(Color.Black.copy(alpha = DesignTokens.TWEAK_SHEET_DIM * sheet.progress.value))
         }
         GlassSheet(sheet, app.label, heightShare = DesignTokens.TWEAK_SHEET_SHARE, onClose = { close() }) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = IconSheetTokens.closePaddingHorizontal)) {
                 if (request.preview) Preview(model, app, density = density, open = { close { onOpen(app) } }, close = { close() })
                 else MoreApps(model, app) { other -> close { onOpen(other) } }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(IconSheetTokens.closeHeight))
             }
         }
     }
@@ -84,7 +85,7 @@ private fun ColumnScope.Preview(model: HomeModel, app: AppEntry, density: Float,
     val locked = model.needsUnlock(app)
     if (!locked) {
         LaunchedEffect(app.key) { NotificationStore.ensureBound(context) }
-        val notes = NotificationStore.items.filter { it.pkg == app.component.packageName && it.user == app.user }.take(PREVIEW_NOTES)
+        val notes = NotificationStore.items.filter { it.pkg == app.component.packageName && it.user == app.user }.take(IconSheetTokens.PREVIEW_NOTES)
         Header(stringResource(R.string.settings_notifications))
         when {
             !NotificationBadges.hasAccess(context) -> SheetRow(stringResource(R.string.tweaks_preview_access)) {
@@ -104,7 +105,7 @@ private fun ColumnScope.Preview(model: HomeModel, app: AppEntry, density: Float,
             shortcuts.forEach { s -> SheetRow(s.label) { close(); model.runShortcut(app, s) } }
         }
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(IconSheetTokens.previewHeight))
     SheetRow(stringResource(R.string.tweaks_preview_open, app.label), onClick = open)
 }
 
@@ -117,11 +118,11 @@ private fun ColumnScope.MoreApps(model: HomeModel, app: AppEntry, onOpen: (AppEn
         val apps = under.mapNotNull { model.apps[it] }
         if (apps.isEmpty()) Note(stringResource(R.string.tweaks_more_empty))
         apps.forEach { other -> AppRow(model, other) { onOpen(other) } }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(IconSheetTokens.moreAppsHeight))
         SheetRow(stringResource(R.string.tweaks_more_choose)) { choosing = true }
     } else {
         SheetRow(stringResource(R.string.done)) { choosing = false }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(IconSheetTokens.moreAppsHeight))
         model.apps.values.filter { it.key != app.key }.sortedBy { it.label.lowercase() }.forEach { other ->
             AppRow(model, other, checked = other.key in under) {
                 Tweaks.setUnder(context, app.key, if (other.key in under) under - other.key else under + other.key)
@@ -132,11 +133,11 @@ private fun ColumnScope.MoreApps(model: HomeModel, app: AppEntry, onOpen: (AppEn
 
 @Composable
 private fun AppRow(model: HomeModel, app: AppEntry, checked: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(ROW_CORNER.dp)).background(SheetRowColor)
-        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+    Row(Modifier.fillMaxWidth().padding(bottom = IconSheetTokens.appRowPaddingBottom).clip(RoundedCornerShape(IconSheetTokens.ROW_CORNER.dp)).background(SheetRowColor)
+        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(horizontal = IconSheetTokens.appRowPaddingHorizontal, vertical = IconSheetTokens.appRowPaddingVertical),
         verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.foundation.Image(app.icon, null, Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)))
-        Spacer(Modifier.width(12.dp))
+        androidx.compose.foundation.Image(app.icon, null, Modifier.size(IconSheetTokens.appRowSize).clip(RoundedCornerShape(IconSheetTokens.appRowCorner)))
+        Spacer(Modifier.width(IconSheetTokens.appRowWidth))
         BasicText(app.label, Modifier.weight(1f), style = TITLE, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (checked) BasicText("✓", style = TITLE)
     }
@@ -144,20 +145,18 @@ private fun AppRow(model: HomeModel, app: AppEntry, checked: Boolean = false, on
 
 @Composable
 private fun SheetRow(title: String, sub: String? = null, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(ROW_CORNER.dp)).background(SheetRowColor)
-        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = IconSheetTokens.sheetRowPaddingBottom).clip(RoundedCornerShape(IconSheetTokens.ROW_CORNER.dp)).background(SheetRowColor)
+        .clickable(remember { MutableInteractionSource() }, null, onClick = onClick).padding(horizontal = IconSheetTokens.sheetRowPaddingHorizontal, vertical = IconSheetTokens.sheetRowPaddingVertical)) {
         BasicText(title, style = TITLE, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (!sub.isNullOrBlank()) BasicText(sub, style = SUB, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun Header(text: String) = BasicText(text, Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp), style = SUB)
+private fun Header(text: String) = BasicText(text, Modifier.padding(start = IconSheetTokens.headerPaddingStart, top = IconSheetTokens.headerPaddingTop, bottom = IconSheetTokens.headerPaddingBottom), style = SUB)
 
 @Composable
-private fun Note(text: String) = BasicText(text, Modifier.padding(start = 4.dp, bottom = 6.dp), style = SUB)
+private fun Note(text: String) = BasicText(text, Modifier.padding(start = IconSheetTokens.notePaddingStart, bottom = IconSheetTokens.notePaddingBottom), style = SUB)
 
-private const val PREVIEW_NOTES = 5
-private const val ROW_CORNER = 16
-private val TITLE get() = TextStyle(fontFamily = Inter, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color.White)
-private val SUB get() = TextStyle(fontFamily = Inter, fontSize = 14.sp, color = Color.White.copy(alpha = 0.7f))
+private val TITLE get() = TextStyle(fontFamily = Inter, fontSize = IconSheetTokens.noteFontSize, fontWeight = FontWeight.Medium, color = Color.White)
+private val SUB get() = TextStyle(fontFamily = Inter, fontSize = IconSheetTokens.noteFontSize2, color = IconSheetTokens.noteColor)

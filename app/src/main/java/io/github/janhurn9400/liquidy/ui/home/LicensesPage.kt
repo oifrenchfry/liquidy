@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import io.github.janhurn9400.liquidy.design.LicensesPageTokens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
@@ -36,13 +37,13 @@ internal fun LicensesPage(backLabel: String, onBack: () -> Unit) {
             context.assets.open("licenses/notices.txt").bufferedReader().use { it.readText() }.split("\n\n")
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        BasicText("‹ $backLabel", Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onBack).padding(top = TOP_PAD.dp, bottom = 14.dp),
-            style = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color(0xFF007AFF)))
-        BasicText(stringResource(R.string.about_license), Modifier.padding(bottom = 18.dp),
-            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
-            items(paragraphs) { BasicText(it, Modifier.padding(bottom = 12.dp), style = TextStyle(fontFamily = Inter, fontSize = 12.sp, lineHeight = 16.sp, color = Color.Black)) }
+    Column(Modifier.fillMaxSize().padding(horizontal = LicensesPageTokens.licensesPagePaddingHorizontal)) {
+        BasicText("‹ $backLabel", Modifier.clickable(remember { MutableInteractionSource() }, null, onClick = onBack).padding(top = TOP_PAD.dp, bottom = LicensesPageTokens.licensesPagePaddingBottom),
+            style = TextStyle(fontFamily = Inter, fontSize = LicensesPageTokens.licensesPageFontSize, color = LicensesPageTokens.licensesPageColor))
+        BasicText(stringResource(R.string.about_license), Modifier.padding(bottom = LicensesPageTokens.licensesPagePaddingBottom2),
+            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = LicensesPageTokens.licensesPageFontSize2, color = Color.Black))
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LicensesPageTokens.licensesPagePaddingBottom3)) {
+            items(paragraphs) { BasicText(it, Modifier.padding(bottom = LicensesPageTokens.licensesPagePaddingBottom4), style = TextStyle(fontFamily = Inter, fontSize = LicensesPageTokens.licensesPageFontSize3, lineHeight = LicensesPageTokens.licensesPageLineHeight, color = Color.Black)) }
         }
     }
 }

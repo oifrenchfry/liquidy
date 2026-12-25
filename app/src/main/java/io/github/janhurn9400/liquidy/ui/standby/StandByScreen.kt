@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.standby
 
+import io.github.janhurn9400.liquidy.design.StandByScreenTokens
 import android.Manifest
 import android.app.AlarmManager
 import android.content.ContentUris
@@ -74,9 +75,6 @@ private val widgetPairs = listOf(
     IosWidgetTypes.BATTERY to IosWidgetTypes.SCREEN_TIME,
 )
 
-/** The clock page's faces, top to bottom. */
-private const val FACES = 3
-
 /**
  * StandBy, as the original arranges it: widgets, photos and clocks side by side; swiping up or down changes what the
  * page shows. Page and face are remembered. At night everything is red.
@@ -100,7 +98,7 @@ fun StandByScreen(onExit: () -> Unit, hourOverride: Int? = null, photosOverride:
         .graphicsLayer { renderEffect = if (night) red else null }.testTag("standby")) {
         HorizontalPager(pager, Modifier.fillMaxSize()) { p ->
             val page = pages[p]
-            val count = when (page) { Page.Widgets -> widgetPairs.size; Page.Photos -> photosOverride?.size ?: photos.size; Page.Clock -> FACES }
+            val count = when (page) { Page.Widgets -> widgetPairs.size; Page.Photos -> photosOverride?.size ?: photos.size; Page.Clock -> StandByScreenTokens.FACES }
             val key = "face_${page.name}"
             val faces = rememberPagerState(prefs.getInt(key, 0).coerceIn(0, count - 1)) { count }
             LaunchedEffect(faces.settledPage) { prefs.edit().putInt(key, faces.settledPage).apply() }
@@ -177,8 +175,8 @@ private fun Dial(now: LocalDateTime, modifier: Modifier) {
         }
         drawLine(Color.White, center, at((now.hour % 12 + now.minute / 60f) / 12f, r * 0.5f), r * 0.05f, StrokeCap.Round)
         drawLine(Color.White, center, at((now.minute + now.second / 60f) / 60f, r * 0.78f), r * 0.035f, StrokeCap.Round)
-        drawLine(Color(0xFFFF9F0A), at(now.second / 60f + 0.5f, r * 0.12f), at(now.second / 60f, r * 0.84f), r * 0.012f, StrokeCap.Round)
-        drawCircle(Color(0xFFFF9F0A), r * 0.035f, center)
+        drawLine(StandByScreenTokens.atDrawLineColor, at(now.second / 60f + 0.5f, r * 0.12f), at(now.second / 60f, r * 0.84f), r * 0.012f, StrokeCap.Round)
+        drawCircle(StandByScreenTokens.atDrawCircleColor, r * 0.035f, center)
     }
 }
 

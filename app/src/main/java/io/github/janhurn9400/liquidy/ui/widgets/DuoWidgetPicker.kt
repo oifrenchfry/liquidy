@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.design.DuoWidgetPickerTokens
 import kotlinx.coroutines.launch
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.gestures.draggable
@@ -255,8 +256,8 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
             val s = size.width
             when (e.iosType) {
                 io.github.janhurn9400.liquidy.ui.home.STACK -> { // two cards behind one another
-                    drawRoundRect(Color.Black.copy(alpha = 0.25f), Offset(s * 0.28f, s * 0.2f), Size(s * 0.44f, s * 0.14f), androidx.compose.ui.geometry.CornerRadius(s * 0.05f))
-                    drawRoundRect(Color.Black.copy(alpha = 0.6f), Offset(s * 0.2f, s * 0.38f), Size(s * 0.6f, s * 0.42f), androidx.compose.ui.geometry.CornerRadius(s * 0.08f))
+                    drawRoundRect(DuoWidgetPickerTokens.pickerAppIconDrawRoundRectColor, Offset(s * 0.28f, s * 0.2f), Size(s * 0.44f, s * 0.14f), androidx.compose.ui.geometry.CornerRadius(s * 0.05f))
+                    drawRoundRect(DuoWidgetPickerTokens.pickerAppIconDrawRoundRectColor2, Offset(s * 0.2f, s * 0.38f), Size(s * 0.6f, s * 0.42f), androidx.compose.ui.geometry.CornerRadius(s * 0.08f))
                 }
                 IosWidgetTypes.BATTERY -> {
                     drawRoundRect(Color.White, Offset(s * 0.2f, s * 0.36f), Size(s * 0.54f, s * 0.28f), androidx.compose.ui.geometry.CornerRadius(s * 0.07f), style = Stroke(s * 0.05f))
@@ -275,36 +276,36 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                     drawPath(m, Color(0xFF34C759))
                 }
                 IosWidgetTypes.SCREEN_TIME -> listOf(0.3f, 0.5f, 0.38f).forEachIndexed { i, h -> // three bars
-                    drawRoundRect(Color(0xFF5E5CE6), Offset(s * (0.24f + 0.2f * i), s * (0.74f - h)), Size(s * 0.13f, s * h), androidx.compose.ui.geometry.CornerRadius(s * 0.03f))
+                    drawRoundRect(DuoWidgetPickerTokens.pickerAppIconDrawRoundRectColor3, Offset(s * (0.24f + 0.2f * i), s * (0.74f - h)), Size(s * 0.13f, s * h), androidx.compose.ui.geometry.CornerRadius(s * 0.03f))
                 }
-                IosWidgetTypes.SHORTCUTS -> listOf(Color(0xFFFF5A5F), Color(0xFF2F7CF6), Color(0xFF1FA67A), Color(0xFFF08A00)).forEachIndexed { i, tile ->
+                IosWidgetTypes.SHORTCUTS -> listOf(DuoWidgetPickerTokens.pickerAppIconColor, DuoWidgetPickerTokens.pickerAppIconColor2, DuoWidgetPickerTokens.pickerAppIconColor3, DuoWidgetPickerTokens.pickerAppIconColor4).forEachIndexed { i, tile ->
                     drawRoundRect(tile, Offset(s * (0.2f + 0.32f * (i % 2)), s * (0.2f + 0.32f * (i / 2))), Size(s * 0.28f, s * 0.28f), androidx.compose.ui.geometry.CornerRadius(s * 0.07f))
                 }
                 IosWidgetTypes.NOTES -> { // a yellow-topped page
-                    drawRect(Color(0xFFFFD60A), Offset.Zero, Size(s, s * 0.26f))
-                    for (i in 0..2) drawLine(Color(0xFFC7C7CC), Offset(s * 0.18f, s * (0.44f + 0.17f * i)), Offset(s * 0.82f, s * (0.44f + 0.17f * i)), s * 0.05f, StrokeCap.Round)
+                    drawRect(DuoWidgetPickerTokens.pickerAppIconDrawRectColor, Offset.Zero, Size(s, s * 0.26f))
+                    for (i in 0..2) drawLine(DuoWidgetPickerTokens.pickerAppIconDrawLineColor, Offset(s * 0.18f, s * (0.44f + 0.17f * i)), Offset(s * 0.82f, s * (0.44f + 0.17f * i)), s * 0.05f, StrokeCap.Round)
                 }
                 IosWidgetTypes.STOCKS -> { // a rising line on black
-                    drawRect(Color(0xFF1C1C1E))
+                    drawRect(DuoWidgetPickerTokens.pickerAppIconDrawRectColor2)
                     val p = listOf(0.16f to 0.7f, 0.34f to 0.52f, 0.48f to 0.62f, 0.66f to 0.36f, 0.84f to 0.28f)
-                    p.zipWithNext { a, b -> drawLine(Color(0xFF30D158), Offset(s * a.first, s * a.second), Offset(s * b.first, s * b.second), s * 0.06f, StrokeCap.Round) }
+                    p.zipWithNext { a, b -> drawLine(DuoWidgetPickerTokens.pickerAppIconDrawLineColor2, Offset(s * a.first, s * a.second), Offset(s * b.first, s * b.second), s * 0.06f, StrokeCap.Round) }
                 }
                 IosWidgetTypes.MONTH -> { // a page of days under a red head
-                    drawRect(Color(0xFFFF453A), Offset.Zero, Size(s, s * 0.26f))
-                    for (i in 0 until 12) drawCircle(Color(0xFF3A3A3C), s * 0.045f, Offset(s * (0.23f + 0.18f * (i % 4)), s * (0.45f + 0.18f * (i / 4))))
+                    drawRect(DuoWidgetPickerTokens.pickerAppIconDrawRectColor3, Offset.Zero, Size(s, s * 0.26f))
+                    for (i in 0 until 12) drawCircle(DuoWidgetPickerTokens.pickerAppIconDrawCircleColor, s * 0.045f, Offset(s * (0.23f + 0.18f * (i % 4)), s * (0.45f + 0.18f * (i / 4))))
                 }
                 IosWidgetTypes.NEWS -> { // a red page with headlines
-                    drawRect(Color(0xFFFF375F))
+                    drawRect(DuoWidgetPickerTokens.pickerAppIconDrawRectColor4)
                     for (i in 0..3) drawLine(Color.White, Offset(s * 0.22f, s * (0.28f + 0.15f * i)), Offset(s * (if (i == 3) 0.56f else 0.78f), s * (0.28f + 0.15f * i)), s * (if (i == 0) 0.1f else 0.05f), StrokeCap.Round)
                 }
                 IosWidgetTypes.CONTACTS -> { // head and shoulders
-                    drawCircle(Color(0xFF8E8E93), s * 0.15f, Offset(s * 0.5f, s * 0.36f))
-                    drawArc(Color(0xFF8E8E93), 180f, 180f, true, Offset(s * 0.22f, s * 0.57f), Size(s * 0.56f, s * 0.44f))
+                    drawCircle(DuoWidgetPickerTokens.pickerAppIconDrawCircleColor2, s * 0.15f, Offset(s * 0.5f, s * 0.36f))
+                    drawArc(DuoWidgetPickerTokens.pickerAppIconDrawArcColor, 180f, 180f, true, Offset(s * 0.22f, s * 0.57f), Size(s * 0.56f, s * 0.44f))
                 }
                 IosWidgetTypes.MUSIC -> { // a note
-                    drawCircle(Color(0xFFFF2D55), s * 0.1f, Offset(s * 0.38f, s * 0.68f))
-                    drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.68f), Offset(s * 0.46f, s * 0.26f), s * 0.06f)
-                    drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.28f), Offset(s * 0.66f, s * 0.38f), s * 0.09f)
+                    drawCircle(DuoWidgetPickerTokens.pickerAppIconDrawCircleColor3, s * 0.1f, Offset(s * 0.38f, s * 0.68f))
+                    drawLine(DuoWidgetPickerTokens.pickerAppIconDrawLineColor3, Offset(s * 0.46f, s * 0.68f), Offset(s * 0.46f, s * 0.26f), s * 0.06f)
+                    drawLine(DuoWidgetPickerTokens.pickerAppIconDrawLineColor3, Offset(s * 0.46f, s * 0.28f), Offset(s * 0.66f, s * 0.38f), s * 0.09f)
                 }
                 else -> { // calendar: red header bar + day number
                     drawRect(Color(0xFFFF3B30), Offset.Zero, Size(s, s * 0.28f))
@@ -489,7 +490,7 @@ private val GREEN = Color(0xFF34C759)
 
 /** The button takes the app's own colour: calendar and music are red (review video 3:30), the rest keep the measured green. */
 private fun addColour(type: String?) = when (type) {
-    IosWidgetTypes.CALENDAR -> Color(0xFFFF3B30)
-    IosWidgetTypes.MUSIC -> Color(0xFFFA2D48)
+    IosWidgetTypes.CALENDAR -> DuoWidgetPickerTokens.addColourColor
+    IosWidgetTypes.MUSIC -> DuoWidgetPickerTokens.addColourColor2
     else -> GREEN
 }

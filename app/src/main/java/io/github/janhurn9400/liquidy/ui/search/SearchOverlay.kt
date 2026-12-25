@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.search
 
+import io.github.janhurn9400.liquidy.design.SearchOverlayTokens
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -80,7 +81,6 @@ fun SearchOverlay(model: SearchHost, onLaunch: (AppEntry, Rect) -> Unit,
     columnStart: Boolean = false) {
     val density = LocalDensity.current
     val noRipple = remember { MutableInteractionSource() }
-
 
     fun launch(app: AppEntry, bounds: Rect) {
         onLaunch(app, bounds)
@@ -190,8 +190,8 @@ private fun LockedResults(model: SearchHost, colMod: Modifier, launch: (AppEntry
     Column(colMod.fillMaxWidth().padding(top = RESULTS_TOP.dp)) {
         if (apps.isNotEmpty()) {
             SectionHeader(stringResource(R.string.search_apps))
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Spacer(Modifier.height(SearchOverlayTokens.lockedResultsHeight))
+            Row(Modifier.fillMaxWidth().padding(horizontal = SearchOverlayTokens.lockedResultsPaddingHorizontal), horizontalArrangement = Arrangement.SpaceEvenly) {
                 apps.forEach { app -> SearchAppCell(app) { b -> launch(app, b) } }
                 repeat(COLUMNS - apps.size) { Spacer(Modifier.width(DesignTokens.labelWidth.dp)) }
             }
@@ -221,7 +221,7 @@ internal fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Bo
             ?.takeUnless { !model.inActivity && io.github.janhurn9400.liquidy.data.AppSearch.isOnPhone(context, it) }
     }
     val asks = assistant != null && calc == null && io.github.janhurn9400.liquidy.data.AppSearch.isQuestion(q)
-    val glyphPx = with(LocalDensity.current) { SHORTCUT_GLYPH.dp.roundToPx() }
+    val glyphPx = with(LocalDensity.current) { SearchOverlayTokens.SHORTCUT_GLYPH.dp.roundToPx() }
     val shortcutIndex by androidx.compose.runtime.produceState(emptyList<Triple<AppEntry, String, android.content.pm.ShortcutInfo>>(), model.searchableApps) {
         val apps = model.searchableApps.toList()
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { model.searchRepository.shortcutIndex(apps) }
@@ -348,8 +348,6 @@ internal fun UniversalResults(model: SearchHost, colMod: Modifier, fullWidth: Bo
 
 @Composable
 private fun Modifier.androidx_verticalScroll(): Modifier = this.verticalScroll(androidx.compose.foundation.rememberScrollState())
-
-private const val SHORTCUT_GLYPH = 18f
 
 /** "Search or Ask" once an assistant is chosen. */
 @Composable

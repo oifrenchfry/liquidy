@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import io.github.janhurn9400.liquidy.design.PhotoStylesTokens
 import android.graphics.Bitmap
 
 /**
@@ -9,10 +10,9 @@ import android.graphics.Bitmap
 object PhotoStyles {
     const val RETRO = "Retro Illustration"
     const val ANIMATION = "Animation"
-    private const val WORK_W = 720   // filtered at this width, then scaled back: fast enough for a variant swipe
 
     fun apply(photo: Bitmap, style: String): Bitmap {
-        val w = minOf(WORK_W, photo.width); val h = (photo.height.toLong() * w / photo.width).toInt().coerceAtLeast(1)
+        val w = minOf(PhotoStylesTokens.WORK_W, photo.width); val h = (photo.height.toLong() * w / photo.width).toInt().coerceAtLeast(1)
         // shrinking first also smooths the grain, which would otherwise turn into speckle when the tones are cut down
         val small = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(photo, (w / 2).coerceAtLeast(1), (h / 2).coerceAtLeast(1), true), w, h, true)
         val px = IntArray(w * h).also { small.getPixels(it, 0, w, 0, 0, w, h) }
@@ -34,7 +34,7 @@ object PhotoStyles {
             val tone = (step + 0.5f) * 255f / levels
             val gx = luma[i + if (x < w - 1) 1 else 0] - luma[i - if (x > 0) 1 else 0]
             val gy = luma[i + if (y < h - 1) w else 0] - luma[i - if (y > 0) w else 0]
-            val edge = ((kotlin.math.abs(gx) + kotlin.math.abs(gy) - EDGE_FROM) / EDGE_SPAN).coerceIn(0f, 1f)
+            val edge = ((kotlin.math.abs(gx) + kotlin.math.abs(gy) - PhotoStylesTokens.EDGE_FROM) / PhotoStylesTokens.EDGE_SPAN).coerceIn(0f, 1f)
             val shade = 1f - edge * (1f - ink)
             val c = px[i]
             var r = (tone + ((c shr 16 and 255) - l) * saturation) * shade
@@ -45,6 +45,4 @@ object PhotoStyles {
         }
     }
 
-    private const val EDGE_FROM = 24
-    private const val EDGE_SPAN = 60f
 }

@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.island
 
+import io.github.janhurn9400.liquidy.design.NoticeViewsTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -29,9 +30,9 @@ import io.github.janhurn9400.liquidy.ui.Inter
 /** The two halves of a system message in the island: a sign or word left of the camera, its state right of it. */
 
 private fun tintOf(k: Kind) = when (k) {
-    Kind.Charging -> Color(0xFF30D158)
-    Kind.LowBattery, Kind.Silent -> Color(0xFFFF453A)
-    Kind.FocusOn -> Color(0xFF7D7AFF)
+    Kind.Charging -> NoticeViewsTokens.tintOfColor
+    Kind.LowBattery, Kind.Silent -> NoticeViewsTokens.tintOfColor2
+    Kind.FocusOn -> NoticeViewsTokens.tintOfColor3
     else -> Color.White
 }
 
@@ -56,7 +57,7 @@ internal fun NoticeTrailing(n: Notice) {
     if (percent != null) {
         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Word("$percent%", tint)
-            androidx.compose.foundation.layout.Spacer(Modifier.size(5.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(NoticeViewsTokens.noticeTrailingSize))
             Battery(percent / 100f, tint)
         }
         return
@@ -71,11 +72,11 @@ internal fun NoticeTrailing(n: Notice) {
 }
 
 @Composable
-private fun Word(t: String, c: Color) = BasicText(t, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = c),
-    maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 13.sp))
+private fun Word(t: String, c: Color) = BasicText(t, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = NoticeViewsTokens.wordFontSize, color = c),
+    maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = NoticeViewsTokens.wordMinFontSize, maxFontSize = NoticeViewsTokens.wordMaxFontSize))
 
 @Composable
-private fun Sign(p: androidx.compose.ui.graphics.Path, ink: Color, struck: Boolean = false) = Canvas(Modifier.size(20.dp)) {
+private fun Sign(p: androidx.compose.ui.graphics.Path, ink: Color, struck: Boolean = false) = Canvas(Modifier.size(NoticeViewsTokens.signSize)) {
     val s = size.minDimension / 24f
     scale(s, s, pivot = Offset.Zero) {
         drawPath(p, ink)
@@ -87,8 +88,8 @@ private fun Sign(p: androidx.compose.ui.graphics.Path, ink: Color, struck: Boole
 }
 
 @Composable
-private fun Battery(level: Float, ink: Color) = Canvas(Modifier.size(24.dp, 12.dp)) {
-    batteryCapsule(Offset.Zero, Size(size.width - 2.5.dp.toPx(), size.height), level, Color.White, ink)
+private fun Battery(level: Float, ink: Color) = Canvas(Modifier.size(NoticeViewsTokens.batterySize, NoticeViewsTokens.batterySize2)) {
+    batteryCapsule(Offset.Zero, Size(size.width - NoticeViewsTokens.batterySize3.toPx(), size.height), level, Color.White, ink)
 }
 
 private fun p(d: String) = PathParser().parsePathString(d).toPath()

@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.control
 
+import io.github.janhurn9400.liquidy.design.TimerPanelTokens
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -52,10 +53,6 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
-
-private val ORANGE_TEXT = Color(0xFFFF8A3D)
-private const val DIM = 0.35f
-private const val FADE_PT = 60f
 
 /**
  * Tapping the timer control: a black panel at the top with a ruler of minutes under a fixed pointer, like the original's.
@@ -123,33 +120,33 @@ internal fun TimerPanel(model: ControlCenterModel, centerX: Float, screenPt: Flo
                 val half = width / 2 / L.TIMER_PITCH
                 for (m in maxOf(0, floor(now - half).toInt())..minOf(L.TIMER_MAX, ceil(now + half).toInt())) {
                     val off = (m - now) * L.TIMER_PITCH // pt from the pointer
-                    val edge = ((width / 2 - abs(off) - 12f) / FADE_PT).coerceIn(0f, 1f)
+                    val edge = ((width / 2 - abs(off) - 12f) / TimerPanelTokens.FADE_PT).coerceIn(0f, 1f)
                     if (edge <= 0f) continue
-                    val alpha = edge * if (m <= now.roundToInt()) 1f else DIM
+                    val alpha = edge * if (m <= now.roundToInt()) 1f else TimerPanelTokens.DIM
                     val x = cx + off * density
                     val w = L.TIMER_TICK_W * density
-                    drawRoundRect(ORANGE_TEXT.copy(alpha = alpha), Offset(x - w / 2, L.TIMER_TICKS_TOP * density),
+                    drawRoundRect(TimerPanelTokens.ORANGE_TEXT.copy(alpha = alpha), Offset(x - w / 2, L.TIMER_TICKS_TOP * density),
                         Size(w, L.TIMER_TICKS_H * density), CornerRadius(w / 2))
                     if (m % 5 == 0) {
                         val text = measurer.measure("$m", TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold,
-                            fontSize = sp(13f), color = ORANGE_TEXT.copy(alpha = alpha)))
+                            fontSize = sp(13f), color = TimerPanelTokens.ORANGE_TEXT.copy(alpha = alpha)))
                         drawText(text, topLeft = Offset(x - text.size.width / 2f, L.TIMER_NUMBERS_Y * density - text.size.height / 2f))
                     }
                 }
                 val t = L.TIMER_POINTER * density
                 val top = L.TIMER_POINTER_Y * density
-                drawPath(Path().apply { moveTo(cx, top); lineTo(cx + t / 2, top + t); lineTo(cx - t / 2, top + t); close() }, ORANGE_TEXT)
+                drawPath(Path().apply { moveTo(cx, top); lineTo(cx + t / 2, top + t); lineTo(cx - t / 2, top + t); close() }, TimerPanelTokens.ORANGE_TEXT)
             }
             Box(Modifier.fillMaxWidth().offset(y = dp(L.TIMER_ROW_Y - L.TIMER_BUTTON_H / 2)).height(dp(L.TIMER_BUTTON_H))
                 .padding(horizontal = dp(L.TIMER_INSET))) {
                 Box(Modifier.align(Alignment.CenterStart).height(dp(L.TIMER_BUTTON_H)).clip(CircleShape)
-                    .background(ORANGE_TEXT.copy(alpha = 0.18f))
+                    .background(TimerPanelTokens.ORANGE_TEXT.copy(alpha = 0.18f))
                     .clickable { start(minutes); model.closeTimer() }.padding(horizontal = dp(14f)), contentAlignment = Alignment.Center) {
                     BasicText(stringResource(R.string.cc_timer_start), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold,
-                        fontSize = sp(15f), color = ORANGE_TEXT))
+                        fontSize = sp(15f), color = TimerPanelTokens.ORANGE_TEXT))
                 }
                 BasicText(timerText(minutes), Modifier.align(Alignment.CenterEnd).wrapContentHeight(unbounded = true),
-                    style = TextStyle(fontFamily = Inter, fontSize = sp(L.TIMER_TIME_SP), color = ORANGE_TEXT, fontFeatureSettings = "tnum"))
+                    style = TextStyle(fontFamily = Inter, fontSize = sp(L.TIMER_TIME_SP), color = TimerPanelTokens.ORANGE_TEXT, fontFeatureSettings = "tnum"))
             }
         }
     }

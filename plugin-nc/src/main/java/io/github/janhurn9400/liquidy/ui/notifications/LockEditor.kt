@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import io.github.janhurn9400.liquidy.design.LockEditorTokens
 import io.github.janhurn9400.liquidy.data.Focus
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.launch
@@ -157,13 +158,13 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
             contentAlignment = Alignment.Center) {
             when (model.deleteStep) {
                 0 -> BasicText("Customise", style = text(17f))
-                1 -> Canvas(Modifier.size(20.dp).semantics { contentDescription = "Delete" }) { // trash can
-                    val w = size.width; val sw = w * 0.09f; val red = Color(0xFFFF453A)
+                1 -> Canvas(Modifier.size(LockEditorTokens.galleryChromeSize).semantics { contentDescription = "Delete" }) { // trash can
+                    val w = size.width; val sw = w * 0.09f; val red = LockEditorTokens.galleryChromeRedColor
                     drawLine(red, Offset(w * 0.12f, w * 0.22f), Offset(w * 0.88f, w * 0.22f), sw, StrokeCap.Round)
                     drawLine(red, Offset(w * 0.38f, w * 0.1f), Offset(w * 0.62f, w * 0.1f), sw, StrokeCap.Round)
                     drawRoundRect(red, Offset(w * 0.22f, w * 0.22f), Size(w * 0.56f, w * 0.7f), CornerRadius(w * 0.1f), style = Stroke(sw))
                 }
-                else -> BasicText("Delete This Wallpaper", style = text(15f, c = Color(0xFFFF453A)), maxLines = 1, softWrap = false)
+                else -> BasicText("Delete This Wallpaper", style = text(15f, c = LockEditorTokens.galleryChromeCColor), maxLines = 1, softWrap = false)
             }
         }
         // page dots: one per face + the ADD NEW card, the current one white (28.6 s)
@@ -190,7 +191,7 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
                 .offset(y = (cardBottom - NcLayout.focusAboveCard.value - NcLayout.focusH.value / 2).dp)
                 .height(NcLayout.focusH.value.dp).widthIn(min = NcLayout.focusW.value.dp) // grows for "Do Not Disturb"
                 .pullTap(CircleShape) { if (model.gallery.value > 0.5f) choosing = !choosing }.glassChip(CircleShape, rimTint)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = LockEditorTokens.galleryChromePaddingHorizontal),
                 contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Canvas(Modifier.size(FOCUS_GLYPH.dp)) {
@@ -209,12 +210,12 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
         }
         if (!model.onAddNewCard && choosing) {
             Box(Modifier.fillMaxSize().tap { choosing = false })
-            io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassRect(22.dp),
+            io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassRect(LockEditorTokens.galleryChromeGlassRect),
                 Modifier.align(Alignment.TopCenter)
-                    .offset(y = (cardBottom - NcLayout.focusAboveCard.value - NcLayout.focusH.value / 2 - FOCUS_LIST_H - 10f).dp)
-                    .width(OPTIONS_MENU_W.dp),
+                    .offset(y = (cardBottom - NcLayout.focusAboveCard.value - NcLayout.focusH.value / 2 - LockEditorTokens.FOCUS_LIST_H - 10f).dp)
+                    .width(LockEditorTokens.OPTIONS_MENU_W.dp),
                 whiteTint = NcLayout.panelWhite.value, blackTint = NcLayout.panelBlack.value, onWallpaper = true) {
-                Column(Modifier.padding(vertical = 6.dp)) {
+                Column(Modifier.padding(vertical = LockEditorTokens.galleryChromePaddingVertical)) {
                     Focus.entries.forEach { f ->
                         OptionRow(context.getString(f.label), LockStyle.focus == f.id) { LockStyle.linkFocus(f, context); choosing = false }
                     }
@@ -310,19 +311,19 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
 private fun WallpaperOptions(bottomRowTop: Float?) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-        val bottom = if (bottomRowTop == null) OPTIONS_BOTTOM.dp
-            else (maxHeight - bottomRowTop.dp + 8.dp).coerceAtLeast(OPTIONS_BOTTOM.dp)
+        val bottom = if (bottomRowTop == null) LockEditorTokens.OPTIONS_BOTTOM.dp
+            else (maxHeight - bottomRowTop.dp + LockEditorTokens.wallpaperOptionsSize).coerceAtLeast(LockEditorTokens.OPTIONS_BOTTOM.dp)
         if (open) Box(Modifier.fillMaxSize().tap { open = false })
-        if (open) io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassRect(22.dp),
-            Modifier.align(Alignment.BottomEnd).padding(end = OPTIONS_END.dp, bottom = bottom + (OPTIONS_D + 10f).dp).width(OPTIONS_MENU_W.dp),
+        if (open) io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassRect(LockEditorTokens.wallpaperOptionsGlassRect),
+            Modifier.align(Alignment.BottomEnd).padding(end = LockEditorTokens.OPTIONS_END.dp, bottom = bottom + (LockEditorTokens.OPTIONS_D + 10f).dp).width(LockEditorTokens.OPTIONS_MENU_W.dp),
             whiteTint = NcLayout.panelWhite.value, blackTint = NcLayout.panelBlack.value, onWallpaper = true) {
-            Column(Modifier.padding(vertical = 6.dp)) {
+            Column(Modifier.padding(vertical = LockEditorTokens.wallpaperOptionsPaddingVertical)) {
                 if (!LockStyle.compact) OptionRow("Depth Effect", LockStyle.depth) { LockStyle.depth = !LockStyle.depth }
                 OptionRow("Extend", LockStyle.extend) { LockStyle.extend = !LockStyle.extend }
             }
         }
-        Canvas(Modifier.align(Alignment.BottomEnd).padding(end = OPTIONS_END.dp, bottom = bottom).size(OPTIONS_D.dp)
-            .clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)).border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape)
+        Canvas(Modifier.align(Alignment.BottomEnd).padding(end = LockEditorTokens.OPTIONS_END.dp, bottom = bottom).size(LockEditorTokens.OPTIONS_D.dp)
+            .clip(CircleShape).background(LockEditorTokens.wallpaperOptionsBackgroundColor).border(LockEditorTokens.wallpaperOptionsBorder, LockEditorTokens.wallpaperOptionsBorderColor, CircleShape)
             .semantics { contentDescription = "Wallpaper Options" }.tap { open = !open }) {
             // two stacked sheets
             val s = size.minDimension
@@ -340,8 +341,8 @@ private fun WallpaperOptions(bottomRowTop: Float?) {
 @Composable
 private fun OptionRow(label: String, on: Boolean, onTap: () -> Unit) {
     Row(Modifier.fillMaxWidth().semantics { contentDescription = "$label: ${if (on) "On" else "Off"}" }.tap(onTap)
-        .padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(24.dp)) { if (on) BasicText("✓", style = text(16f, FontWeight.Bold)) }
+        .padding(horizontal = LockEditorTokens.optionRowPaddingHorizontal, vertical = LockEditorTokens.optionRowPaddingVertical), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(LockEditorTokens.optionRowWidth)) { if (on) BasicText("✓", style = text(16f, FontWeight.Bold)) }
         BasicText(label, style = text(16f, FontWeight.Medium))
     }
 }
@@ -440,7 +441,7 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
                 contentAlignment = Alignment.Center) { BasicText("Cancel", style = text(16f)) }
             Spacer(Modifier.height(ADD_NEW_ROW_GAP.dp))
             // categories: a compact left-aligned row of colourful round icons (38.2 s)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(LockEditorTokens.addNewSheetSpacedBy)) {
                 listOf("Photos", "Shuffle", "Weather", "Astronomy", "Colour", "Gradient", "Stripes").forEach { label ->
                     Column(Modifier.widthIn(min = 56.dp).tap { // a long name ("Astronomy") widens its column instead of breaking
                         when (label) {
@@ -499,20 +500,20 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCategory(kind: 
     val s = size.minDimension
     when (kind) {
         "Weather" -> {
-            drawCircle(Color(0xFFFFD60A), s * 0.24f, Offset(s * 0.62f, s * 0.36f))
+            drawCircle(LockEditorTokens.drawCategoryDrawCircleColor, s * 0.24f, Offset(s * 0.62f, s * 0.36f))
             drawCircle(Color.White, s * 0.22f, Offset(s * 0.4f, s * 0.6f))
             drawCircle(Color.White, s * 0.17f, Offset(s * 0.64f, s * 0.65f))
             drawRect(Color.White, Offset(s * 0.4f, s * 0.6f), Size(s * 0.24f, s * 0.22f))
         }
         "Astronomy" -> {
-            drawCircle(Color(0xFFD9D6CF), s * 0.3f, center)
-            drawCircle(Color(0xFF2C2C2E), s * 0.27f, center + Offset(s * 0.16f, -s * 0.08f))
+            drawCircle(LockEditorTokens.drawCategoryDrawCircleColor2, s * 0.3f, center)
+            drawCircle(LockEditorTokens.drawCategoryDrawCircleColor3, s * 0.27f, center + Offset(s * 0.16f, -s * 0.08f))
         }
         // two photo cards, one behind the other
         "Shuffle" -> {
             val w = size.width * 0.62f; val h = size.height * 0.62f
-            drawRoundRect(Color(0xFF5AC8FA), Offset(size.width * 0.3f, size.height * 0.1f), Size(w, h), CornerRadius(w * 0.2f))
-            drawRoundRect(Color(0xFFFF9F0A), Offset(size.width * 0.08f, size.height * 0.28f), Size(w, h), CornerRadius(w * 0.2f))
+            drawRoundRect(LockEditorTokens.drawCategoryDrawRoundRectColor, Offset(size.width * 0.3f, size.height * 0.1f), Size(w, h), CornerRadius(w * 0.2f))
+            drawRoundRect(LockEditorTokens.drawCategoryDrawRoundRectColor2, Offset(size.width * 0.08f, size.height * 0.28f), Size(w, h), CornerRadius(w * 0.2f))
         }
         // a ring of colourful petals (own drawing)
         "Photos" -> listOf(0xFFFF9F0A, 0xFFFFD60A, 0xFF30D158, 0xFF64D2FF, 0xFF0A84FF, 0xFFBF5AF2, 0xFFFF375F, 0xFFFF453A).forEachIndexed { i, c ->
@@ -538,7 +539,7 @@ fun BoxWithConstraintsScope.LockSheets(model: NotificationCenterModel) {
     // Font & Colour and Add Widgets: floating clear Liquid Glass panels (79.8 / 133 s); the controls gallery is a dark
     // full-height sheet (161 s)
     FloatingPanel(model, "font", "Font & Colour", if (LockStyle.compact) 0f else FONT_SHEET_H,
-        minHeight = if (LockStyle.compact) PANEL_COMPACT_H else PANEL_MIN_H, action = { ClockSizeButton() },
+        minHeight = if (LockStyle.compact) LockEditorTokens.PANEL_COMPACT_H else PANEL_MIN_H, action = { ClockSizeButton() },
         leading = { NumeralsButton(numerals) { numerals = !numerals } }) {
         if (numerals) NumeralsList { numerals = false } else FontColour()
     }
@@ -571,8 +572,8 @@ private fun BoxWithConstraintsScope.FloatingPanel(model: NotificationCenterModel
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().height(58.dp), contentAlignment = Alignment.Center) {
                 BasicText(title, style = text(17f))
-                Box(Modifier.align(Alignment.CenterEnd).padding(end = PANEL_ACTION_END.dp)) { action() }
-                Box(Modifier.align(Alignment.CenterStart).padding(start = PANEL_ACTION_END.dp)) { leading() }
+                Box(Modifier.align(Alignment.CenterEnd).padding(end = LockEditorTokens.PANEL_ACTION_END.dp)) { action() }
+                Box(Modifier.align(Alignment.CenterStart).padding(start = LockEditorTokens.PANEL_ACTION_END.dp)) { leading() }
             }
             content()
         }
@@ -586,12 +587,12 @@ private fun BoxWithConstraintsScope.FloatingPanel(model: NotificationCenterModel
 @Composable
 private fun ClockSizeButton() {
     val on = LockStyle.compact
-    Canvas(Modifier.size(SIZE_BUTTON_D.dp).clip(CircleShape).background(Color.White.copy(alpha = if (on) 0.9f else 0.16f))
+    Canvas(Modifier.size(LockEditorTokens.SIZE_BUTTON_D.dp).clip(CircleShape).background(Color.White.copy(alpha = if (on) 0.9f else 0.16f))
         .semantics { contentDescription = if (on) "Clock Size: Compact" else "Clock Size: Full" }
         .tap { LockStyle.compact = !LockStyle.compact }) {
         val c = if (on) Color.Black else Color.White
-        val half = 7.dp.toPx(); val h = 2.5.dp.toPx()
-        for (dy in listOf(-3.5.dp.toPx(), 3.5.dp.toPx()))
+        val half = LockEditorTokens.clockSizeButtonHalf.toPx(); val h = LockEditorTokens.clockSizeButtonH.toPx()
+        for (dy in listOf(-LockEditorTokens.clockSizeButtonSize.toPx(), LockEditorTokens.clockSizeButtonToPx.toPx()))
             drawLine(c, Offset(center.x - half, center.y + dy), Offset(center.x + half, center.y + dy), h, StrokeCap.Round)
     }
 }
@@ -599,7 +600,7 @@ private fun ClockSizeButton() {
 /** The globe at the top left of Font & Colour: the clock's numeral system. Lit up while the list is open. */
 @Composable
 private fun NumeralsButton(open: Boolean, onTap: () -> Unit) {
-    Canvas(Modifier.size(SIZE_BUTTON_D.dp).clip(CircleShape).background(Color.White.copy(alpha = if (open) 0.9f else 0.16f))
+    Canvas(Modifier.size(LockEditorTokens.SIZE_BUTTON_D.dp).clip(CircleShape).background(Color.White.copy(alpha = if (open) 0.9f else 0.16f))
         .semantics { contentDescription = "Numerals" }.tap(onTap)) {
         val c = if (open) Color.Black else Color.White
         val r = size.minDimension * 0.28f; val st = Stroke(1.5f * density)
@@ -611,14 +612,14 @@ private fun NumeralsButton(open: Boolean, onTap: () -> Unit) {
 
 @Composable
 private fun NumeralsList(onPicked: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = LockEditorTokens.numeralsListPaddingHorizontal)) {
         Numerals.all.forEach { n ->
-            Row(Modifier.fillMaxWidth().tap { LockStyle.numerals = n.id; onPicked() }.padding(vertical = 10.dp),
+            Row(Modifier.fillMaxWidth().tap { LockStyle.numerals = n.id; onPicked() }.padding(vertical = LockEditorTokens.numeralsListPaddingVertical),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(28.dp)) { if (LockStyle.numerals == n.id) BasicText("✓", style = text(16f, FontWeight.Bold)) }
+                Box(Modifier.width(LockEditorTokens.numeralsListWidth)) { if (LockStyle.numerals == n.id) BasicText("✓", style = text(16f, FontWeight.Bold)) }
                 BasicText(n.label, style = text(16f, FontWeight.Medium))
                 Spacer(Modifier.weight(1f))
-                BasicText(Numerals.convert("123", n.id), style = text(16f, FontWeight.Normal, Color.White.copy(alpha = 0.7f)))
+                BasicText(Numerals.convert("123", n.id), style = text(16f, FontWeight.Normal, LockEditorTokens.numeralsListTextColor))
             }
         }
     }
@@ -759,9 +760,6 @@ private fun ChooseControl(model: NotificationCenterModel) {
     }
 }
 
-private const val SIZE_BUTTON_D = 32f      // compact clock button in Font & Colour [ESTIMATED]
-private const val PANEL_ACTION_END = 14f
-private const val PANEL_COMPACT_H = 140f     // Font & Colour with only the colours (compact clock) [ESTIMATED]
 private const val GALLERY_DOT_DIM = 0.35f   // inactive gallery dots [ESTIMATED]
 private const val FOCUS_GLYPH = 15f        // link glyph in the Focus capsule (pt)
 private const val CHIP_FILL = 0.12f
@@ -780,11 +778,6 @@ private const val GALLERY_FADE_FROM = 0.1f   // gallery progress where the chrom
 private const val GALLERY_FADE_SPAN = 0.45f  // … and is fully there (≈ 0.18 s into the 0.33 s spring)
 private const val GALLERY_CARD_TOP = 127f   // [MEASURED] card top at 28.3 s (874 pt screen)
 private const val BOX_LINE = 0.55f
-private const val OPTIONS_D = 44f            // wallpaper options button [ESTIMATED size]
-private const val OPTIONS_END = 48f          // centre at x 332 of 402 [MEASURED 50.0 s]
-private const val OPTIONS_BOTTOM = 142f      // centre at y 710 of 874
-private const val FOCUS_LIST_H = 180f   // four OptionRows
-private const val OPTIONS_MENU_W = 210f
 private const val EDIT_BOX_PAD = 14f
 private const val EDIT_BOX_CORNER = 22f
 // Font & Colour face row [MEASURED user's screenshots 11-30, 920 px = 402 pt]

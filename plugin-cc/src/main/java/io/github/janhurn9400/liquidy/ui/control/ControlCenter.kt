@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.control
 
+import io.github.janhurn9400.liquidy.design.ControlCenterTokens
 import io.github.janhurn9400.liquidy.data.Focus
 import io.github.janhurn9400.liquidy.data.FocusState
 import io.github.janhurn9400.liquidy.data.FocusTimer
@@ -669,21 +670,21 @@ class CcMenuRow(val label: String, val checked: Boolean = false, val more: (() -
 @Composable
 private fun MenuCard(menu: CcMenu, onClose: () -> Unit) {
     val none = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(none, null, onClick = onClose),
+    Box(Modifier.fillMaxSize().background(ControlCenterTokens.menuCardBackgroundColor).clickable(none, null, onClick = onClose),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(DesignTokens.ccCorner.dp)
-        androidx.compose.foundation.layout.Column(Modifier.width(MENU_W.dp).clip(shape).background(MENU_FILL).drawWithContent { drawContent(); drawGlassRim(shape) }) {
-            BasicText(menu.title, Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f)))
+        androidx.compose.foundation.layout.Column(Modifier.width(ControlCenterTokens.MENU_W.dp).clip(shape).background(ControlCenterTokens.MENU_FILL).drawWithContent { drawContent(); drawGlassRim(shape) }) {
+            BasicText(menu.title, Modifier.padding(start = ControlCenterTokens.menuCardPaddingStart, top = ControlCenterTokens.menuCardPaddingTop, bottom = ControlCenterTokens.menuCardPaddingBottom),
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = ControlCenterTokens.menuCardFontSize, color = ControlCenterTokens.menuCardColor))
             menu.rows.forEach { row ->
-                Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.15f)))
-                Row(Modifier.fillMaxWidth().height(52.dp).clickable { onClose(); row.run() }.padding(horizontal = 20.dp),
+                Box(Modifier.fillMaxWidth().height(ControlCenterTokens.menuCardHeight).background(ControlCenterTokens.menuCardBackgroundColor2))
+                Row(Modifier.fillMaxWidth().height(ControlCenterTokens.menuCardHeight2).clickable { onClose(); row.run() }.padding(horizontal = ControlCenterTokens.menuCardPaddingHorizontal),
                     verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(row.label, Modifier.weight(1f), style = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color.White))
-                    if (row.checked) BasicText("✓", style = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color.White))
+                    BasicText(row.label, Modifier.weight(1f), style = TextStyle(fontFamily = Inter, fontSize = ControlCenterTokens.menuCardFontSize2, color = Color.White))
+                    if (row.checked) BasicText("✓", style = TextStyle(fontFamily = Inter, fontSize = ControlCenterTokens.menuCardFontSize2, color = Color.White))
                     row.more?.let { more ->
-                        Box(Modifier.padding(start = 8.dp).size(36.dp).clickable(onClick = more), contentAlignment = Alignment.Center) {
-                            BasicText("⋯", style = TextStyle(fontFamily = Inter, fontSize = 19.sp, color = Color.White.copy(alpha = 0.7f)))
+                        Box(Modifier.padding(start = ControlCenterTokens.menuCardPaddingStart2).size(ControlCenterTokens.menuCardSize).clickable(onClick = more), contentAlignment = Alignment.Center) {
+                            BasicText("⋯", style = TextStyle(fontFamily = Inter, fontSize = ControlCenterTokens.menuCardFontSize3, color = ControlCenterTokens.menuCardColor2))
                         }
                     }
                 }
@@ -691,9 +692,6 @@ private fun MenuCard(menu: CcMenu, onClose: () -> Unit) {
         }
     }
 }
-
-private const val MENU_W = 270f
-private val MENU_FILL = Color(0xF22C2C2E)
 
 /** What holding the control [id] offers; null = nothing to choose. */
 private fun menuFor(context: Context, model: ControlCenterModel, id: String): CcMenu? {
@@ -1357,7 +1355,7 @@ private fun StatusRow(m: Modifier) {
                         moveTo(x + w * 0.65f, y); lineTo(x, y + h * 0.58f); lineTo(x + w * 0.45f, y + h * 0.58f)
                         lineTo(x + w * 0.35f, y + h); lineTo(x + w, y + h * 0.42f); lineTo(x + w * 0.55f, y + h * 0.42f); close()
                     }
-                    drawPath(bolt, Color.Black.copy(alpha = 0.55f), style = Stroke(1.6f * density))
+                    drawPath(bolt, ControlCenterTokens.statusRowDrawPathColor, style = Stroke(1.6f * density))
                     drawPath(bolt, Color.White)
                 }
             }
@@ -1411,7 +1409,7 @@ private fun MediaCompact() {
             val title = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White)
             BasicText(media?.title?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.cc_not_playing), style = title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!idle) BasicText(media?.artist.orEmpty(), style = title.copy(fontWeight = FontWeight.Normal, color = Color.White.copy(alpha = 0.55f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.size(if (idle) 18.dp else 6.dp))
+            Spacer(Modifier.size(if (idle) ControlCenterTokens.mediaCompactSize else 6.dp))
             TransportRow(media, 26f)
         }
     }
@@ -1449,7 +1447,7 @@ private fun FocusModule(m: Modifier, on: Boolean, name: String, glyph: Path, hel
             Glyph(Modifier.size(38.dp).clip(CircleShape).background(if (on) PURPLE else Color.White.copy(alpha = 0.9f)), glyph, if (on) Color.White else PURPLE, 0.6f)
             Spacer(Modifier.size(10.dp))
             BasicText(name, Modifier.weight(1f, fill = false), maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                color = if (on) Color.Black else Color.White), autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 15.sp))
+                color = if (on) Color.Black else Color.White), autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = ControlCenterTokens.focusModuleMinFontSize, maxFontSize = 15.sp))
             Spacer(Modifier.size(5.dp))
             ChevronUpDown(Modifier.size(8.dp, 12.dp), if (on) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.6f))
         }
@@ -1605,11 +1603,11 @@ private fun ConnectivityWide(context: Context) {
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(CcLayout.WIDE_GAP.dp)) {
                 pair.forEach { e ->
                     Row(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
-                        .background(Color.White.copy(alpha = DesignTokens.ccFill.value)).ccPress(onTap = e.tap).padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        .background(Color.White.copy(alpha = DesignTokens.ccFill.value)).ccPress(onTap = e.tap).padding(horizontal = ControlCenterTokens.sPaddingHorizontal),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ControlCenterTokens.sSpacedBy)) {
                         Glyph(Modifier.size(CcLayout.WIDE_ICON.dp).clip(CircleShape)
                             .background(if (e.on) e.color else Color.White.copy(alpha = DesignTokens.ccFill.value)), e.icon, Color.White, 0.52f)
-                        Label(Modifier.weight(1f), t(e.title), e.state, size = 12.sp)
+                        Label(Modifier.weight(1f), t(e.title), e.state, size = ControlCenterTokens.sSize)
                     }
                 }
             }

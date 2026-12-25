@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.design.StocksWidgetTokens
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -88,7 +89,7 @@ internal fun StocksContent(quotes: List<Quote>, cols: Int, rows: Int, modifier: 
                         Spark(q, Modifier.weight(1f).height(L.sparkH.dp).padding(horizontal = L.gap.dp), filled = false)
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                             BasicText(number(q.price), style = style(L.body, weight = FontWeight.SemiBold), maxLines = 1)
-                            Box(Modifier.clip(RoundedCornerShape(L.pillCorner.dp)).background(colour(q)).padding(horizontal = 4.dp)) {
+                            Box(Modifier.clip(RoundedCornerShape(L.pillCorner.dp)).background(colour(q)).padding(horizontal = StocksWidgetTokens.stocksContentPaddingHorizontal)) {
                                 BasicText("${signed(q.percent)}%", style = style(L.small, weight = FontWeight.SemiBold), maxLines = 1)
                             }
                         }
@@ -116,8 +117,8 @@ private fun Spark(q: Quote, modifier: Modifier, filled: Boolean) {
         }
         if (filled) drawPath(Path().apply { addPath(line); lineTo(size.width, size.height); lineTo(0f, size.height); close() },
             Brush.verticalGradient(listOf(colour(q).copy(alpha = L.fill), Color.Transparent)))
-        drawLine(L.grey.copy(alpha = 0.6f), Offset(0f, y(previous)), Offset(size.width, y(previous)), 1.dp.toPx(),
-            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+        drawLine(L.grey.copy(alpha = 0.6f), Offset(0f, y(previous)), Offset(size.width, y(previous)), StocksWidgetTokens.yY.toPx(),
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(StocksWidgetTokens.yFloatArrayOf.toPx(), StocksWidgetTokens.yToPx.toPx())))
         drawPath(line, colour(q), style = Stroke(L.line.dp.toPx(), cap = StrokeCap.Round))
     }
 }

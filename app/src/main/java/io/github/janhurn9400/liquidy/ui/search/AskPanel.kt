@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.search
 
+import io.github.janhurn9400.liquidy.design.AskPanelTokens
 import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -64,8 +65,6 @@ import io.github.janhurn9400.liquidy.glass.LiquidGlass
 import io.github.janhurn9400.liquidy.ui.Inter
 import io.github.janhurn9400.liquidy.ui.home.HomeModel
 import io.github.janhurn9400.liquidy.ui.home.MicGlyph
-
-private const val PER_ROW = 4
 
 /**
  * "Search or Ask": a dark glass field that grows out of the island at the top, the suggested apps in a card below it, and the
@@ -149,13 +148,13 @@ fun AskPanel(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit, onVoice: (() 
 
         // suggested apps
         val rows = AppSearch.suggestionRows
-        val apps = if (rows == 0) emptyList() else model.searchSuggestions(PER_ROW * rows)
+        val apps = if (rows == 0) emptyList() else model.searchSuggestions(AskPanelTokens.PER_ROW * rows)
         if (!typing && talking) Conversation(model, answerRoom,
             Modifier.offset(x = L.SIDE.dp, y = (L.TOP + L.FIELD_H + L.GAP).dp).width(full.dp))
         if (!typing && !talking) Column(Modifier.offset(x = L.SIDE.dp, y = (L.TOP + L.FIELD_H + L.GAP).dp).width(full.dp),
             verticalArrangement = Arrangement.spacedBy(L.GAP.dp)) {
           if (apps.isNotEmpty()) {
-            val lines = apps.chunked(PER_ROW)
+            val lines = apps.chunked(AskPanelTokens.PER_ROW)
             LiquidGlass(
                 shape = RoundedRectangle(L.CARD_CORNER.dp),
                 thickness = DesignTokens.glassThicknessLarge.value,
@@ -173,14 +172,14 @@ fun AskPanel(model: HomeModel, onLaunch: (AppEntry, Rect) -> Unit, onVoice: (() 
                     lines.forEach { line ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             line.forEach { app -> SearchAppCell(app) { b -> launch(app, b) } }
-                            repeat(PER_ROW - line.size) { Spacer(Modifier.width(DesignTokens.labelWidth.dp).height(1.dp)) }
+                            repeat(AskPanelTokens.PER_ROW - line.size) { Spacer(Modifier.width(DesignTokens.labelWidth.dp).height(AskPanelTokens.launchHeight)) }
                         }
                     }
                 }
             }
         }
           BeforeSearching(model, Modifier.fillMaxWidth().graphicsLayer { alpha = model.askAmount.value.coerceIn(0f, 1f) },
-              maxRows = if (apps.size > PER_ROW) 2 else 4, fill = Color.Black.copy(alpha = L.DARK))
+              maxRows = if (apps.size > AskPanelTokens.PER_ROW) 2 else 4, fill = Color.Black.copy(alpha = L.DARK))
         }
     }
 }

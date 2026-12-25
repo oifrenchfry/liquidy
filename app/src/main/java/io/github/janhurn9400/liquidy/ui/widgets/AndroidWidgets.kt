@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
+import io.github.janhurn9400.liquidy.design.AndroidWidgetsTokens
 import android.app.Activity
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
@@ -75,7 +76,7 @@ class AndroidWidgetHost(private val context: Context) {
         val maxH = if (rv) (if (p.maxResizeHeight > 0) p.maxResizeHeight / d else Float.MAX_VALUE) else p.minHeight / d * NON_RESIZABLE_STRETCH
         fun fits(w: Float, h: Float) = minW * MIN_FIT_SCALE <= w && minH * MIN_FIT_SCALE <= h && w <= maxW * 1.15f && h <= maxH * 1.15f
         val all = listOf(Triple(2, 2, SLOT_SMALL to SLOT_SMALL), Triple(4, 2, SLOT_WIDE to SLOT_SMALL), Triple(4, 4, SLOT_WIDE to SLOT_LARGE_H),
-            Triple(4, 6, SLOT_WIDE to SLOT_XL_H))
+            Triple(4, 6, SLOT_WIDE to AndroidWidgetsTokens.SLOT_XL_H))
         val ok = all.filter { (_, _, wh) -> fits(wh.first, wh.second) }.map { it.first to it.second }
         return ok.ifEmpty { listOf(iosSize(p)) }
     }
@@ -187,7 +188,6 @@ class AndroidWidgetHost(private val context: Context) {
         private const val SLOT_SMALL = 158f
         private const val SLOT_WIDE = 338f
         private const val SLOT_LARGE_H = 354f
-        private const val SLOT_XL_H = 555f
         /** A too-large widget isn't shrunk below 72 % (unreadable otherwise) → don't offer the size. */
         const val MIN_FIT_SCALE = 0.72f
         /** Non-resizable axis: offer at most this much larger than the minimum (the rest would stay empty). */
@@ -250,7 +250,7 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         val wallpaper = io.github.janhurn9400.liquidy.ui.home.LocalWallpaper.current
         when (look) {
             WidgetLook.Original -> Unit
-            WidgetLook.Dark -> Box(Modifier.matchParentSize().background(Color(0xFF1C1C1E)))
+            WidgetLook.Dark -> Box(Modifier.matchParentSize().background(AndroidWidgetsTokens.androidWidgetBackgroundColor))
             else -> if (wallpaper == null) WidgetGlassPlate(look, Modifier.matchParentSize())
                 else io.github.janhurn9400.liquidy.ui.home.WithWallpaperGlass(wallpaper) { WidgetGlassPlate(look, Modifier.matchParentSize()) }
         }
@@ -290,16 +290,15 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
 
 /** Padlock on a dark card. */
 @Composable
-private fun LockedWidget(modifier: Modifier) = Box(modifier.background(Color(0xFF1C1C1E)), contentAlignment = Alignment.Center) {
-    androidx.compose.foundation.Canvas(Modifier.requiredSize(LOCK_GLYPH.dp)) {
-        val w = size.width; val ink = Color.White.copy(alpha = 0.55f)
+private fun LockedWidget(modifier: Modifier) = Box(modifier.background(AndroidWidgetsTokens.lockedWidgetBackgroundColor), contentAlignment = Alignment.Center) {
+    androidx.compose.foundation.Canvas(Modifier.requiredSize(AndroidWidgetsTokens.LOCK_GLYPH.dp)) {
+        val w = size.width; val ink = AndroidWidgetsTokens.lockedWidgetInkColor
         val line = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.1f)
         drawArc(ink, 180f, 180f, false, androidx.compose.ui.geometry.Offset(w * 0.28f, w * 0.08f), androidx.compose.ui.geometry.Size(w * 0.44f, w * 0.6f), style = line)
         drawRoundRect(ink, androidx.compose.ui.geometry.Offset(w * 0.14f, w * 0.42f), androidx.compose.ui.geometry.Size(w * 0.72f, w * 0.52f),
             androidx.compose.ui.geometry.CornerRadius(w * 0.12f))
     }
 }
-private const val LOCK_GLYPH = 34f
 
 /**
  * The home screen's gesture layer lies above all widgets and intercepts every touch — Android widgets would

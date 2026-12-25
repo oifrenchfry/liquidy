@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.wallpaper
 
+import io.github.janhurn9400.liquidy.design.PhotoPickerTokens
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -179,9 +180,9 @@ fun PhotoPicker(onClose: () -> Unit, onPickMany: ((List<String>) -> Unit)? = nul
                                     if (onPickMany == null) onPick(uri) else chosen = if (uri in chosen) chosen - uri else chosen + uri
                                 })
                                 val n = chosen.indexOf(uri)
-                                if (n >= 0) Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(24.dp)
-                                    .clip(RoundedCornerShape(12.dp)).background(Color(0xFF007AFF)), contentAlignment = Alignment.Center) {
-                                    BasicText("${n + 1}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White))
+                                if (n >= 0) Box(Modifier.align(Alignment.BottomEnd).padding(PhotoPickerTokens.closePadding).size(PhotoPickerTokens.closeSize)
+                                    .clip(RoundedCornerShape(PhotoPickerTokens.closeCorner)).background(PhotoPickerTokens.closeBackgroundColor), contentAlignment = Alignment.Center) {
+                                    BasicText("${n + 1}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = PhotoPickerTokens.closeFontSize, color = Color.White))
                                 }
                             }
                         }
@@ -210,11 +211,11 @@ fun PhotoPicker(onClose: () -> Unit, onPickMany: ((List<String>) -> Unit)? = nul
                     }
                 }
             }
-            if (chosen.isNotEmpty()) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).zIndex(1f)
-                .clip(RoundedCornerShape(24.dp)).background(Color(0xFF007AFF)).clickable { onPickMany?.invoke(chosen) }
-                .padding(horizontal = 28.dp, vertical = 13.dp)) {
+            if (chosen.isNotEmpty()) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = PhotoPickerTokens.closePaddingBottom).zIndex(1f)
+                .clip(RoundedCornerShape(PhotoPickerTokens.closeCorner2)).background(PhotoPickerTokens.closeBackgroundColor).clickable { onPickMany?.invoke(chosen) }
+                .padding(horizontal = PhotoPickerTokens.closePaddingHorizontal, vertical = PhotoPickerTokens.closePaddingVertical)) {
                 BasicText(stringResource(R.string.photos_use, chosen.size),
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = Color.White))
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = PhotoPickerTokens.closeFontSize2, color = Color.White))
             }
             // ── Glass header above the grid ──
             CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {

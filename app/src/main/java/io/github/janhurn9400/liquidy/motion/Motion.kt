@@ -8,6 +8,9 @@ import io.github.janhurn9400.liquidy.tuning.tunable
  */
 object Motion {
 
+    // M-ISLAND-WAVE — the island's music bars move to their next heights this often. [ESTIMATED]
+    const val ISLAND_WAVE_STEP_MS = 80L
+
     // M-NC-PINCH — pinch on the Lock Screen's notifications changes the layout once the fingers' distance has changed to
     // this share (or its inverse when spreading). [ESTIMATED]
     val ncPinch = tunable("M-NC-PINCH.ratio", "Pinch changes the layout from", "Motion", 0.75f, 0.4f, 0.95f, "×")
