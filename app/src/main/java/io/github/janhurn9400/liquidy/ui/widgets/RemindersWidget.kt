@@ -142,21 +142,20 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
     remember { RemindersStore.load(context) }
     val open = RemindersStore.open
     val density = androidx.compose.ui.platform.LocalDensity.current
-    BoxWithConstraints(modifier.background(widgetBackground(Color(0xFF1C1C1E)))) {
+    val ink = if (LocalWidgetTinted.current) Color.White else Color.Black
+    BoxWithConstraints(modifier.background(widgetBackground(Color.White))) {
         val s = maxHeight.value / (if (rows >= 6) 564f else if (rows >= 4) 363f else 163f)
         Column(Modifier.fillMaxSize().padding(horizontal = (16 * s).dp, vertical = (14 * s).dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ListGlyph((26 * s).dp)
-                Spacer(Modifier.weight(1f))
-                BasicText("${open.size}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = (28 * s).sp, color = ORANGE))
+            // list name left, how many are open right (iOS 27 user guide pictures; the smaller sizes there)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(stringResource(R.string.widget_reminders), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = (15 * s).sp, color = ORANGE))
+                BasicText("${open.size}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = (22 * s).sp, color = ink))
             }
-            Spacer(Modifier.height((4 * s).dp))
-            BasicText(stringResource(R.string.widget_reminders), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold,
-                fontSize = (15 * s).sp, color = ORANGE))
-            Spacer(Modifier.height((8 * s).dp))
-            val max = when { rows >= 6 -> 20; rows >= 4 -> 8; cols >= 4 -> 3; else -> 2 }
+            Spacer(Modifier.height((10 * s).dp))
+            val max = when { rows >= 6 -> 12; rows >= 4 -> 7; else -> 3 }
             if (open.isEmpty() && RemindersStore.lingering.isEmpty()) BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
-            Column(verticalArrangement = Arrangement.spacedBy((6 * s).dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy((16 * s).dp)) {
                 RemindersStore.items.filter { !it.done || it.id in RemindersStore.lingering }.take(max).forEach { r ->
                     androidx.compose.runtime.key(r.id) {
                         val token = remember { Any() }
@@ -171,11 +170,11 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
                             val k = if (co.size.height > 0) b.height / co.size.height else 1f // widget scaled (press, page)
                             val pad = TICK_PAD * s * density.density * k
                             ReminderTaps.set(token, r.id, if (b.isEmpty) b else
-                                androidx.compose.ui.geometry.Rect(b.left - 2 * pad, b.top - pad, b.left + (14 + 8) * s * density.density * k, b.bottom + pad))
+                                androidx.compose.ui.geometry.Rect(b.left - 2 * pad, b.top - pad, b.left + (22 + 10) * s * density.density * k, b.bottom + pad))
                         }, verticalAlignment = Alignment.CenterVertically) {
-                            Circle((14 * s).dp, r.done)
-                            Spacer(Modifier.width((8 * s).dp))
-                            BasicText(r.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowStyle(s))
+                            Circle((22 * s).dp, r.done)
+                            Spacer(Modifier.width((10 * s).dp))
+                            BasicText(r.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowStyle(s).copy(color = ink))
                         }
                     }
                 }
@@ -262,21 +261,7 @@ private fun glyphOnColour(): Color = when (WidgetLook.current()) {
     else -> Color(0xFF1C1C1E)
 }
 
-@Composable
-private fun ListGlyph(size: androidx.compose.ui.unit.Dp) = Box(Modifier.size(size).clip(RoundedCornerShape(50)).background(ORANGE),
-    contentAlignment = Alignment.Center) {
-    val ink = glyphOnColour()
-    Canvas(Modifier.size(size * 0.55f)) {
-        val s = this.size.width; val w = s * 0.12f
-        for (k in 0..2) {
-            val y = s * (0.2f + k * 0.3f)
-            drawCircle(ink, w * 0.7f, Offset(s * 0.12f, y))
-            drawLine(ink, Offset(s * 0.35f, y), Offset(s * 0.95f, y), w, StrokeCap.Round)
-        }
-    }
-}
-
-private fun rowStyle(s: Float) = TextStyle(fontFamily = Inter, fontSize = (14 * s).sp, color = Color.White)
-private const val TICK_PAD = 3f // half the gap between two rows (pt at the medium widget's scale)
+private fun rowStyle(s: Float) = TextStyle(fontFamily = Inter, fontSize = (14 * s).sp)
+private const val TICK_PAD = 8f // about half the gap between two rows (pt at the medium widget's scale)
 private val ORANGE = Color(0xFFFF9F0A)
 private val GREY = Color(0xFF8E8E93)

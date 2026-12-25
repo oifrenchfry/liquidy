@@ -666,7 +666,7 @@
     <string name="wcfg_symbols">Symbols</string>
     <string name="widget_news">News</string>
     <string name="widget_news_desc">The latest headlines.</string>
-    <string name="widget_news_top">Latest Stories</string>
+    <string name="widget_news_top">Top Stories</string>
     <string name="wcfg_news_title">News Feed</string>
     <string name="wcfg_feed">Feed</string>
     <string name="wcfg_feed_hint">RSS or Atom address</string>
@@ -828,4 +828,17 @@
     <string name="neptune_wallpaper_about">Neptune, slowly turning. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
     <string name="planets_wallpaper">Planets</string>
     <string name="planets_wallpaper_about">All eight planets, true to size. Liquid Glass bends them. Pauses when hidden and in battery saver.</string>
+    <plurals name="widget_all_day">
+        <item quantity="one">%d all-day event</item>
+        <item quantity="other">%d all-day events</item>
+    </plurals>
+    <plurals name="widget_more_events">
+        <item quantity="one">%d more event</item>
+        <item quantity="other">%d more events</item>
+    </plurals>
+    <string name="widget_tomorrow">TOMORROW</string>
+    <string name="widget_tomorrow_short">Tomorrow</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_yesterday">Yesterday</string>
+    <string name="widget_hours">%sHRS</string>
 </resources>

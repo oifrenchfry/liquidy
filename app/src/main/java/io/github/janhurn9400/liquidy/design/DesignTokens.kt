@@ -1115,9 +1115,47 @@ object StocksWidgetLayout {
     const val checkMs = 60_000L     // how often the repository is asked whether its quotes are too old
 }
 
+/**
+ * The Calendar widget. Colours, small and extra large measured off the pictures in the iOS 27 user guide
+ * (support.apple.com); medium and large values are guesses.
+ */
+object CalendarWidgetLayout {
+    val red = Color(0xFFFF3B30)
+    const val pad = 17f
+    const val gap = 5f
+    const val weekday = 11.5f       // sp, like the other text sizes
+    const val day = 30f
+    const val badge = 16f
+    const val title = 13f
+    const val event = 12f
+    const val eventTime = 11f
+    const val boxCorner = 4f
+    const val boxAlpha = 0.14f
+    const val bar = 3f
+    const val textShade = 0.45f     // event text: the calendar colour moved this far towards the ink
+    const val faded = 0.5f
+    const val line = 0.1f
+    const val mediumDate = 110f
+    const val listDate = 58f
+    const val listHeading = 26f
+    const val listRow = 36f
+    const val listDays = 7
+    const val listMax = 8
+    const val loadSmall = 8
+    // extra large: two columns of hours
+    const val columnGap = 10f
+    const val gutter = 16f          // where the hour numbers stand
+    const val hour = 50f            // one hour is this tall
+    const val hourTop = 7f          // half an hour-number line
+    const val minBlock = 23f
+    const val detailFrom = 36f      // blocks this tall also name the time
+    const val morning = 9
+    const val tickMs = 60_000L
+}
+
 /** The News widget, all [ESTIMATED]. */
 object NewsWidgetLayout {
-    val background = Color(0xFF1C1C1E)
+    val background = Color.White
     val accent = Color(0xFFFF375F)
     val grey = Color(0xFF8E8E93)
     const val pad = 15f
@@ -1131,6 +1169,7 @@ object NewsWidgetLayout {
     const val listLarge = 5
     const val listXl = 8
     const val checkMs = 5 * 60_000L
+    const val mark = 18f
 }
 
 /** The Contacts widget, all [ESTIMATED]. */

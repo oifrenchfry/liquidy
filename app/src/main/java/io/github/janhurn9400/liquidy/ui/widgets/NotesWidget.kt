@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -95,17 +96,38 @@ internal fun NotesWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
     remember { NotesStore.load(context) }
     val notes = NotesStore.items
+    val small = cols < 4 && rows < 4
+    if (small) { SmallNote(notes.firstOrNull(), modifier); return }
     Column(modifier.background(widgetBackground(L.background)).padding(horizontal = L.pad.dp, vertical = L.padV.dp)) {
         BasicText(stringResource(R.string.widget_notes), style = style(L.head, L.accent, FontWeight.SemiBold))
         Spacer(Modifier.height(L.gap.dp))
         if (notes.isEmpty()) BasicText(stringResource(R.string.notes_none), style = style(L.body, L.grey))
-        else if (cols < 4 && rows < 4) {
-            BasicText(notes[0].title, style = style(L.title, weight = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            BasicText(notes[0].preview, style = style(L.body, L.grey), maxLines = 3, overflow = TextOverflow.Ellipsis)
-        } else notes.take(if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else L.listWide).forEach { n ->
+        else notes.take(if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else L.listWide).forEach { n ->
             BasicText(n.title, style = style(L.title, weight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (rows >= 4) BasicText(n.preview.ifEmpty { " " }, style = style(L.body, L.grey), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(L.gap.dp))
+        }
+    }
+}
+
+/**
+ * Small: one note under a yellow band with its date at the bottom. After a published home screen picture of the widget
+ * (iDownloadBlog, 2024, iOS 18); no iOS 27 picture was found.
+ */
+@Composable
+private fun SmallNote(note: NotesStore.Note?, modifier: Modifier) {
+    val tinted = LocalWidgetTinted.current
+    val ink = if (tinted) Color.White else Color.Black
+    Box(modifier.background(widgetBackground(Color.White))) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.26f).background(widgetBackground(L.accent)))
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = L.pad.dp, vertical = L.padV.dp)) {
+                BasicText(note?.title ?: stringResource(R.string.notes_none), style = style(L.title, ink, FontWeight.Medium),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                BasicText(note?.preview.orEmpty(), Modifier.weight(1f), style = style(L.body, L.grey), overflow = TextOverflow.Ellipsis)
+                if (note != null) BasicText(java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(java.util.Date(note.changed)),
+                    style = style(L.body, L.grey), maxLines = 1)
+            }
         }
     }
 }
