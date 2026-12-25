@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
-import android.graphics.Canvas
 import android.graphics.HardwareRenderer
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -30,7 +29,8 @@ import kotlin.math.sqrt
 /**
  * The built-in live wallpapers, after the Astronomy wallpaper's "views of the Earth, moon, and solar system" (Apple
  * Newsroom, "iOS 16 is available today"). Nothing of Apple's is used: the Earth is NASA's public-domain Blue Marble
- * and Black Marble imagery under clouds of our own (assets/space), the rest is generated here.
+ * and Black Marble imagery under clouds of our own, the Moon is NASA's LRO colour map (assets/space); the rest is
+ * generated here.
  *  - [Sky.Earth] shows the side you are on (by time zone), sunlit as it is right now, city lights at night,
  *  - [Sky.Moon] shows today's phase and sways a little,
  *  - [Sky.Solar] starts the eight planets where they are today and lets them circle faster than real.
@@ -65,8 +65,6 @@ object SpaceScene {
     private const val SWAY_DEGREES = 12f // [ESTIMATED]
     private const val CLOUD_DRIFT_S = 1800f // one trip of the clouds around the planet [ESTIMATED]
 
-    private const val TEX_W = 1024
-    private const val TEX_H = 512
 
     private var played = 0L
     private var since = 0L // 0 = standing still
@@ -88,16 +86,21 @@ object SpaceScene {
     /** Surfaces, equirectangular. Loaded once per process; takes a moment, so never call on the main thread. */
     private class Maps(val day: Bitmap, val night: Bitmap, val clouds: Bitmap)
     private var maps: Maps? = null
-    @Synchronized
-    private fun earth(context: Context): Maps = maps ?: run {
-        fun load(name: String, config: Bitmap.Config) = context.assets.open("space/$name.jpg").use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = config; inScaled = false })!!
-        }
-        // the night side's dark gradients need all eight bits, the others save half their memory
-        Maps(load("earth_day", Bitmap.Config.RGB_565), load("earth_night", Bitmap.Config.ARGB_8888),
-            load("earth_clouds", Bitmap.Config.RGB_565)).also { maps = it }
+    private var moonMap: Bitmap? = null
+
+    private fun load(context: Context, name: String, config: Bitmap.Config) = context.assets.open("space/$name.jpg").use {
+        BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = config; inScaled = false })!!
     }
-    private val moon: Bitmap by lazy { makeMoon() }
+
+    @Synchronized
+    private fun earth(context: Context): Maps = maps ?: Maps(
+        // the night side's dark gradients need all eight bits, the others save half their memory
+        load(context, "earth_day", Bitmap.Config.RGB_565), load(context, "earth_night", Bitmap.Config.ARGB_8888),
+        load(context, "earth_clouds", Bitmap.Config.RGB_565),
+    ).also { maps = it }
+
+    @Synchronized
+    private fun moon(context: Context): Bitmap = moonMap ?: load(context, "moon", Bitmap.Config.ARGB_8888).also { moonMap = it }
 
     /** A drawing instance; each user (service, glass, still) has its own, as uniforms are per instance. */
     class Picture internal constructor(context: Context, private val sky: Sky, private val width: Int, private val height: Int) {
@@ -111,8 +114,9 @@ object SpaceScene {
                 }
             }
             if (sky == Sky.Moon) {
-                setInputShader("surface", texture(moon))
-                setFloatUniform("tex", TEX_W.toFloat(), TEX_H.toFloat())
+                val m = moon(context)
+                setInputShader("surface", texture(m))
+                setFloatUniform("tex", m.width.toFloat(), m.height.toFloat())
             }
         }
         private val bodies = FloatArray(planets.size * 4)
@@ -203,119 +207,7 @@ object SpaceScene {
         } finally { renderer.destroy(); reader.close() }
     }.onFailure { android.util.Log.w("SpaceScene", "no still", it) }.getOrNull()
 
-    // ── Artwork ──────────────────────────────────────────────────────────────
-    private fun hash(x: Int, y: Int, z: Int): Float {
-        var h = x * 374761393 + y * 668265263 + z * 1274126177
-        h = (h xor (h ushr 13)) * 1103515245
-        return ((h xor (h ushr 16)) and 0xFFFF) / 65535f
-    }
-
-    private fun noise(x: Float, y: Float, z: Float): Float {
-        val ix = floor(x).toInt(); val iy = floor(y).toInt(); val iz = floor(z).toInt()
-        fun s(t: Float) = t * t * (3 - 2 * t)
-        val fx = s(x - ix); val fy = s(y - iy); val fz = s(z - iz)
-        fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
-        fun row(dy: Int, dz: Int) = mix(hash(ix, iy + dy, iz + dz), hash(ix + 1, iy + dy, iz + dz), fx)
-        return mix(mix(row(0, 0), row(1, 0), fy), mix(row(0, 1), row(1, 1), fy), fz)
-    }
-
-    private fun fbm(x: Float, y: Float, z: Float): Float {
-        var sum = 0f; var amp = 0.5f; var f = 1f
-        repeat(5) { sum += amp * noise(x * f, y * f, z * f); amp *= 0.5f; f *= 2.1f }
-        return sum
-    }
-
-    /** Calls [colour] for each texel with its point on the unit sphere (so the map has no seam). */
-    private fun map(colour: (x: Float, y: Float, z: Float) -> Int): Bitmap {
-        val px = IntArray(TEX_W * TEX_H)
-        for (j in 0 until TEX_H) {
-            val lat = (0.5f - (j + 0.5f) / TEX_H) * PI.toFloat()
-            for (i in 0 until TEX_W) {
-                val lon = (i + 0.5f) / TEX_W * 2 * PI.toFloat()
-                px[j * TEX_W + i] = colour(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon))
-            }
-        }
-        return Bitmap.createBitmap(px, TEX_W, TEX_H, Bitmap.Config.ARGB_8888)
-    }
-
-    private fun mixColour(a: Int, b: Int, t: Float): Int {
-        val k = t.coerceIn(0f, 1f)
-        fun c(shift: Int) = (((a shr shift) and 0xFF) + (((b shr shift) and 0xFF) - ((a shr shift) and 0xFF)) * k).toInt() shl shift
-        return 0xFF000000.toInt() or c(16) or c(8) or c(0)
-    }
-
-    /** Grey highlands, dark plains and craters. Ours, not a map of the real one. */
-    private fun makeMoon(): Bitmap {
-        val grey = FloatArray(TEX_W * TEX_H)
-        val points = FloatArray(TEX_W * TEX_H * 3)
-        for (j in 0 until TEX_H) {
-            val lat = (0.5f - (j + 0.5f) / TEX_H) * PI.toFloat()
-            for (i in 0 until TEX_W) {
-                val lon = (i + 0.5f) / TEX_W * 2 * PI.toFloat()
-                val x = cos(lat) * sin(lon); val y = sin(lat); val z = cos(lat) * cos(lon)
-                val k = j * TEX_W + i
-                points[k * 3] = x; points[k * 3 + 1] = y; points[k * 3 + 2] = z
-                // the plains lie mostly on the side we see
-                val plain = ((fbm(x * 1.9f + 41, y * 1.9f + 13, z * 1.9f + 29) - 0.47f) * 7f).coerceIn(0f, 1f) *
-                    (z * 1.6f + 0.6f).coerceIn(0f, 1f)
-                grey[k] = 0.66f + (fbm(x * 9f, y * 9f + 51, z * 9f) - 0.5f) * 0.32f - plain * 0.33f
-            }
-        }
-        val random = java.util.Random(7)
-        repeat(1800) { n ->
-            val cz = random.nextFloat() * 2 - 1
-            val around = random.nextFloat() * 2 * PI.toFloat()
-            val flat = sqrt(1 - cz * cz)
-            // many small ones, few large ones; the last two are young, with bright rays
-            val rayed = n >= 1798
-            val radius = if (rayed) 0.035f else 0.005f + 0.1f * random.nextFloat().let { it * it * it * it * it * it * it }
-            val cx: Float; val cy: Float; val depth: Float
-            if (rayed) {
-                val up = if (n == 1798) -0.68f else 0.17f
-                val side = if (n == 1798) -0.12f else -0.33f
-                cx = side; cy = up; depth = sqrt(1 - side * side - up * up)
-            } else { cx = flat * cos(around); cy = flat * sin(around); depth = cz }
-            stamp(grey, points, cx, cy, depth, radius, if (rayed) 8f else 1.35f, rayed)
-        }
-        val px = IntArray(TEX_W * TEX_H) { k ->
-            val v = grey[k].coerceIn(0f, 1f)
-            // a touch warmer than neutral
-            0xFF000000.toInt() or ((v * 255).toInt() shl 16) or ((v * 251).toInt() shl 8) or (v * 243).toInt()
-        }
-        return Bitmap.createBitmap(px, TEX_W, TEX_H, Bitmap.Config.ARGB_8888)
-    }
-
-    /** One crater at ([cx], [cy], [cz]) with angular [radius]; [reach] × radius is how far it marks the ground. */
-    private fun stamp(grey: FloatArray, points: FloatArray, cx: Float, cy: Float, cz: Float, radius: Float, reach: Float, rayed: Boolean) {
-        val lat = kotlin.math.asin(cy)
-        val lon = kotlin.math.atan2(cx, cz)
-        val far = radius * reach
-        val top = ((0.5f - (lat + far) / PI.toFloat()) * TEX_H).toInt().coerceAtLeast(0)
-        val bottom = ((0.5f - (lat - far) / PI.toFloat()) * TEX_H).toInt().coerceAtMost(TEX_H - 1)
-        // near a pole a circle covers every longitude
-        val widest = cos((abs(lat) + far).coerceAtMost(PI.toFloat() / 2))
-        val half = if (widest * PI.toFloat() <= far) TEX_W / 2 else (far / widest / (2 * PI.toFloat()) * TEX_W).toInt() + 1
-        val mid = (lon / (2 * PI.toFloat()) * TEX_W).toInt()
-        for (j in top..bottom) for (o in -half until half) {
-            val k = j * TEX_W + (mid + o).mod(TEX_W)
-            val dx = points[k * 3] - cx; val dy = points[k * 3 + 1] - cy; val dz = points[k * 3 + 2] - cz
-            val t = sqrt(dx * dx + dy * dy + dz * dz) / radius // chord ≈ angle for circles this small
-            if (t >= reach) continue
-            if (t < 1.35f) {
-                val rim = (1f - abs(t - 1f) / 0.3f).coerceAtLeast(0f)
-                // the floor is shaded towards the top left, lit towards the bottom right: reads as a bowl
-                val slope = if (t < 0.9f) ((dx - dy) / radius * 0.06f) - 0.05f else 0f
-                grey[k] += rim * 0.07f + slope * 0.8f
-            }
-            if (rayed) {
-                // streaks by bearing around the crater
-                val bearing = kotlin.math.atan2(dy, dx * cz - dz * cx)
-                val streak = ((noise(bearing * 7f, cx * 40f, cy * 40f) - 0.45f) * 3f).coerceIn(0f, 1f)
-                grey[k] += (1f - t / reach) * (streak * 0.22f + if (t < 1.6f) 0.12f else 0f)
-            }
-        }
-    }
-
+    // ── Shaders ──────────────────────────────────────────────────────────────
     private const val SUN_Y = 0.6f
 
     private const val STARS = """
@@ -357,9 +249,10 @@ float4 main(float2 coord) {
         return float4(space + float3(0.55, 0.60, 0.72) * exp(-(r - 1.0) * 11.0) * (0.05 + 0.22 * full), 1.0);
     }
     float3 n = float3(p, sqrt(1.0 - r * r));
-    float u = atan(n.x, n.z) / 6.2831853 + sway * 0.018;
+    float u = atan(n.x, n.z) / 6.2831853 + 0.5 + sway * 0.018; // the near side is the middle of the map
     float v = 0.5 - asin(clamp(n.y + sway * 0.015 * n.z, -1.0, 1.0)) / 3.1415927;
     float3 ground = surface.eval(float2(fract(u) * tex.x, v * tex.y)).rgb;
+    ground = clamp((ground - 0.5) * 1.35 + 0.47, 0.0, 1.0); // the map is made flat
     float light = smoothstep(-0.04, 0.32, dot(n, sun));
     // the dark part in earthshine: still enough to see and bend
     float3 colour = ground * mix(float3(0.13, 0.15, 0.22), float3(1.12), light);
