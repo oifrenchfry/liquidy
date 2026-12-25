@@ -210,8 +210,8 @@ private fun CallRow(a: LiveActivities.Activity, modifier: Modifier) {
             Changing(a.title) { BasicText(it, style = text(18f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         // hang up always first (left), answer at the outer edge; other actions (speaker …) keep their words in the app
-        a.actions.filter { it.ends }.take(1).plus(a.actions.filter { it.answers }.take(1)).forEach { act ->
-            Spacer(Modifier.width(12.dp))
+        a.actions.filter { it.ends }.take(1).plus(a.actions.filter { it.answers }.take(1)).forEachIndexed { i, act ->
+            Spacer(Modifier.width(if (i == 0) 12.dp else L.CALL_GAP.dp))
             Round(act, if (act.ends) RED else GREEN) { Glyph(PHONE, 26f, Color.White, turn = if (act.ends) HANG_UP_TURN else 0f) }
         }
     }

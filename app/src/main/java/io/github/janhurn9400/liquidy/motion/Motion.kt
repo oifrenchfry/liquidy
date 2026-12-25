@@ -284,6 +284,7 @@ object Motion {
     val widgetResizeBlurOut = tunable("M-WIDGET-RESIZE.blurOut", "Content sharp again", "Widgets", 220f, 0f, 800f, "ms")
 
     val switcherOpen = iosSpring("M-SWITCHER", "App switcher: open", response = 0.35f, dampingFraction = 0.9f) // [ESTIMATED]
+    val switcherSnap = iosSpring("M-SWITCHER.snap", "App switcher: settle on a card", response = 0.35f, dampingFraction = 1.0f) // [ESTIMATED]
     val switcherQuit = iosSpring("M-SWITCHER.quit", "App switcher: swipe an app away", response = 0.3f, dampingFraction = 1.0f) // [ESTIMATED]
     // M-HOME-RETURN — app close: home screen (Android wallpaper + icons) appears blurred and sharpens,
     // nothing moves (iOS, user observation). Strength like the open search, spring [ESTIMATED]
@@ -565,8 +566,11 @@ object Motion {
     val volTapLen = iosSpring("M-VOL.tapLen", "Tapped: length grows into the pill", response = 0.38f, dampingFraction = 0.85f)
     val volSnap = iosSpring("M-VOL.snap", "Volume setup: bar snaps to the nearest edge", response = 0.4f, dampingFraction = 0.78f) // [ESTIMATED]
 
-    // M-ISLAND — Dynamic Island: compact ↔ expanded, appearing, second activity splitting off [ESTIMATED]
-    val islandOpen = iosSpring("M-ISLAND.open", "Island – expand", response = 0.42f, dampingFraction = 0.76f)
+    // M-ISLAND — Dynamic Island: compact ↔ expanded, appearing, second activity splitting off [ESTIMATED] unless marked
+    // [MEASURED] a call card growing out of the island, filmed iOS 27 phone at 30 fps (youtube VAzZIJESxok 0:26.4–0:26.8, fit 1–2 %):
+    // the height arrives before the width
+    val islandOpen = iosSpring("M-ISLAND.open", "Island – expand, width", response = 0.485f, dampingFraction = 0.86f)
+    val islandOpenTall = iosSpring("M-ISLAND.openTall", "Island – expand, height", response = 0.375f, dampingFraction = 0.8f)
     val islandClose = iosSpring("M-ISLAND.close", "Island – collapse", response = 0.38f, dampingFraction = 0.86f)
     val islandShow = iosSpring("M-ISLAND.show", "Island – activity appears / leaves", response = 0.45f, dampingFraction = 0.78f)
     val islandPress = iosSpring("M-ISLAND.press", "Island – swells while held", response = 0.3f, dampingFraction = 0.8f)

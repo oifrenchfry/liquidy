@@ -905,14 +905,22 @@ object AskLayout {
     const val ANSWER_ROOM = 24f   // kept free under the answers, above the keyboard
 }
 
-/** The app switcher (ui/home/AppSwitcherView). All [ESTIMATED]: Apple publishes no dimensions. */
+/** The app switcher (ui/home/AppSwitcherView). [MEASURED] values from a filmed iOS 27 phone (RESEARCH "App switcher"). */
 object SwitcherLayout {
-    const val CARD_SCALE = 0.68f   // of the screen, both ways
-    const val GAP = 16f            // dp between cards
-    const val CORNER = 28f
-    const val HEADER = 32f         // icon and name above a card
-    const val ICON = 24f
-    const val BIG_ICON = 72f       // card without a picture
+    const val CARD_SCALE = 0.685f  // [MEASURED] of the screen, both ways
+    const val RAISE = 10f          // [MEASURED] dp the cards sit above the middle
+    const val CORNER = 42f         // [MEASURED] the screen's corner at card scale
+    const val HEADER = 46f         // [MEASURED] icon and name centred 23 dp above a card
+    const val HEADER_INSET = 24f   // [MEASURED]
+    const val ICON = 24f           // [MEASURED]
+    const val NAME_SIZE = 17f      // [MEASURED] sp
+    // The stack: a card s places newer than the one in front sits STEP × s card widths to the right and covers it;
+    // older ones crowd together behind it, at FAN × (3^s − 1). [MEASURED] 0.74 newer, −0.25 and −0.33 older
+    const val STEP = 0.74f
+    const val FAN = 0.375f
+    const val OLDER_SHRINK = 0.012f // [MEASURED] per place back
+    const val FLING = 0.15f        // [ESTIMATED] s of the release speed that picks the card to settle on
+    const val BIG_ICON = 72f       // card without a picture [ESTIMATED], like the rest below
     const val BLUR = 30f
     const val DIM = 0.35f
     const val FROM_SCALE = 1.12f   // cards start this large and settle
@@ -946,6 +954,7 @@ object IslandLayout {
     const val ART = 60f                // expanded: artwork / picture
     const val COMPACT_ART = 24f
     const val ROUND = 48f              // call / timer: round buttons and the caller's picture
+    const val CALL_GAP = 18f           // [MEASURED] between decline and answer (19 pt ±3), youtube VAzZIJESxok 0:27, filmed iOS 27 phone
     /** Thin light line around the pill in dark mode ([SOURCED] HIG: "a key line appears around the Dynamic Island"). */
     const val KEY_LINE = 0.75f
     const val CHANGE_BLUR = 6f         // [ESTIMATED] blur of text while it changes
