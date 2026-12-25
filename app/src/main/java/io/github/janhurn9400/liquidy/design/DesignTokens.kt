@@ -1182,7 +1182,7 @@ object NewsWidgetLayout {
 
 /** The Contacts widget, all [ESTIMATED]. */
 object ContactsWidgetLayout {
-    val background = Color(0xFF1C1C1E)
+    val background = Color.White
     val grey = Color(0xFF8E8E93)
     val monogramTop = Color(0xFFA5ABB8)
     val monogramBottom = Color(0xFF858994)

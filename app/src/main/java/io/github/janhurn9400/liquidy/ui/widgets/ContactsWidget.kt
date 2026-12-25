@@ -52,7 +52,7 @@ private fun style(size: Float, colour: Color = Color.White, weight: FontWeight =
 @Composable
 internal fun ContactsWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
-    val count = if (rows >= 4) L.columns * L.rowsLarge else L.columns
+    val count = if (rows >= 4) L.columns * L.rowsLarge else if (cols >= 4) L.columns else 1
     // empty while loading, null = no permission
     var people by remember(count) { mutableStateOf<List<Person>?>(emptyList()) }
     LaunchedWhileStarted(count) {
@@ -70,8 +70,10 @@ internal fun ContactsContent(people: List<Person>?, cols: Int, rows: Int, modifi
                 style = style(L.hint, L.grey))
             return@Box
         }
-        val columns = if (cols >= 4) L.columns else 2
-        val lines = if (rows >= 4) L.rowsLarge else if (cols >= 4) 1 else 2
+        // small is one person, medium four in a row, each named (published pictures of the widget, AppleInsider, iOS 15);
+        // large is a guess
+        val columns = if (cols >= 4) L.columns else 1
+        val lines = if (rows >= 4) L.rowsLarge else 1
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(L.gap.dp)) {
             repeat(lines) { line ->
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(L.gap.dp)) {
@@ -86,10 +88,9 @@ internal fun ContactsContent(people: List<Person>?, cols: Int, rows: Int, modifi
                                 if (person.photo != null) Image(person.photo, person.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 else BasicText(person.initials, style = style(L.initials, weight = FontWeight.SemiBold))
                             }
-                            if (cols >= 4) {
-                                Spacer(Modifier.height(L.nameGap.dp))
-                                BasicText(person.first, style = style(L.name), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                            Spacer(Modifier.height(L.nameGap.dp))
+                            BasicText(person.first, style = style(L.name, if (LocalWidgetTinted.current) Color.White else Color.Black), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

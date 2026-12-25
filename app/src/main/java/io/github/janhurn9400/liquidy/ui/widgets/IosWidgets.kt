@@ -187,7 +187,7 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.CLOCK -> io.github.janhurn9400.liquidy.data.WorldClock.City.decode(config).let { if (cols >= 4) WorldClocks(modifier, it) else ClockWidget(modifier, it) }
         IosWidgetTypes.CALENDAR -> when { rows >= 6 -> CalendarDays(modifier, config); rows >= 4 -> CalendarList(modifier, config); else -> CalendarWidget(cols, modifier, config) }
         IosWidgetTypes.MONTH -> MonthWidget(cols, rows, modifier)
-        IosWidgetTypes.BATTERY -> BatteryWidget(modifier)
+        IosWidgetTypes.BATTERY -> BatteryWidget(cols, rows, modifier)
         IosWidgetTypes.SCREEN_TIME -> ScreenTimeWidget(cols, modifier)
         IosWidgetTypes.MUSIC -> MusicWidget(cols, rows, modifier)
         IosWidgetTypes.SHORTCUTS -> ShortcutsWidget(cols, rows, modifier)
@@ -359,32 +359,88 @@ private object ContentUrisCompat {
 
 // ── Batteries (ring + percent, iOS "Batteries") ────────────────────────────────────────────────
 @Composable
-private fun BatteryWidget(modifier: Modifier) {
+private fun BatteryWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
     var level by remember { mutableStateOf(batteryLevel(context)) }
     LaunchedWhileStarted { while (true) { level = batteryLevel(context); delay(60_000) } }
-    // ring with a phone glyph top left, percentage bottom left (iOS 27 user guide, Today View picture)
+    // medium: four places in a row, the unused ones as empty rings; large: a line per device (published pictures of
+    // older releases). Android gives a launcher no other device's charge, so only the phone's is filled
+    if (rows >= 4) { BatteryList(level, modifier); return }
+    if (cols >= 4) { BatteryRow(level, modifier); return }
+    // small: ring with a phone glyph top left, percentage bottom left (iOS 27 user guide, Today View picture)
     val tinted = LocalWidgetTinted.current
     val ink = if (tinted) Color.White else Color.Black
     BoxWithConstraints(modifier.background(widgetBackground(Color.White))) {
         val side = minOf(maxWidth, maxHeight)
         Box(Modifier.fillMaxSize().padding(side * 0.09f)) {
             Box(Modifier.size(side * 0.39f), contentAlignment = Alignment.Center) {
-                val color = if (level <= 20) Color(0xFFFF3B30) else Color(0xFF34C759)
-                Canvas(Modifier.fillMaxSize()) {
-                    val sw = size.minDimension * 0.11f
-                    val r = size.minDimension / 2 - sw / 2
-                    drawCircle(ink.copy(alpha = 0.12f), r, style = Stroke(sw))
-                    drawArc(color, -90f, 360f * level / 100f, false, Offset(center.x - r, center.y - r),
-                        androidx.compose.ui.geometry.Size(2 * r, 2 * r), style = Stroke(sw, cap = StrokeCap.Round))
-                    val w = size.width * 0.22f; val h = size.height * 0.4f
-                    drawRoundRect(ink, Offset(center.x - w / 2, center.y - h / 2), androidx.compose.ui.geometry.Size(w, h),
-                        androidx.compose.ui.geometry.CornerRadius(w * 0.25f), style = Stroke(size.width * 0.035f))
-                }
+                BatteryRing(level, ink, Modifier.fillMaxSize())
             }
             BasicText("$level%", Modifier.align(Alignment.BottomStart), maxLines = 1,
                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Light, fontSize = (side.value * 0.26f).sp, color = ink))
         }
+    }
+}
+
+/** A charge ring around a phone glyph; [level] null is an unused place, the grey ring alone. */
+@Composable
+private fun BatteryRing(level: Int?, ink: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val sw = size.minDimension * 0.11f
+        val r = size.minDimension / 2 - sw / 2
+        drawCircle(ink.copy(alpha = 0.12f), r, style = Stroke(sw))
+        if (level == null) return@Canvas
+        drawArc(if (level <= 20) Color(0xFFFF3B30) else Color(0xFF34C759), -90f, 360f * level / 100f, false, Offset(center.x - r, center.y - r),
+            androidx.compose.ui.geometry.Size(2 * r, 2 * r), style = Stroke(sw, cap = StrokeCap.Round))
+        phoneGlyph(ink, size.width)
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.phoneGlyph(ink: Color, box: Float) {
+    val w = box * 0.22f; val h = box * 0.4f
+    drawRoundRect(ink, Offset(center.x - w / 2, center.y - h / 2), androidx.compose.ui.geometry.Size(w, h),
+        androidx.compose.ui.geometry.CornerRadius(w * 0.25f), style = Stroke(box * 0.035f))
+}
+
+@Composable
+private fun BatteryRow(level: Int, modifier: Modifier) {
+    val ink = if (LocalWidgetTinted.current) Color.White else Color.Black
+    Row(modifier.background(widgetBackground(Color.White)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        repeat(4) { i ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                BatteryRing(level.takeIf { i == 0 }, ink, Modifier.fillMaxWidth().aspectRatio(1f))
+                Spacer(Modifier.height(12.dp))
+                BasicText(if (i == 0) "$level%" else " ", maxLines = 1,
+                    style = TextStyle(fontFamily = Inter, fontSize = 22.sp, color = ink))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatteryList(level: Int, modifier: Modifier) {
+    val ink = if (LocalWidgetTinted.current) Color.White else Color.Black
+    Column(modifier.background(widgetBackground(Color.White)).padding(horizontal = 18.dp, vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(24.dp)) { phoneGlyph(ink, size.width * 1.8f) }
+            Spacer(Modifier.width(10.dp))
+            BasicText(android.os.Build.MODEL, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = ink))
+            BasicText("$level%", style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = ink))
+            Spacer(Modifier.width(8.dp))
+            Canvas(Modifier.size(28.dp, 13.dp)) {
+                val body = size.width - 3.dp.toPx()
+                drawRoundRect(ink.copy(alpha = 0.3f), size = androidx.compose.ui.geometry.Size(body, size.height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = Stroke(1.dp.toPx()))
+                drawRoundRect(if (level <= 20) Color(0xFFFF3B30) else Color(0xFF34C759), Offset(2.dp.toPx(), 2.dp.toPx()),
+                    androidx.compose.ui.geometry.Size((body - 4.dp.toPx()) * level / 100f, size.height - 4.dp.toPx()),
+                    androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                drawRoundRect(ink.copy(alpha = 0.3f), Offset(body + 1.dp.toPx(), size.height * 0.3f),
+                    androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height * 0.4f))
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = 0.12f)))
     }
 }
 
