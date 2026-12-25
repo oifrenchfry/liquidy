@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -76,6 +78,21 @@ internal fun isBlank(icon: android.graphics.Bitmap): Boolean {
     }
     return true
 }
+
+/** A grey, mostly dark picture (ARGB pixels): a black symbol that would vanish on a dark or glass tile. */
+internal fun isDarkGlyph(pixels: IntArray): Boolean {
+    var seen = 0; var light = 0L
+    for (p in pixels) {
+        if (p ushr 24 < 128) continue
+        val r = p shr 16 and 255; val g = p shr 8 and 255; val b = p and 255
+        if (maxOf(r, g, b) - minOf(r, g, b) > 24) return false
+        seen++; light += (r + g + b) / 3
+    }
+    return seen > 0 && light / seen < 90
+}
+
+private val invert = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+    -1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)))
 
 /** null = not the default home app, so Android does not hand out other apps' shortcuts. */
 private fun loadTiles(context: Context, count: Int): List<ShortcutTile>? {
@@ -143,7 +160,11 @@ internal fun ShortcutGrid(tiles: List<ShortcutTile>?, columns: Int, lines: Int, 
                             val colours = if (LocalWidgetTinted.current) L.glassTile to L.glassTile else L.tiles[i % L.tiles.size]
                             Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(L.corner.dp))
                                 .background(Brush.verticalGradient(listOf(colours.first, colours.second))).widgetTap(tile.open).padding(L.tilePad.dp)) {
-                                tile.icon?.let { Image(it, null, Modifier.size(L.icon.dp).clip(CircleShape)) }
+                                tile.icon?.let { icon ->
+                                    // the other symbols on these tiles are white: a black one is turned round
+                                    val dark = remember(icon) { IntArray(icon.width * icon.height).also { icon.readPixels(it) }.let(::isDarkGlyph) }
+                                    Image(icon, null, Modifier.size(L.icon.dp).clip(CircleShape), colorFilter = if (dark) invert else null)
+                                }
                                 BasicText(tile.label, Modifier.align(Alignment.BottomStart),
                                     style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = L.textSize.sp, color = Color.White),
                                     overflow = TextOverflow.Ellipsis,
