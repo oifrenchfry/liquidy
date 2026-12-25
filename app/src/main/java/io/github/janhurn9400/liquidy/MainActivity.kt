@@ -304,6 +304,12 @@ class MainActivity : ComponentActivity() {
                     shownOurs != null -> shownOurs
                     else -> systemPixels ?: wallpaper
                 }
+                // small frames of our video for the glass, only while the home screen is visible
+                val movingGlass = video && !aligned && !stillOnly
+                io.github.janhurn9400.liquidy.data.LaunchedWhileStarted(movingGlass, w, h, io.github.janhurn9400.liquidy.data.VideoWallpaper.version) {
+                    io.github.janhurn9400.liquidy.glass.MovingWallpaper.clear()
+                    if (movingGlass) io.github.janhurn9400.liquidy.glass.MovingWallpaper.run(this@MainActivity, w, h)
+                }
                 // what glass and blur see
                 val homeWallpaper = if (live && !aligned && !stillOnly) noPicture else stillWallpaper
                 // Draw ourselves only if we neither know nor may read Android's image (otherwise the glass wouldn't match)

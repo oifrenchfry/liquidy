@@ -61,6 +61,13 @@ object WallpaperCropModel {
         return r
     }
 
+    /** Zoom Android puts on a live wallpaper's surface, the same as on a still picture. */
+    fun liveZoom(context: Context, screenW: Int, screenH: Int): Float {
+        if (isMiuiWallpaper(context)) return 1f
+        val h = helper(context) ?: return 1f
+        return zoomFor(context, h, Point(screenW, screenH))
+    }
+
     /** Area relative to the (trimmed) file saved by Android — for WallpaperManager.getDrawable(). */
     fun shownRegionInCroppedFile(context: Context, screenW: Int, screenH: Int, fileW: Int, fileH: Int): RectF? {
         if (isMiuiWallpaper(context)) return miuiRegion(context, screenW, screenH, fileW, fileH)
