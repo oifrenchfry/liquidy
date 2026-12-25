@@ -111,7 +111,10 @@ private fun MoreEvents(events: List<CalEvent>) {
     }
 }
 
-/** Small: date, all-day events, the next event, how many more. Medium: the date beside the events. */
+/**
+ * Small: date, all-day events, the next event, how many more. Medium: date and all-day events left, the next three events
+ * right (iPadOS 27 user guide, Home Screen picture).
+ */
 @Composable
 internal fun CalendarWidget(cols: Int, modifier: Modifier, config: String? = null) {
     val context = LocalContext.current
@@ -127,23 +130,36 @@ internal fun CalendarContent(events: List<CalEvent>, cols: Int, modifier: Modifi
     val todays = events.filter { it.date == today }
     val allDay = todays.filter { it.allDay }
     val timed = todays.filter { !it.allDay }
-    Row(modifier.background(widgetBackground(Color.White)).padding(L.pad.dp)) {
-        Column(if (cols >= 4) Modifier.width(L.mediumDate.dp) else Modifier.fillMaxWidth()) {
+    Row(modifier.background(widgetBackground(Color.White)).padding(L.pad.dp), horizontalArrangement = Arrangement.spacedBy(L.columnGap.dp)) {
+        Column(Modifier.weight(1f)) {
             DateHead(today, tinted)
+            Spacer(Modifier.height(L.gap.dp))
             if (cols < 4) {
-                Spacer(Modifier.height(L.gap.dp))
                 AllDayRow(allDay)
                 if (allDay.isNotEmpty()) Spacer(Modifier.height(L.gap.dp))
                 timed.firstOrNull()?.let { EventBox(it, detail = true) }
                 if (todays.isEmpty()) NoEvents()
                 if (timed.size > 1) { Spacer(Modifier.height(L.gap.dp)); MoreEvents(timed.drop(1)) }
-            }
+            } else allDay.take(2).forEach { AllDayPill(it); Spacer(Modifier.height(L.gap.dp)) }
         }
-        if (cols >= 4) Column(verticalArrangement = Arrangement.spacedBy(L.gap.dp)) {
-            AllDayRow(allDay)
-            timed.take(if (allDay.isEmpty()) 3 else 2).forEach { EventBox(it, detail = true) }
+        if (cols >= 4) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(L.gap.dp)) {
+            timed.take(3).forEach { EventBox(it, detail = true) }
             if (todays.isEmpty()) NoEvents()
         }
+    }
+}
+
+/** One all-day event on its own tinted pill, a star on the calendar's colour in front. */
+@Composable
+private fun AllDayPill(e: CalEvent) {
+    val tinted = LocalWidgetTinted.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color(e.color).copy(alpha = L.boxAlpha)).padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(L.badge.dp).clip(CircleShape).background(Color(e.color)), contentAlignment = Alignment.Center) {
+            BasicText("★", style = style(L.badge * 0.6f, Color.White))
+        }
+        Spacer(Modifier.width(4.dp))
+        BasicText(e.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style(L.event, ink(tinted), FontWeight.SemiBold))
     }
 }
 

@@ -1135,7 +1135,6 @@ object CalendarWidgetLayout {
     const val textShade = 0.45f     // event text: the calendar colour moved this far towards the ink
     const val faded = 0.5f
     const val line = 0.1f
-    const val mediumDate = 110f
     const val listDate = 58f
     const val listHeading = 26f
     const val listRow = 36f

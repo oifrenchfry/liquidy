@@ -146,16 +146,29 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
     BoxWithConstraints(modifier.background(widgetBackground(Color.White))) {
         val s = maxHeight.value / (if (rows >= 6) 564f else if (rows >= 4) 363f else 163f)
         Column(Modifier.fillMaxSize().padding(horizontal = (16 * s).dp, vertical = (14 * s).dp)) {
-            // list name left, how many are open right (iOS 27 user guide pictures; the smaller sizes there)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BasicText(stringResource(R.string.widget_reminders), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            // large and extra large: count over the list name, the list's mark right, a line below (iPadOS 27 user guide,
+            // Home Screen picture). Small: name left, count right (iOS 27 user guide). Medium as small is a guess.
+            val tall = rows >= 4
+            val name: @Composable (Modifier) -> Unit = { m ->
+                BasicText(stringResource(R.string.widget_reminders), m, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = (15 * s).sp, color = ORANGE))
-                BasicText("${open.size}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = (22 * s).sp, color = ink))
             }
+            val count: @Composable () -> Unit = {
+                BasicText("${open.size}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold,
+                    fontSize = ((if (tall) 26 else 22) * s).sp, color = ink))
+            }
+            if (tall) {
+                Row(Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) { count(); name(Modifier) }
+                    ListGlyph((34 * s).dp)
+                }
+                Spacer(Modifier.height((10 * s).dp))
+                Box(Modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = 0.15f)))
+            } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { name(Modifier.weight(1f)); count() }
             Spacer(Modifier.height((10 * s).dp))
             val max = when { rows >= 6 -> 12; rows >= 4 -> 7; else -> 3 }
             if (open.isEmpty() && RemindersStore.lingering.isEmpty()) BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
-            Column(verticalArrangement = Arrangement.spacedBy((16 * s).dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(((if (rows >= 4) 12 else 16) * s).dp)) {
                 RemindersStore.items.filter { !it.done || it.id in RemindersStore.lingering }.take(max).forEach { r ->
                     androidx.compose.runtime.key(r.id) {
                         val token = remember { Any() }
@@ -259,6 +272,20 @@ private fun Circle(size: androidx.compose.ui.unit.Dp, done: Boolean) {
 private fun glyphOnColour(): Color = when (WidgetLook.current()) {
     WidgetLook.Original, WidgetLook.Dark -> Color.White
     else -> Color(0xFF1C1C1E)
+}
+
+@Composable
+private fun ListGlyph(size: androidx.compose.ui.unit.Dp) = Box(Modifier.size(size).clip(RoundedCornerShape(50)).background(ORANGE),
+    contentAlignment = Alignment.Center) {
+    val ink = glyphOnColour()
+    Canvas(Modifier.size(size * 0.55f)) {
+        val s = this.size.width; val w = s * 0.12f
+        for (k in 0..2) {
+            val y = s * (0.2f + k * 0.3f)
+            drawCircle(ink, w * 0.7f, Offset(s * 0.12f, y))
+            drawLine(ink, Offset(s * 0.35f, y), Offset(s * 0.95f, y), w, StrokeCap.Round)
+        }
+    }
 }
 
 private fun rowStyle(s: Float) = TextStyle(fontFamily = Inter, fontSize = (14 * s).sp)

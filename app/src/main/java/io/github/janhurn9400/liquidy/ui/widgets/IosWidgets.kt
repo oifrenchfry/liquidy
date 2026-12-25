@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.janhurn9400.liquidy.glass.widgetGlass
 import androidx.compose.ui.layout.onSizeChanged
@@ -387,7 +388,12 @@ private fun BatteryWidget(modifier: Modifier) {
     }
 }
 
-/** Today's time in apps; the wide one names the three most used. Without "Usage access" it says so (tap opens it). */
+/**
+ * Today's time in apps: the total over a bar for each hour; the wide one lists the four most used apps with their icons on a
+ * shaded strip. After a published home screen picture of the medium widget (XDA, 2024, iOS 17/18); no iOS 27 picture was
+ * found and the small size is a guess. The original colours bars by app category, which Android does not hand out.
+ * Without "Usage access" it says so (tap opens it).
+ */
 @Composable
 private fun ScreenTimeWidget(cols: Int, modifier: Modifier) {
     val context = LocalContext.current
@@ -395,23 +401,81 @@ private fun ScreenTimeWidget(cols: Int, modifier: Modifier) {
     LaunchedWhileStarted {
         while (true) { day = withContext(Dispatchers.Default) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context) }; delay(60_000) }
     }
+    ScreenTimeContent(day, cols, modifier)
+}
+
+@Composable
+internal fun ScreenTimeContent(day: io.github.janhurn9400.liquidy.data.ScreenTime.Day?, cols: Int, modifier: Modifier) {
+    val context = LocalContext.current
     val tinted = LocalWidgetTinted.current
     val ink = if (tinted) Color.White else Color.Black
-    Row(modifier.background(widgetBackground(Color.White)).padding(WIDGET_PAD.dp)) {
-        Column(Modifier.weight(1f)) {
-            BasicText(stringResource(R.string.widget_screen_time), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp, color = ink.copy(alpha = 0.55f)), maxLines = 1)
-            BasicText(day?.let { io.github.janhurn9400.liquidy.data.ScreenTime.text(it.total) } ?: stringResource(R.string.widget_screen_time_access),
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = if (day == null) 14.sp else 30.sp, color = ink))
+    Row(modifier.background(widgetBackground(Color.White))) {
+        Column(Modifier.weight(if (cols >= 4) 2.4f else 1f).fillMaxHeight().padding(WIDGET_PAD.dp)) {
+            if (day == null) {
+                BasicText(stringResource(R.string.widget_screen_time), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp, color = ink.copy(alpha = 0.55f)), maxLines = 1)
+                BasicText(stringResource(R.string.widget_screen_time_access),
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ink))
+            } else {
+                BasicText(io.github.janhurn9400.liquidy.data.ScreenTime.text(day.total), maxLines = 1,
+                    style = TextStyle(fontFamily = Inter, fontSize = 26.sp, color = ink))
+                Spacer(Modifier.height(8.dp))
+                HourChart(day.hours, ink, Modifier.fillMaxWidth().weight(1f))
+            }
         }
-        if (cols >= 4) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            day?.top?.forEach { (name, ms) ->
-                Row {
-                    BasicText(name, Modifier.weight(1f), style = TextStyle(fontFamily = Inter, fontSize = 14.sp, color = ink), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
-                    BasicText(io.github.janhurn9400.liquidy.data.ScreenTime.text(ms),
-                        style = TextStyle(fontFamily = Inter, fontSize = 14.sp, color = ink.copy(alpha = 0.55f)))
+        if (cols >= 4 && day != null) Column(Modifier.weight(1f).fillMaxHeight().background(ink.copy(alpha = 0.06f))
+            .padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            repeat(4) { i ->
+                val app = day.top.getOrNull(i)
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    if (app != null) {
+                        val icon = remember(day.apps.getOrNull(i)) { day.apps.getOrNull(i)?.let { appBitmap(context, it) } }
+                        if (icon != null) androidx.compose.foundation.Image(icon, app.first, Modifier.size(22.dp))
+                        Spacer(Modifier.width(10.dp))
+                        BasicText(io.github.janhurn9400.liquidy.data.ScreenTime.text(app.second), maxLines = 1,
+                            style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = ink.copy(alpha = 0.55f)))
+                    }
                 }
+            }
+        }
+    }
+}
+
+private fun appBitmap(context: Context, pkg: String): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
+    val d = context.packageManager.getApplicationIcon(pkg)
+    val b = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+    d.setBounds(0, 0, 96, 96); d.draw(android.graphics.Canvas(b)); b.asImageBitmap()
+}.getOrNull()
+
+/** 24 bars from midnight, lines at 0, 30 and 60 minutes, a dotted line every six hours. */
+@Composable
+private fun HourChart(hours: LongArray, ink: Color, modifier: Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val is24 = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+    Canvas(modifier) {
+        val label = TextStyle(fontFamily = Inter, fontSize = 9.sp, color = ink.copy(alpha = 0.45f))
+        val right = 24.dp.toPx()
+        val base = size.height - 12.dp.toPx()
+        val top = 5.dp.toPx()
+        val w = size.width - right
+        listOf("0" to base, "30m" to (base + top) / 2, "60m" to top).forEach { (t, y) ->
+            drawLine(ink.copy(alpha = 0.15f), Offset(0f, y), Offset(w, y), 0.6.dp.toPx())
+            val m = measurer.measure(t, label)
+            drawText(m, topLeft = Offset(w + 4.dp.toPx(), y - m.size.height / 2f))
+        }
+        val names = if (is24) listOf("0", "6", "12", "18") else listOf("12 AM", "6 AM", "12 PM", "6 PM")
+        names.forEachIndexed { i, t ->
+            val x = w * i / 4f
+            drawLine(ink.copy(alpha = 0.15f), Offset(x, top), Offset(x, size.height), 0.6.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx())))
+            drawText(measurer.measure(t, label), topLeft = Offset(x + 3.dp.toPx(), base + 1.dp.toPx()))
+        }
+        val slot = w / hours.size
+        hours.forEachIndexed { i, ms ->
+            if (ms > 0) {
+                val h = (base - top) * (ms / 3_600_000f).coerceAtMost(1f)
+                drawRoundRect(Color(0xFF007AFF), Offset(i * slot + slot * 0.15f, base - h),
+                    androidx.compose.ui.geometry.Size(slot * 0.7f, h), androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
             }
         }
     }
