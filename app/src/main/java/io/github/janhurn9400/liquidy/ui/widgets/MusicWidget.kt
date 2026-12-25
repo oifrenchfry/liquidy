@@ -1,6 +1,10 @@
 package io.github.janhurn9400.liquidy.ui.widgets
 
 import android.graphics.Bitmap
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.os.Process
+import android.util.Base64
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -21,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,22 +45,61 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.janhurn9400.liquidy.R
+import io.github.janhurn9400.liquidy.data.AppLocks
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import io.github.janhurn9400.liquidy.data.SystemControls
 import io.github.janhurn9400.liquidy.design.MusicWidgetLayout as L
 import io.github.janhurn9400.liquidy.ui.Inter
 import kotlinx.coroutines.delay
 
 /**
- * What played lately, newest first. Android gives a launcher no other app's library, so it is what this widget saw itself;
- * kept in memory only, nothing about the person's listening is stored.
+ * What played lately, newest first. Android gives a launcher no other app's library, so it is what this widget saw itself.
+ * Saved on the phone only: "recent_music" is not named in data_extraction_rules.xml, so it stays out of cloud backups.
  */
 internal object RecentlyPlayed {
     class Track(val title: String, val artist: String, val art: Bitmap?)
 
     val items = mutableStateListOf<Track>()
+    private var loaded = false
 
-    fun note(title: String, artist: String, art: Bitmap?) {
+    fun load(c: Context) {
+        if (loaded) return
+        loaded = true
+        runCatching {
+            val a = JSONArray(prefs(c).getString("items", "[]"))
+            items.clear()
+            repeat(a.length()) {
+                val o = a.getJSONObject(it)
+                val art = o.optString("art").takeIf { s -> s.isNotEmpty() }?.let { s ->
+                    val bytes = Base64.decode(s, Base64.NO_WRAP)
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                }
+                items.add(Track(o.getString("t"), o.optString("a"), art))
+            }
+        }
+    }
+
+    private fun save(c: Context) {
+        val a = JSONArray()
+        items.forEach { track ->
+            val o = JSONObject().put("t", track.title).put("a", track.artist)
+            track.art?.let { art ->
+                val out = ByteArrayOutputStream()
+                art.compress(Bitmap.CompressFormat.JPEG, L.recentArtQuality, out)
+                o.put("art", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))
+            }
+            a.put(o)
+        }
+        prefs(c).edit().putString("items", a.toString()).apply()
+    }
+
+    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("recent_music", Context.MODE_PRIVATE)
+
+    fun note(c: Context, title: String, artist: String, art: Bitmap?) {
         if (title.isBlank()) return
+        load(c)
         val at = items.indexOfFirst { it.title == title && it.artist == artist }
         if (at == 0 && (items[0].art != null || art == null)) return
         val old = if (at >= 0) items.removeAt(at).art else null
@@ -63,6 +107,7 @@ internal object RecentlyPlayed {
         val small = art?.let { Bitmap.createScaledBitmap(it, L.recentArtPx, L.recentArtPx, true) } ?: old
         items.add(0, Track(title, artist, small))
         while (items.size > L.recentMax) items.removeAt(items.lastIndex)
+        save(c)
     }
 }
 
@@ -73,10 +118,15 @@ internal object RecentlyPlayed {
 @Composable
 internal fun MusicWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
+    remember { RecentlyPlayed.load(context) }
     LaunchedWhileStarted {
         while (true) {
             SystemControls.refreshMedia(context)
-            SystemControls.media.value?.let { RecentlyPlayed.note(it.title, it.artist, it.art) }
+            // a hidden or locked app's listening is not written down
+            SystemControls.media.value?.let {
+                if (AppLocks.of(context, it.controller.packageName, Process.myUserHandle()) == AppLocks.State.Open)
+                    RecentlyPlayed.note(context, it.title, it.artist, it.art)
+            }
             delay(L.refreshMs)
         }
     }

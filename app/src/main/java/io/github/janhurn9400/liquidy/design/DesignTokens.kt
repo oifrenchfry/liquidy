@@ -1024,6 +1024,7 @@ object MusicWidgetLayout {
     const val headH = 30f
     const val recentMax = 9             // the playing track and as many rows as extra large shows
     const val recentArtPx = 128
+    const val recentArtQuality = 85
 }
 
 /** The Shortcuts widget, all [ESTIMATED]. */
