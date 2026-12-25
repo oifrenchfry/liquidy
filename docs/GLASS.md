@@ -96,4 +96,4 @@ Kyant `LiquidGlass` elements (menus, folders, fields) get the same picture from 
 Earth, Moon and Solar System (glass/SpaceScene) need no copy at all: the glass samples the same AGSL picture the
 wallpaper service draws, timed by one shared clock, so it is exact at full resolution.
 Earth samples NASA's Blue Marble and Black Marble under a generated cloud layer, the Moon NASA's LRO colour map
-(assets/space, public domain).
+(assets/space, public domain). The planet wallpapers use NASA/JPL maps the same way.

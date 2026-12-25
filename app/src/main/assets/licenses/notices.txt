@@ -26,6 +26,7 @@ FONTS (SIL Open Font License 1.1, full texts below)
 IMAGERY (public domain)
 - Earth wallpaper: "Blue Marble" and "Black Marble", NASA Earth Observatory. The cloud layer is made for Liquidy.
 - Moon wallpaper: Lunar Reconnaissance Orbiter colour map, NASA's Scientific Visualization Studio (CGI Moon Kit).
+- Planet wallpapers: maps from NASA/JPL (MESSENGER PIA17386 and Magellan PIA00255/PIA00256 for Mercury and Venus, Mars Global Surveyor PIA03467, Cassini PIA07782 for Jupiter), recoloured and reprojected for Liquidy. Saturn, Uranus and Neptune are painted for Liquidy.
 
 DATA SHOWN IN THE APP
 - Weather data by Open-Meteo.com (CC BY 4.0)

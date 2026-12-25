@@ -811,4 +811,20 @@
     <string name="moon_wallpaper_about">Tonight’s moon in its current phase. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
     <string name="solar_wallpaper">Solar System</string>
     <string name="solar_wallpaper_about">The planets start where they are today and circle faster than real. Liquid Glass bends them. Pauses when hidden and in battery saver.</string>
+    <string name="mercury_wallpaper">Mercury</string>
+    <string name="mercury_wallpaper_about">Mercury, slowly turning. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
+    <string name="venus_wallpaper">Venus</string>
+    <string name="venus_wallpaper_about">Venus, slowly turning. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
+    <string name="mars_wallpaper">Mars</string>
+    <string name="mars_wallpaper_about">Mars, slowly turning. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
+    <string name="jupiter_wallpaper">Jupiter</string>
+    <string name="jupiter_wallpaper_about">Jupiter, slowly turning. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
+    <string name="saturn_wallpaper">Saturn</string>
+    <string name="saturn_wallpaper_about">Saturn, slowly turning. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
+    <string name="uranus_wallpaper">Uranus</string>
+    <string name="uranus_wallpaper_about">Uranus, slowly turning. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
+    <string name="neptune_wallpaper">Neptune</string>
+    <string name="neptune_wallpaper_about">Neptune, slowly turning. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
+    <string name="planets_wallpaper">Planets</string>
+    <string name="planets_wallpaper_about">All eight planets, true to size. Liquid Glass bends them. Pauses when hidden and in battery saver.</string>
 </resources>

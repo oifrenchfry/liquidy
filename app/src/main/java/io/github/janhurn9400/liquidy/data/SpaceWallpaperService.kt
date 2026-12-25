@@ -110,15 +110,31 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
             EarthWallpaperService::class.java.name -> SpaceScene.Sky.Earth
             MoonWallpaperService::class.java.name -> SpaceScene.Sky.Moon
             SolarWallpaperService::class.java.name -> SpaceScene.Sky.Solar
+            MercuryWallpaperService::class.java.name -> SpaceScene.Sky.Mercury
+            VenusWallpaperService::class.java.name -> SpaceScene.Sky.Venus
+            MarsWallpaperService::class.java.name -> SpaceScene.Sky.Mars
+            JupiterWallpaperService::class.java.name -> SpaceScene.Sky.Jupiter
+            SaturnWallpaperService::class.java.name -> SpaceScene.Sky.Saturn
+            UranusWallpaperService::class.java.name -> SpaceScene.Sky.Uranus
+            NeptuneWallpaperService::class.java.name -> SpaceScene.Sky.Neptune
+            PlanetsWallpaperService::class.java.name -> SpaceScene.Sky.Planets
             else -> null
         }
 
-        /** Engines on screen, of all three: the clock runs while there is one. Main thread only. */
+        /** Engines on screen, of all of them: the clock runs while there is one. Main thread only. */
         private val moving = HashSet<Engine>()
     }
 }
 
-/** The name predates the other two: an already chosen "Earth" keeps working. */
+/** The name predates the others: an already chosen "Earth" keeps working. */
 class EarthWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Earth, 0xFF050A1C.toInt() to 0xFF1D6FB0.toInt())
 class MoonWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Moon, 0xFF07080F.toInt() to 0xFF8C93A6.toInt())
 class SolarWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Solar, 0xFF05060F.toInt() to 0xFFE89A3C.toInt())
+class MercuryWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Mercury, 0xFF0A0A0D.toInt() to 0xFF9A948C.toInt())
+class VenusWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Venus, 0xFF0C0806.toInt() to 0xFFD08A3C.toInt())
+class MarsWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Mars, 0xFF0C0706.toInt() to 0xFFC0663C.toInt())
+class JupiterWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Jupiter, 0xFF0B0907.toInt() to 0xFFC9A27C.toInt())
+class SaturnWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Saturn, 0xFF090807.toInt() to 0xFFD8C08A.toInt())
+class UranusWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Uranus, 0xFF050A0D.toInt() to 0xFF9ED6DA.toInt())
+class NeptuneWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Neptune, 0xFF05071A.toInt() to 0xFF4B74D8.toInt())
+class PlanetsWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Planets, 0xFF06070D.toInt() to 0xFFC9A27C.toInt())

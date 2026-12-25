@@ -228,6 +228,102 @@
                 android:resource="@xml/solar_wallpaper" />
         </service>
         <service
+            android:name=".data.MercuryWallpaperService"
+            android:exported="true"
+            android:label="@string/mercury_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/mercury_wallpaper" />
+        </service>
+        <service
+            android:name=".data.VenusWallpaperService"
+            android:exported="true"
+            android:label="@string/venus_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/venus_wallpaper" />
+        </service>
+        <service
+            android:name=".data.MarsWallpaperService"
+            android:exported="true"
+            android:label="@string/mars_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/mars_wallpaper" />
+        </service>
+        <service
+            android:name=".data.JupiterWallpaperService"
+            android:exported="true"
+            android:label="@string/jupiter_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/jupiter_wallpaper" />
+        </service>
+        <service
+            android:name=".data.SaturnWallpaperService"
+            android:exported="true"
+            android:label="@string/saturn_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/saturn_wallpaper" />
+        </service>
+        <service
+            android:name=".data.UranusWallpaperService"
+            android:exported="true"
+            android:label="@string/uranus_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/uranus_wallpaper" />
+        </service>
+        <service
+            android:name=".data.NeptuneWallpaperService"
+            android:exported="true"
+            android:label="@string/neptune_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/neptune_wallpaper" />
+        </service>
+        <service
+            android:name=".data.PlanetsWallpaperService"
+            android:exported="true"
+            android:label="@string/planets_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/planets_wallpaper" />
+        </service>
+        <service
             android:name=".data.VideoWallpaperService"
             android:exported="true"
             android:label="@string/video_wallpaper"
