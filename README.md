@@ -1,198 +1,82 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.webp">
-    <img src="docs/media/hero-light.webp" alt="Liquidy — a home screen for Android that looks and moves like iOS 27" width="100%">
-  </picture>
+# Liquidy (oifrenchfry's fork)
+
+An Android launcher with a glass look: home screen, Control Center, Notification Center, lock screen and more.
+
+This is a fork of [**janhurn9400/liquidy**](https://github.com/janhurn9400/liquidy). Liquidy was created by
+[janhurn9400](https://github.com/janhurn9400), and the original project's
+[README](https://github.com/janhurn9400/liquidy#readme) describes the base app. This fork adds features on top of it,
+built with AI help (Claude). License: [GPL-3.0](LICENSE), the same as the original.
+
+<p>
+  <img src="docs/media/framed/pages.webp" alt="Swiping between the Today view, Home Screen and App Library" width="49%">
+  <img src="docs/media/framed/folder.webp" alt="A folder opening out of its icon" width="49%">
 </p>
 
-<p align="center">
-  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/janhurn9400/liquidy?style=flat-square&label=release&color=0A84FF"></a>
-  <img alt="Android 13+" src="https://img.shields.io/badge/Android-13%2B-34C759?style=flat-square">
-  <img alt="No root needed" src="https://img.shields.io/badge/root-optional-8E8E93?style=flat-square">
-  <a href="LICENSE"><img alt="License GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-AF52DE?style=flat-square"></a>
-</p>
+<sub>The pictures are the original project's demo recordings.</sub>
 
-<p align="center">
-  <a href="#home">Home screen</a> ·
-  <a href="#plugins">Plugins</a> ·
-  <a href="#yours">Customise</a> ·
-  <a href="#install">Install</a>
-</p>
+## What this fork adds
 
-Liquidy is an Android launcher that looks and behaves like the iOS 27 home screen — the layout, the Liquid Glass and
-the way things move. It replaces your home screen; your apps stay Android apps. Works on phones, and on foldables and
-tablets with two pages side by side.
+- Control Center and Notification Center over other apps, a Dynamic Island and notification banners
+- A lock screen that can show when the phone wakes, with its own editor, widgets and Focus modes
+- Video and live wallpapers, and more icon styles
+- More widgets, including extra large ones, and more Home Screen and App Library editing
+- Search with an optional assistant whose model you download and run on the phone
+- Optional extras, off by default: Tweaks (*Settings › Tweaks*) and an app switcher
 
-<sub>Not affiliated with Apple. No Apple assets: fonts are Inter, Playfair Display and Source Serif 4 (SIL OFL),
-glyphs, widgets and wallpapers are drawn in code, app icons come from Android or your icon pack.</sub>
+## Install 0.16.0
 
-<a id="home"></a>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/headers/home-dark.png">
-  <img alt="Home screen" src="docs/media/headers/home-light.png" width="100%">
-</picture>
+Needs **Android 13 or newer** on a 64-bit ARM phone (arm64).
 
-<p align="center">
-  <img src="docs/media/framed/pages.webp" alt="Swiping to the Today view and the App Library" width="49%">
-  <img src="docs/media/framed/folder.webp" alt="A folder grows out of its icon and morphs back" width="49%">
-</p>
-<p align="center"><sub>Today view on the left, App Library on the right &nbsp;·&nbsp; folders open out of their icon</sub></p>
+1. Download `liquidy-0.16.0.apk` from [the latest release](https://github.com/oifrenchfry/liquidy/releases/latest).
+2. Install it, open it and set it as your home app.
 
-<img align="right" src="docs/media/framed/edit.webp" alt="Edit mode: jiggling icons, dragging, reflow and a new folder" width="48%">
+**It does not install over the official Liquidy**, because it is signed with a different key. You have to uninstall
+the official app first, and **that erases your home screen layout**.
 
-- **Edit mode:** hold an icon, drag it anywhere, the others make room. Drop it on another app to make a folder.
-- **Today view** with widgets on the left, **App Library** with automatic categories on the right.
-- **Search:** pull down anywhere — apps, contacts, settings, files, quick maths.
-- **Long-press an app** for its shortcuts.
-- **Liquid Glass** on the dock, folders, menus and widgets: it bends and lights up what's behind it.
+Plugins are already built into this APK. Don't use the original project's plugin downloads with it: their code does
+not match.
 
-<br clear="right">
+## What needs Shizuku, Magisk or a computer
 
-<a id="plugins"></a>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/headers/plugins-dark.png">
-  <img alt="Plugins" src="docs/media/headers/plugins-light.png" width="100%">
-</picture>
+The launcher works without root. Some things need more:
 
-Three optional extras. Add them with one tap in *Settings › Plugins* — no extra app to install, and they update
-together with Liquidy. All three work without root.
+| Feature | What it needs |
+|---|---|
+| Notification banners instead of Android's pop-ups | The one-time unlock (*Settings › Permissions*, one `adb` command from a computer), Shizuku or root |
+| App switcher with pictures of your apps | [Shizuku](https://shizuku.rikka.app). Without it, Android's own switcher opens |
+| Some Control Center switches | Shizuku or root |
+| App open and close animations | Magisk, with `liquidy-magisk.zip` from **this fork's** release (the original one lacks a permission this version needs) |
 
-### Notification Center
+Dynamic Island needs notification access. Controls over other apps need the accessibility service. Android asks you
+for each permission.
 
-<img align="right" src="docs/media/framed/nc.webp" alt="Pulling down the Notification Center and opening a stack" width="48%">
+## Untested and limited
 
-Pull down from the top left — on the home screen or over any app.
+Parts were tried on a Pixel 9 Pro. Other phones, foldables and tablets have not been tried with this fork's changes.
 
-- Notifications grouped by app: tap a stack to open it, swipe left to clear, reply from the card
-- A big glass clock in six styles, on a lock screen with its own wallpaper and widgets
-- Flashlight and camera buttons
+**Not yet tried on a phone:** the app switcher, the assistant answering with a real model, and the newest gesture,
+widget and large text changes.
 
-*Replaces:* Android's notification shade.
+**Known limits**
 
-<br clear="right">
+- Over video and live wallpapers the glass is flat: it does not bend the wallpaper.
+- Control Center is hard to read over white apps.
+- On the locked screen, a swipe from the very top opens Android's own shade.
+- Much of the look and motion is estimated by eye and not measured against the original.
 
-### Control Center
+## Privacy
 
-<img align="right" src="docs/media/framed/cc.webp" alt="Pulling down the Control Center" width="48%">
+The network is used for weather (Open-Meteo), update checks (GitHub) and, when you use them, the news and stocks
+widgets (Global Voices or your own feed, Yahoo Finance), web search and its suggestions, and the assistant's lookups
+and model download (huggingface.co). The app switcher's pictures stay in memory and are never saved or sent.
 
-Pull down from the top right.
-
-- Wi-Fi, Bluetooth, flight mode, Focus, flashlight, brightness, volume, media
-- Move and resize every control, add Android's Quick Settings tiles
-- On foldables it opens from the status icons, also over other apps
-
-*Replaces:* Android's quick settings.
-
-<br clear="right">
-
-### Volume
-
-<p align="center">
-  <img src="docs/media/framed/vol-buttons.webp" alt="Pressing the volume buttons: the glass pill, the slim bar, stretching at full volume" width="36%">
-  &nbsp;&nbsp;
-  <img src="docs/media/framed/vol-drag.webp" alt="A finger on the slim bar turns it into the big pill and drags the volume" width="36%">
-</p>
-<p align="center"><sub>With the buttons &nbsp;·&nbsp; with a finger on the bar</sub></p>
-
-Press a volume button and a glass bar appears right next to it. Tap it to make it big and slide to set the volume.
-You place it beside your device's buttons once, during setup.
-
-*Replaces:* Android's volume panel.
-
-**Root or Shizuku?** Not needed. With one of them, a few extras work without asking: switches like mobile data in the
-Control Center, hiding Android's own status bar, and keeping the plugins' background service on after a restart. Each
-plugin card in Settings shows what it adds — tap its *+ Shizuku* / *+ Root* tag for the details.
-
-<a id="foldables"></a>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/headers/foldables-dark.png">
-  <img alt="Made for foldables and tablets" src="docs/media/headers/foldables-light.png" width="100%">
-</picture>
-
-Unfolded you get two pages side by side with the dock along the edge, folded one page — scaled so every screen keeps
-the same proportions.
-
-<p align="center">
-  <img src="docs/media/framed/home.webp" alt="Home screen in Duo style" width="49%">
-  <img src="docs/media/framed/today.webp" alt="Today view" width="49%">
-  <img src="docs/media/framed/library-category.webp" alt="App Library: a category opens out of its tile and folds back" width="49%">
-  <img src="docs/media/framed/nc2.webp" alt="Notification Center with an open stack" width="49%">
-</p>
-
-<a id="yours"></a>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/headers/yours-dark.png">
-  <img alt="Customise" src="docs/media/headers/yours-light.png" width="100%">
-</picture>
-
-- **Icons:** icon packs (ADW/Nova format), styles Default, Dark, Clear and Tinted
-- **Wallpaper editor:** photo, colour or gradient
-- **Widgets:** weather, calendar, batteries, photos, reminders, clocks — and any Android widget
-- **Fonts:** pick a system font or add your own
-- **🍎 Quirks:** Liquidy follows the original's rules by default (four apps in the dock, widgets in pairs of rows …).
-  *Settings › 🍎 Quirks* lets you turn each one off.
-
-<a id="install"></a>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/headers/install-dark.png">
-  <img alt="Install" src="docs/media/headers/install-light.png" width="100%">
-</picture>
-
-1. Download `liquidy-<version>.apk` from [Releases](../../releases/latest) and install it (Android 13 or newer).
-2. Open it and set it as your home app.
-3. Pick the plugins you want during setup — or later in *Settings › Plugins*.
-
-That's it: everything works without root. Updates install from *Settings › About*; your layout and plugins stay.
-
-**Optional — Shizuku or root.** Lets the plugins do a little more on their own (see [Plugins](#plugins)): the Control
-Center flips Wi-Fi, Bluetooth, mobile data and flight mode directly, and Liquidy *unlocks itself once* so Night Light,
-Location and the volume bar keep working after every restart. No root and no Shizuku? *Settings › Permissions ›
-Unlock Once* copies the one `adb` command that does the same.
-
-**Optional — Animation Module (Magisk).** `liquidy-magisk.zip` lets Liquidy open and close apps with the original's
-zoom instead of Android's. *Settings › Advanced › Animation Module* explains it.
-
-<a id="measured"></a>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/headers/measured-dark.png">
-  <img alt="How the motion is matched" src="docs/media/headers/measured-light.png" width="100%">
-</picture>
-
-Each animation is measured from 60 fps screen recordings of the original: the moving edges are tracked frame by frame,
-a spring is fitted to them, and Liquidy's version is checked against the same frames. Most land within 1–2 pt. The
-values, with the video they come from, are in [`RESEARCH.md`](docs/RESEARCH.md); anything not measured yet is marked
-as estimated.
-
-<a id="privacy"></a>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/headers/privacy-dark.png">
-  <img alt="Privacy" src="docs/media/headers/privacy-light.png" width="100%">
-</picture>
-
-Everything runs on your device. The network is only used for weather (Open-Meteo), plugin downloads and update checks
-(GitHub) and, if you turn them on, web search suggestions. Every permission is optional and explained in
-*Settings › Permissions*. Found a problem? *Settings › Advanced › Report a Problem* — nothing is sent without you.
-
-<a id="dev"></a>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/headers/dev-dark.png">
-  <img alt="For developers" src="docs/media/headers/dev-light.png" width="100%">
-</picture>
+## Build
 
 ```bash
-./gradlew :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleRelease -PbundleRelease
 ```
 
-Judge performance with a release build (`./gradlew :app:assembleRelease`). `./gradlew :notiftest:installDebug`
-installs a small app that posts test notifications. More in [`ARCHITECTURE.md`](docs/ARCHITECTURE.md),
-[`PLUGINS.md`](docs/PLUGINS.md), [`RESEARCH.md`](docs/RESEARCH.md) and [`GLASS.md`](docs/GLASS.md).
+The released code is on the [`release-0.16.0`](https://github.com/oifrenchfry/liquidy/tree/release-0.16.0) branch.
+Development happens on [`ios27-finishing`](https://github.com/oifrenchfry/liquidy/tree/ios27-finishing).
 
-Built by [janhurn9400](https://github.com/janhurn9400) with AI pair programming (Claude). Early preview (0.x) — please
-report what you find.
-
-## License
-
-[GPL-3.0](LICENSE). Forks are welcome; anything built on this code and distributed must stay open source under the
-same license. Fonts: [Inter](docs/Inter-OFL.txt), [Playfair Display](docs/PlayfairDisplay-OFL.txt),
-[Source Serif 4](docs/SourceSerif4-OFL.txt) (SIL Open Font License).
+Not affiliated with or endorsed by the maker of the design it takes after. No assets from that maker are included.
