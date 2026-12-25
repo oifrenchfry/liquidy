@@ -1455,7 +1455,7 @@ private fun VideoWallpaperRow(tick: Int) {
     }
     val active = remember(tick, video.version) { video.isActive(context) }
     LinkRow(stringResource(R.string.video_wallpaper), if (active) stringResource(R.string.video_wallpaper_on) else null) {
-        pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly))
+        pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo))
     }
 }
 

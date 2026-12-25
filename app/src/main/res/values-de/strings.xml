@@ -697,10 +697,10 @@
     <string name="widget_month">Monat</string>
     <string name="widget_month_desc">Der Monat auf einen Blick, mit der aktuellen Woche.</string>
     <string name="video_wallpaper">Video-Hintergrund</string>
-    <string name="video_wallpaper_about">Ein Video vom Handy als Hintergrundbild. Ohne Ton; pausiert, wenn verdeckt und im Energiesparmodus.</string>
-    <string name="video_wallpaper_footer">Ein Video-Hintergrund läuft ohne Ton und pausiert, wenn er verdeckt ist und im Energiesparmodus. Über bewegten Hintergründen wird das Glas klar.</string>
+    <string name="video_wallpaper_about">Ein Video, Bewegungsfoto, Live Photo oder GIF vom Handy als Hintergrundbild. Ohne Ton; pausiert, wenn verdeckt und im Energiesparmodus.</string>
+    <string name="video_wallpaper_footer">Videos und GIFs laufen in Schleife. Bewegungsfotos und Live Photos spielen einmal nach jedem Aufwecken. Alle ohne Ton, pausiert, wenn verdeckt und im Energiesparmodus.</string>
     <string name="video_wallpaper_on">Ein</string>
-    <string name="video_wallpaper_failed">Diese Datei kann nicht als Video abgespielt werden.</string>
+    <string name="video_wallpaper_failed">In dieser Datei ist nichts, das sich abspielen lässt.</string>
     <string name="assistant_on_phone">Auf diesem Telefon</string>
     <string name="assistant_thinking">Überlegt …</string>
     <string name="assistant_failed">Der Assistent konnte nicht antworten.</string>
