@@ -107,7 +107,8 @@ fun WallpaperGlass(
         // (not under clear glass: there the real wallpaper shows through and the shadow would be visible inside)
         // live wallpaper: it moves, so glass stays clear over it unless the user lined up a still picture by hand
         val clear = SystemWallpaper.isLive && !GlassAlign.isAligned
-        if (!clear) Spacer(Modifier.matchParentSize().drawBehind { drawGlassShadow(shape, thickness) })
+        // our video wallpaper hands the glass small copies of its frames to bend
+        if (!clear || MovingWallpaper.available) Spacer(Modifier.matchParentSize().drawBehind { drawGlassShadow(shape, thickness) })
         // 2 · glass fill: the only part that follows the position (reads [FastGlassState.coords] while drawing)
         Spacer(
             Modifier
@@ -123,10 +124,11 @@ fun WallpaperGlass(
                     onDrawBehind {
                     val c = glass.coords ?: return@onDrawBehind
                     if (!c.isAttached) return@onDrawBehind
-                    val shader = glass.shader(wallpaper, frosted ?: wallpaper, soft, softAmount())
+                    val moving = if (clear) MovingWallpaper.frame else null // read here: a new frame redraws only this
+                    val shader = if (moving != null) glass.shader(moving) else glass.shader(wallpaper, frosted ?: wallpaper, soft, softAmount())
                     glass.setUniforms(this, c, shape, thickness, tinted, refraction)
                     // live wallpaper: no readable pixels → clear glass (real wallpaper shows through; tint + rim only)
-                    shader.setFloatUniform("clearGlass", if (clear) 1f else 0f)
+                    shader.setFloatUniform("clearGlass", if (clear && moving == null) 1f else 0f)
                     // tints and the light rim are computed in the same shader (one draw, no masks, no layers)
                     glass.setSurface(this, black, whiteTint, veil, grey, if (refraction) rimAlpha ?: DesignTokens.glassRimHighlight.value else 0f)
                     drawOutline(outline, ShaderBrush(shader))
@@ -214,6 +216,14 @@ private class FastGlassState {
             fill.setInputShader("soft", bitmapShader(soft ?: base, wallpaper))
         }
         fill.setFloatUniform("softMix", if (soft != null) softAmount.coerceIn(0f, 1f) else 0f)
+        return fill
+    }
+
+    fun shader(moving: Shader): RuntimeShader {
+        SharedGlassShaders.inputs = null // still pictures set theirs again
+        fill.setInputShader("wall", moving)
+        fill.setInputShader("soft", moving)
+        fill.setFloatUniform("softMix", 0f)
         return fill
     }
 

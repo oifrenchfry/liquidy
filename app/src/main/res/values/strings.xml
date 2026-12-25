@@ -803,4 +803,6 @@
     <string name="live_wallpaper">Live Wallpaper</string>
     <string name="live_wallpaper_footer">Pick one to see Android’s preview and set it.</string>
     <string name="live_wallpaper_none">No live wallpapers are installed. You can get them from the Play Store, or use a video instead.</string>
+    <string name="earth_wallpaper">Earth</string>
+    <string name="earth_wallpaper_about">A turning planet in the light of your time of day. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
 </resources>

@@ -89,3 +89,8 @@ whole home screen. So over a live wallpaper glass and blur get an empty picture:
 the real wallpaper moves behind the window, and Android's window blur still blurs it. Opaque surfaces (Notification
 Center, Control Center backdrop, previews, blur while Android's window blur is off) use a still: for Liquidy's own video
 wallpaper (data/VideoWallpaper) the first frame. Aligning glass by hand (GlassAlign) opts back into refracting a still.
+Our own video is the exception: glass/MovingWallpaper copies the wallpaper surface (PixelCopy, small, 12 per second,
+only while the home screen is visible) and `WallpaperGlass` elements (dock, widgets, icons, tiles) bend that copy.
+Kyant `LiquidGlass` elements stay clear.
+"Earth" (glass/EarthScene) needs no copy at all: the glass samples the same AGSL picture the wallpaper service draws,
+timed by one shared clock, so it is exact at full resolution.

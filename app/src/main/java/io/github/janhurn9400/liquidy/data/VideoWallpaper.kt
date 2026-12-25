@@ -96,6 +96,12 @@ object VideoWallpaper {
         } catch (e: RuntimeException) { null } finally { r.release() }
     }
 
+    /** The surface a visible video wallpaper is drawing on, with the video's size. */
+    internal class FrameSource(val surface: android.view.Surface, val width: Int, val height: Int, val playing: Boolean)
+
+    internal val frameSources = LinkedHashSet<() -> FrameSource?>()
+    internal fun frameSource(): FrameSource? = frameSources.firstNotNullOfOrNull { it() }
+
     internal fun register(reload: () -> Unit) { engines.add(reload) }
     internal fun unregister(reload: () -> Unit) { engines.remove(reload) }
 }
@@ -118,6 +124,16 @@ class VideoWallpaperService : WallpaperService() {
             override fun onReceive(context: Context, intent: Intent) = update()
         }
 
+        private val source: () -> VideoWallpaper.FrameSource? = source@{
+            val p = player ?: return@source null
+            val surface = surfaceHolder?.surface?.takeIf { it.isValid } ?: return@source null
+            if (!prepared || !isVisible || isPreview) return@source null
+            runCatching {
+                if (p.videoWidth <= 0 || p.videoHeight <= 0) null
+                else VideoWallpaper.FrameSource(surface, p.videoWidth, p.videoHeight, p.isPlaying)
+            }.getOrNull()
+        }
+
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
             registerReceiver(receiver, IntentFilter().apply {
@@ -125,6 +141,7 @@ class VideoWallpaperService : WallpaperService() {
                 addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON)
             })
             VideoWallpaper.register(reload)
+            VideoWallpaper.frameSources.add(source)
             updateColors()
         }
 
@@ -137,6 +154,7 @@ class VideoWallpaperService : WallpaperService() {
         override fun onVisibilityChanged(visible: Boolean) = update()
         override fun onDestroy() {
             VideoWallpaper.unregister(reload)
+            VideoWallpaper.frameSources.remove(source)
             runCatching { unregisterReceiver(receiver) }
             release()
             super.onDestroy()
