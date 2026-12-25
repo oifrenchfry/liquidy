@@ -697,8 +697,8 @@
     <string name="widget_month">Month</string>
     <string name="widget_month_desc">The month at a glance, with this week marked.</string>
     <string name="video_wallpaper">Video Wallpaper</string>
-    <string name="video_wallpaper_about">A video, motion photo, Live Photo or GIF from your phone as the wallpaper. Muted; it pauses when hidden and in battery saver.</string>
-    <string name="video_wallpaper_footer">Videos and GIFs loop. Motion photos and Live Photos play once each time the display wakes. All play muted and pause while hidden and in battery saver.</string>
+    <string name="video_wallpaper_about">A video, motion photo or GIF from your phone as the wallpaper. Muted; it pauses when hidden and in battery saver.</string>
+    <string name="video_wallpaper_footer">Videos and GIFs loop. Motion photos play once each time the display wakes. All play muted and pause while hidden and in battery saver.</string>
     <string name="video_wallpaper_on">On</string>
     <string name="video_wallpaper_failed">Nothing in this file can be played.</string>
     <string name="assistant_on_phone">On This Phone</string>
