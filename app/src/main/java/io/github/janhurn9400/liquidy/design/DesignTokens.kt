@@ -1138,6 +1138,20 @@ object AstronomyViews {
         io.github.janhurn9400.liquidy.glass.SpaceCamera.View.CloseUp to Target(0.50f, 0.52f, 0.20f, planet = 7),
     )
     const val ringedShare = 0.6f
+
+    /**
+     * The Solar System's angles: [elevation] above the orbits (degrees), how far the system is [turned] (degrees), how
+     * much closer ([zoom]), how much the bodies [grow], and where the Sun sits on screen.
+     */
+    class Angle(val elevation: Float, val turned: Float, val zoom: Float, val grow: Float, val x: Float, val y: Float)
+
+    val system = mapOf(
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.RightEdge to Angle(26f, 40f, 1.35f, 2.2f, 0.56f, 0.60f),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.LeftEdge to Angle(34f, -75f, 1.45f, 2.0f, 0.42f, 0.55f),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Horizon to Angle(11f, 0f, 1.45f, 2.4f, 0.50f, 0.68f),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Overhead to Angle(58f, 150f, 1.30f, 1.9f, 0.50f, 0.52f),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.CloseUp to Angle(38f, 100f, 2.5f, 2.0f, 0.50f, 0.58f),
+    )
 }
 
 /** The Stocks widget, all [ESTIMATED]. */
