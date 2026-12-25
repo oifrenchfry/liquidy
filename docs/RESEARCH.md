@@ -1000,3 +1000,6 @@ reachable. [SOURCED]
 - Title and message are left aligned, 23 pt in from the edge.
 - Dialog ≈ 279 pt wide, corner ≈ 33 pt, buttons ≈ 253 × 43 pt, 7–10 pt apart: T-ALERT confirmed.
 - It fades and shrinks into place in about 0.2 s; too coarse to replace M-ALERT [ESTIMATED].
+
+## Icon menu (2026-12-25)
+[MEASURED] same video, 28–36 s: a menu above the icon reads, top down, "Remove App" (red), "Require Face ID", "Edit Home Screen", the app's own entries, then a row of the icon and widget sizes. Liquidy now keeps that order and puts its Android extras (app info, change icon) after it.
