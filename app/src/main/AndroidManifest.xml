@@ -204,6 +204,30 @@
                 android:resource="@xml/earth_wallpaper" />
         </service>
         <service
+            android:name=".data.MoonWallpaperService"
+            android:exported="true"
+            android:label="@string/moon_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/moon_wallpaper" />
+        </service>
+        <service
+            android:name=".data.SolarWallpaperService"
+            android:exported="true"
+            android:label="@string/solar_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/solar_wallpaper" />
+        </service>
+        <service
             android:name=".data.VideoWallpaperService"
             android:exported="true"
             android:label="@string/video_wallpaper"

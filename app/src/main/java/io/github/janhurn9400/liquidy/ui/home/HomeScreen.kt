@@ -202,7 +202,14 @@ fun HomeScreen(
         if (bw != null && a > 0f) drawImage(bw, dstSize = androidx.compose.ui.unit.IntSize(wallpaper.width, wallpaper.height), alpha = a)
         drawContent()
     } })
-    CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop, LocalWallpaper provides wallpaper,
+    // While one of our wallpapers moves, the live glass also gets its picture, from a layer of its own: a new frame
+    // then re-records only that, not the whole home content above
+    val movingBackdrop = rememberLayerBackdrop(onDraw = remember { {
+        io.github.janhurn9400.liquidy.glass.MovingWallpaper.frame?.let { drawRect(androidx.compose.ui.graphics.ShaderBrush(it)) }
+    } })
+    val liveBackdrop = if (io.github.janhurn9400.liquidy.glass.MovingWallpaper.available)
+        com.kyant.backdrop.backdrops.rememberCombinedBackdrop(movingBackdrop, glassBackdrop) else glassBackdrop
+    CompositionLocalProvider(LocalGlassBackdrop provides liveBackdrop, LocalWallpaper provides wallpaper,
         io.github.janhurn9400.liquidy.glass.LocalWallpaperBlur provides wallpaperBlur) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = constraints.maxWidth.toFloat()
@@ -861,6 +868,7 @@ fun HomeScreen(
         ) {
 
         // ── Page icons (+ App Library): source of the glass ──────────────────────────
+        androidx.compose.foundation.layout.Spacer(Modifier.fillMaxSize().layerBackdrop(movingBackdrop)) // draws nothing on screen, only for the glass
         Box(Modifier.fillMaxSize().layerBackdrop(glassBackdrop)) {
         val visiblePages by remember(pager, geo) {
             derivedStateOf { (0..libIndexNow()).filter { pager.delta(it) > -0.999f && pager.delta(it) < geo.pagesVisible - 0.001f }.toSet() }

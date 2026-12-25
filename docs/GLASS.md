@@ -91,6 +91,7 @@ Center, Control Center backdrop, previews, blur while Android's window blur is o
 wallpaper (data/VideoWallpaper) the first frame. Aligning glass by hand (GlassAlign) opts back into refracting a still.
 Our own video is the exception: glass/MovingWallpaper copies the wallpaper surface (PixelCopy, small, 12 per second,
 only while the home screen is visible) and `WallpaperGlass` elements (dock, widgets, icons, tiles) bend that copy.
-Kyant `LiquidGlass` elements stay clear.
-"Earth" (glass/EarthScene) needs no copy at all: the glass samples the same AGSL picture the wallpaper service draws,
-timed by one shared clock, so it is exact at full resolution.
+Kyant `LiquidGlass` elements (menus, folders, fields) get the same picture from a backdrop layer of their own
+(HomeScreen `movingBackdrop`), so a new frame doesn't re-record the home content.
+Earth, Moon and Solar System (glass/SpaceScene) need no copy at all: the glass samples the same AGSL picture the
+wallpaper service draws, timed by one shared clock, so it is exact at full resolution.
