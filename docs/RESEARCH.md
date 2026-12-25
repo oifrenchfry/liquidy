@@ -993,3 +993,10 @@ reachable. [SOURCED]
 - The cards overlap, newer on top. With one card in front, the next newer one starts 0.74 card widths to its right, the older ones peek out 0.25 and 0.33 widths to its left and are about 1 % smaller.
 - Icon (24 pt) and name (17 pt semibold) 23 pt above the card, 24 pt in from its left edge; a card behind shows only its icon.
 - Still [ESTIMATED]: opening, settling on a card, quitting, background blur and dim.
+
+## Delete dialog (2026-12-25)
+[MEASURED] filmed iOS 27 phone, youtube 0771BifTAt4, 36.7–41 s:
+- Order: "Remove from Home Screen", then "Delete App" (red), then Cancel. Liquidy had the first two the other way round.
+- Title and message are left aligned, 23 pt in from the edge.
+- Dialog ≈ 279 pt wide, corner ≈ 33 pt, buttons ≈ 253 × 43 pt, 7–10 pt apart: T-ALERT confirmed.
+- It fades and shrinks into place in about 0.2 s; too coarse to replace M-ALERT [ESTIMATED].
