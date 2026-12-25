@@ -500,6 +500,12 @@ object AboutLayout {
 }
 
 object CcLayout {
+    // Focus list, [MEASURED] filmed iOS 27 phone (youtube L-AsK8wivl8 5:54), ±4 pt
+    const val LIST_W = 320f
+    const val LIST_H = 68f
+    const val LIST_GAP = 10f
+    const val LIST_END = 33f           // centre of the icon and of ⋯ from the capsule's ends
+    const val LIST_FROM = 0.9f         // [ESTIMATED] size it grows from
     // timer panel (RESEARCH "Timer ruler and large connectivity"), measured on a filmed phone, ±2 pt
     const val TIMER_SIDE = 11f        // gap to the screen edges, like the expanded island
     const val TIMER_MAX_W = 408f
