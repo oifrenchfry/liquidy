@@ -47,17 +47,26 @@ object VideoWallpaper {
 
     fun component(context: Context) = ComponentName(context, VideoWallpaperService::class.java)
 
-    /** Copies the chosen video into app storage; false (the previous one stays) if it can't be read as a video. */
+    private const val ONCE = ".once.video"
+
+    /** A Live Photo or motion photo: plays once after each wake, then rests on its last picture. */
+    internal fun playsOnce(file: File) = file.name.endsWith(ONCE)
+
+    /**
+     * Copies what was chosen (video, Live Photo video, motion photo or GIF, see [WallpaperImport]) into app storage;
+     * false (the previous one stays) if nothing in it can be played.
+     */
     suspend fun keep(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, DIR).apply { mkdirs() }
         val tmp = File(dir, "incoming")
-        val ok = runCatching {
+        val found = runCatching {
             context.contentResolver.openInputStream(uri)!!.use { input -> tmp.outputStream().use { input.copyTo(it) } }
-            frame(tmp)?.also { it.recycle() } != null
-        }.getOrDefault(false)
-        if (!ok) { tmp.delete(); return@withContext false }
-        val file = File(dir, "${System.currentTimeMillis()}.video")
-        if (!tmp.renameTo(file)) { tmp.delete(); return@withContext false }
+            WallpaperImport.prepare(tmp)?.takeIf { r -> frame(r.video)?.also { it.recycle() } != null }
+        }.onFailure { android.util.Log.w("VideoWallpaper", "not imported", it) }.getOrNull()
+        val file = File(dir, System.currentTimeMillis().toString() + if (found?.once == true) ONCE else ".video")
+        val kept = found != null && found.video.renameTo(file)
+        dir.listFiles { f -> f.name.startsWith(tmp.name) }?.forEach { it.delete() }
+        if (!kept) return@withContext false
         dir.listFiles { f -> f != file }?.forEach { it.delete() }
         withContext(Dispatchers.Main) {
             versionState.intValue++
@@ -116,12 +125,16 @@ class VideoWallpaperService : WallpaperService() {
     private inner class VideoEngine : Engine() {
         private var player: MediaPlayer? = null
         private var prepared = false
+        private var rested = false // a once-only video that has played since the last wake
         private var playing: java.io.File? = null
         private var colors: WallpaperColors? = null
         private val power by lazy { getSystemService(PowerManager::class.java) }
-        private val reload: () -> Unit = { release(); open(); updateColors() }
+        private val reload: () -> Unit = { rested = false; release(); open(); updateColors() }
         private val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = update()
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == Intent.ACTION_SCREEN_OFF) rewind()
+                update()
+            }
         }
 
         private val source: () -> VideoWallpaper.FrameSource? = source@{
@@ -186,12 +199,18 @@ class VideoWallpaperService : WallpaperService() {
                 p.setDataSource(file.path)
                 p.setSurface(surface)
                 p.setVolume(0f, 0f)
-                p.isLooping = true
+                val once = VideoWallpaper.playsOnce(file) && !isPreview
+                p.isLooping = !once
+                if (once) p.setOnCompletionListener {
+                    rested = true
+                    failures.edit().remove(file.name).apply()
+                }
                 p.setOnPreparedListener {
                     runCatching {
                         prepared = true
                         it.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
-                        it.seekTo(0L, MediaPlayer.SEEK_CLOSEST) // a picture even when it starts paused
+                        // a picture even when it starts paused; one that has played already comes back at its end
+                        it.seekTo(if (once && rested) it.duration.toLong() else 0L, MediaPlayer.SEEK_CLOSEST)
                         update()
                     }.onFailure { e -> fail(file, e.toString()) }
                 }
@@ -232,12 +251,19 @@ class VideoWallpaperService : WallpaperService() {
         private fun update() {
             val p = player ?: return
             if (!prepared) return
-            val play = isVisible && power.isInteractive && !power.isPowerSaveMode
+            val play = isVisible && power.isInteractive && !power.isPowerSaveMode && !(rested && !p.isLooping)
             runCatching { if (play && !p.isPlaying) p.start() else if (!play && p.isPlaying) {
                 p.pause()
                 playing?.let { failures.edit().remove(it.name).apply() } // it played fine: old hiccups don't add up
             } }
                 .onFailure { android.util.Log.w("VideoWallpaper", "start/pause", it) }
+        }
+
+        /** The display went off: a once-only video is ready to play again at the next wake. */
+        private fun rewind() {
+            if (!rested) return
+            rested = false
+            runCatching { player?.seekTo(0L, MediaPlayer.SEEK_CLOSEST) }
         }
 
         private fun release() {

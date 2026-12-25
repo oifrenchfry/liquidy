@@ -1,6 +1,8 @@
 package io.github.janhurn9400.liquidy.glass
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.HardwareRenderer
@@ -15,6 +17,7 @@ import android.media.ImageReader
 import android.os.SystemClock
 import io.github.janhurn9400.liquidy.motion.Motion
 import java.util.Calendar
+import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -26,8 +29,9 @@ import kotlin.math.sqrt
 
 /**
  * The built-in live wallpapers, after the Astronomy wallpaper's "views of the Earth, moon, and solar system" (Apple
- * Newsroom, "iOS 16 is available today"). The art is generated here, nothing of Apple's is used:
- *  - [Sky.Earth] turns slowly under the sunlight of the real time of day,
+ * Newsroom, "iOS 16 is available today"). Nothing of Apple's is used: the Earth is NASA's public-domain Blue Marble
+ * and Black Marble imagery under clouds of our own (assets/space), the rest is generated here.
+ *  - [Sky.Earth] shows the side you are on (by time zone), sunlit as it is right now, city lights at night,
  *  - [Sky.Moon] shows today's phase and sways a little,
  *  - [Sky.Solar] starts the eight planets where they are today and lets them circle faster than real.
  *
@@ -57,6 +61,10 @@ object SpaceScene {
         Planet(304.88, 60182.0, 1.00f, 0.026f, 0xFF4B6FD6.toInt()),
     )
 
+    private const val VIEW_LATITUDE = 20f // degrees north; a time zone says nothing about latitude [ESTIMATED]
+    private const val SWAY_DEGREES = 12f // [ESTIMATED]
+    private const val CLOUD_DRIFT_S = 1800f // one trip of the clouds around the planet [ESTIMATED]
+
     private const val TEX_W = 1024
     private const val TEX_H = 512
 
@@ -77,20 +85,35 @@ object SpaceScene {
     @Synchronized
     fun seconds(): Float = (played + if (since != 0L) SystemClock.uptimeMillis() - since else 0L) / 1000f
 
-    /** Surfaces, equirectangular. Made once per process; takes a moment, so never call on the main thread. */
-    private val earth: Pair<Bitmap, Bitmap> by lazy { makeSurface() to makeClouds() }
+    /** Surfaces, equirectangular. Loaded once per process; takes a moment, so never call on the main thread. */
+    private class Maps(val day: Bitmap, val night: Bitmap, val clouds: Bitmap)
+    private var maps: Maps? = null
+    @Synchronized
+    private fun earth(context: Context): Maps = maps ?: run {
+        fun load(name: String, config: Bitmap.Config) = context.assets.open("space/$name.jpg").use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inPreferredConfig = config; inScaled = false })!!
+        }
+        // the night side's dark gradients need all eight bits, the others save half their memory
+        Maps(load("earth_day", Bitmap.Config.RGB_565), load("earth_night", Bitmap.Config.ARGB_8888),
+            load("earth_clouds", Bitmap.Config.RGB_565)).also { maps = it }
+    }
     private val moon: Bitmap by lazy { makeMoon() }
 
     /** A drawing instance; each user (service, glass, still) has its own, as uniforms are per instance. */
-    class Picture internal constructor(private val sky: Sky, private val width: Int, private val height: Int) {
+    class Picture internal constructor(context: Context, private val sky: Sky, private val width: Int, private val height: Int) {
         val shader = RuntimeShader(when (sky) { Sky.Earth -> EARTH; Sky.Moon -> MOON; Sky.Solar -> SOLAR }).apply {
             setFloatUniform("size", width.toFloat(), height.toFloat())
             if (sky == Sky.Earth) {
-                setInputShader("land", texture(earth.first))
-                setInputShader("cloud", texture(earth.second))
+                val m = earth(context)
+                for ((name, b) in listOf("day" to m.day, "night" to m.night, "cloud" to m.clouds)) {
+                    setInputShader(name, texture(b))
+                    setFloatUniform("${name}Size", b.width.toFloat(), b.height.toFloat())
+                }
             }
-            if (sky == Sky.Moon) setInputShader("surface", texture(moon))
-            if (sky != Sky.Solar) setFloatUniform("tex", TEX_W.toFloat(), TEX_H.toFloat())
+            if (sky == Sky.Moon) {
+                setInputShader("surface", texture(moon))
+                setFloatUniform("tex", TEX_W.toFloat(), TEX_H.toFloat())
+            }
         }
         private val bodies = FloatArray(planets.size * 4)
 
@@ -105,14 +128,21 @@ object SpaceScene {
         }
 
         private fun updateEarth() {
-            val c = Calendar.getInstance()
-            val hour = c.get(Calendar.HOUR_OF_DAY) + c.get(Calendar.MINUTE) / 60f
-            val a = ((hour - 12f) / 24f * 2 * PI).toFloat()
-            // never fully behind the planet: at midnight a crescent stays
-            val x = sin(a); val y = 0.25f; val z = max(cos(a), -0.3f)
-            val l = sqrt(x * x + y * y + z * z)
-            shader.setFloatUniform("sun", x / l, y / l, z / l)
-            shader.setFloatUniform("turn", seconds() / Motion.earthTurn.value % 1f)
+            val now = System.currentTimeMillis()
+            val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = now }
+            val hours = utc.get(Calendar.HOUR_OF_DAY) + utc.get(Calendar.MINUTE) / 60f
+            val day = utc.get(Calendar.DAY_OF_YEAR)
+            // the point the sun stands over right now
+            val tilt = Math.toRadians(-23.44 * cos(2 * PI * (day + 10) / 365)).toFloat()
+            val sunAt = (12f - hours) * 15f
+            val home = TimeZone.getDefault().getOffset(now) / 3_600_000f * 15f
+            val sway = SWAY_DEGREES * sin(seconds() / Motion.earthSway.value % 1f * 2 * PI.toFloat())
+            val centre = home + sway
+            val a = Math.toRadians((sunAt - centre).toDouble()).toFloat()
+            shader.setFloatUniform("sun", cos(tilt) * sin(a), sin(tilt), cos(tilt) * cos(a))
+            shader.setFloatUniform("centre", centre / 360f)
+            shader.setFloatUniform("view", Math.toRadians(VIEW_LATITUDE.toDouble()).toFloat())
+            shader.setFloatUniform("drift", (0.37f + seconds() / CLOUD_DRIFT_S) % 1f)
         }
 
         private fun updateMoon() {
@@ -148,19 +178,19 @@ object SpaceScene {
             .apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
     }
 
-    fun picture(sky: Sky, width: Int, height: Int) = Picture(sky, width, height)
+    fun picture(context: Context, sky: Sky, width: Int, height: Int) = Picture(context, sky, width, height)
 
     /**
      * The picture as the screen shows it ([zoom] as Android scales wallpapers), for what needs a plain bitmap.
      * A RuntimeShader only draws on the GPU, hence the offscreen renderer.
      */
-    fun still(sky: Sky, width: Int, height: Int, zoom: Float): Bitmap? = runCatching {
+    fun still(context: Context, sky: Sky, width: Int, height: Int, zoom: Float): Bitmap? = runCatching {
         val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 1,
             HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
         val renderer = HardwareRenderer()
         try {
             val node = RenderNode("sky").apply { setPosition(0, 0, width, height) }
-            val shader = picture(sky, width, height).update()
+            val shader = picture(context, sky, width, height).update()
             shader.setLocalMatrix(Matrix().apply { setScale(zoom, zoom, width / 2f, height / 2f) })
             node.beginRecording().drawPaint(Paint().apply { this.shader = shader })
             node.endRecording()
@@ -212,22 +242,6 @@ object SpaceScene {
         val k = t.coerceIn(0f, 1f)
         fun c(shift: Int) = (((a shr shift) and 0xFF) + (((b shr shift) and 0xFF) - ((a shr shift) and 0xFF)) * k).toInt() shl shift
         return 0xFF000000.toInt() or c(16) or c(8) or c(0)
-    }
-
-    private fun makeSurface() = map { x, y, z ->
-        val height = fbm(x * 1.7f + 11, y * 1.7f + 3, z * 1.7f + 7)
-        val dry = fbm(x * 3f + 31, y * 3f, z * 3f)
-        val sea = mixColour(0xFF0A2350.toInt(), 0xFF1D6FB0.toInt(), (height - 0.3f) / 0.22f)
-        val ground = mixColour(mixColour(0xFF2F6B35.toInt(), 0xFFC2A667.toInt(), (dry - 0.45f) * 6f),
-            0xFF6E5A45.toInt(), (height - 0.62f) * 8f)
-        val base = if (height > 0.52f) ground else sea
-        mixColour(base, 0xFFF2F7FA.toInt(), (abs(y) + (height - 0.5f) * 0.4f - 0.82f) * 14f)
-    }
-
-    private fun makeClouds() = map { x, y, z ->
-        val d = fbm(x * 2.4f + 5, y * 6f + 17, z * 2.4f + 23)
-        val v = (((d - 0.5f) * 4f).coerceIn(0f, 1f) * 255).toInt()
-        0xFF000000.toInt() or (v shl 16) or (v shl 8) or v
     }
 
     /** Grey highlands, dark plains and craters. Ours, not a map of the real one. */
@@ -307,12 +321,19 @@ object SpaceScene {
     private const val STARS = """
 uniform float2 size;
 
-float star(float2 p) {
+float starLayer(float2 p, float rare, float sharp) {
     float2 cell = floor(p);
     float h = fract(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
-    if (h < 0.93) return 0.0;
+    if (h < rare) return 0.0;
     float2 at = float2(fract(h * 71.3), fract(h * 37.7)) * 0.6 + 0.2;
-    return max(0.0, 1.0 - length(fract(p) - at) * 7.0) * (h - 0.93) * 14.0;
+    float d = max(0.0, 1.0 - length(fract(p) - at) * sharp);
+    return d * d * (0.35 + 0.65 * fract(h * 913.7));
+}
+
+// many faint ones, a few bright ones
+float3 stars(float2 coord) {
+    float s = starLayer(coord / (size.x / 70.0), 0.90, 4.5) * 0.55 + starLayer(coord / (size.x / 17.0), 0.90, 13.0) * 1.3;
+    return float3(s * 0.92, s * 0.95, s);
 }
 """
 
@@ -323,12 +344,13 @@ uniform float3 sun;
 uniform float sway;
 
 float4 main(float2 coord) {
-    float radius = min(size.x * 0.56, size.y * 0.34);
-    float2 centre = float2(size.x * 0.5, size.y * 0.69);
+    // the whole disc, under where the clock sits
+    float radius = min(size.x * 0.43, size.y * 0.30);
+    float2 centre = float2(size.x * 0.5, size.y * 0.64);
     float2 p = (coord - centre) / radius;
     p.y = -p.y;
     float r = length(p);
-    float3 space = float3(0.010, 0.011, 0.022) + float3(star(coord / (size.x / 28.0)));
+    float3 space = float3(0.004, 0.005, 0.012) + stars(coord);
     if (r >= 1.0) {
         // a soft halo, stronger the fuller the moon
         float full = 0.5 + 0.5 * sun.z;
@@ -354,7 +376,7 @@ uniform float3 tint[8];
 float4 main(float2 coord) {
     float2 sunAt = float2(size.x * 0.5, size.y * 0.6);
     float unit = min(size.x, size.y);
-    float3 colour = float3(0.008, 0.010, 0.030) + float3(star(coord / (size.x / 28.0)));
+    float3 colour = float3(0.006, 0.007, 0.022) + stars(coord);
     float2 q = (coord - sunAt) / orbits;
     float k = max(length(q), 0.0001);
     float slope = max(length(q / orbits) / k, 0.000001);
@@ -393,49 +415,67 @@ float4 main(float2 coord) {
 }
 """
 
-    private const val EARTH = """
-uniform shader land;
+    private const val EARTH = STARS + """
+uniform shader day;
+uniform shader night;
 uniform shader cloud;
-uniform float2 size;
-uniform float2 tex;
-uniform float3 sun;
-uniform float turn;
+uniform float2 daySize;
+uniform float2 nightSize;
+uniform float2 cloudSize;
+uniform float3 sun;      // towards the sun, with longitude counted from the middle of the view
+uniform float centre;    // longitude in the middle of the view, in turns
+uniform float view;      // latitude in the middle of the view
+uniform float drift;
 
-float star(float2 p) {
-    float2 cell = floor(p);
-    float h = fract(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
-    if (h < 0.93) return 0.0;
-    float2 at = float2(fract(h * 71.3), fract(h * 37.7)) * 0.6 + 0.2;
-    return max(0.0, 1.0 - length(fract(p) - at) * 7.0) * (h - 0.93) * 14.0;
+// from the screen's sphere to the planet's: tipped so that we look down on the view latitude
+float3 tip(float3 n) {
+    return float3(n.x, n.y * cos(view) + n.z * sin(view), n.z * cos(view) - n.y * sin(view));
 }
 
 float4 main(float2 coord) {
-    // the planet fills the lower part, where the dock's glass has something to bend
-    float radius = min(size.x * 0.66, size.y * 0.42);
-    float2 centre = float2(size.x * 0.5, size.y * 0.7);
-    float2 p = (coord - centre) / radius;
+    float radius = min(size.x * 0.43, size.y * 0.30);
+    float2 middle = float2(size.x * 0.5, size.y * 0.64);
+    float2 p = (coord - middle) / radius;
     p.y = -p.y;
     float r = length(p);
-    float3 space = float3(0.008, 0.012, 0.035) + float3(star(coord / (size.x / 28.0)));
-    float3 air = float3(0.35, 0.62, 1.0);
-    if (r >= 1.0) {
-        float lit = smoothstep(-0.5, 0.6, dot(float3(p / r, 0.0), sun));
-        float glow = exp(-(r - 1.0) * 16.0) * (0.15 + 0.85 * lit);
-        return float4(space + air * glow, 1.0);
+    float3 space = float3(0.002, 0.003, 0.008) + stars(coord);
+    float3 air = float3(0.32, 0.58, 1.0);
+    float3 outside = space;
+    if (r > 0.99) {
+        float mu = dot(tip(float3(p / r, 0.0)), sun);
+        float lit = 0.10 + 0.90 * smoothstep(-0.25, 0.45, mu);
+        float h = max(r - 1.0, 0.0);
+        outside += air * (exp(-h * 60.0) * 0.85 + exp(-h * 13.0) * 0.22) * lit;
     }
-    float3 n = float3(p, sqrt(1.0 - r * r));
-    float tilt = 0.41; // the Earth's 23.4 degrees
-    float3 m = float3(n.x * cos(tilt) - n.y * sin(tilt), n.x * sin(tilt) + n.y * cos(tilt), n.z);
-    float u = atan(m.x, m.z) / 6.2831853;
+    if (r >= 1.0 + 1.0 / radius) return float4(outside, 1.0);
+    float3 n = float3(p, sqrt(max(1.0 - r * r, 0.0)));
+    float3 m = tip(n);
+    float u = atan(m.x, m.z) / 6.2831853 + 0.5 + centre;
     float v = 0.5 - asin(clamp(m.y, -1.0, 1.0)) / 3.1415927;
-    float3 ground = land.eval(float2(fract(u + turn) * tex.x, v * tex.y)).rgb;
-    float clouds = cloud.eval(float2(fract(u + turn * 1.3) * tex.x, v * tex.y)).r;
-    float3 day = mix(ground, float3(0.97), clouds * 0.9);
-    float light = smoothstep(-0.12, 0.45, dot(n, sun));
-    float3 colour = day * mix(float3(0.13, 0.16, 0.24), float3(1.0), light); // night: still enough to see and bend
-    float rim = pow(1.0 - n.z, 3.0);
-    colour += air * rim * (0.1 + 0.9 * light);
-    return float4(mix(space, colour, smoothstep(1.0, 0.995, r)), 1.0);
+    float3 ground = day.eval(float2(fract(u) * daySize.x, v * daySize.y)).rgb;
+    float3 dark = night.eval(float2(fract(u) * nightSize.x, v * nightSize.y)).rgb;
+    float clouds = cloud.eval(float2(fract(u + drift) * cloudSize.x, v * cloudSize.y)).r;
+    float mu = dot(m, sun);
+    float t = smoothstep(-0.10, 0.16, mu);
+
+    float ocean = smoothstep(0.02, 0.10, ground.b - max(ground.r, ground.g));
+    float3 lifted = pow(ground, float3(0.82)) * 1.12;
+    float3 half_ = normalize(sun + tip(float3(0.0, 0.0, 1.0)));
+    float glint = pow(max(dot(m, half_), 0.0), 160.0) * ocean * (1.0 - clouds);
+    lifted += float3(1.0, 0.9, 0.7) * glint * 0.35;
+    float3 lit = mix(lifted, float3(0.96, 0.97, 0.98), clouds * 0.93) * (0.22 + 0.86 * sqrt(clamp(mu, 0.0, 1.0)));
+
+    // night: land in moonlight, and the cities
+    float city = max(dark.r - dark.b * 0.55, 0.0);
+    // (the ice comes out very bright in the night map)
+    float3 shade = dark * mix(1.45, 0.65, smoothstep(0.14, 0.30, dark.b)) + float3(1.0, 0.76, 0.42) * city * 3.2 * (1.0 - clouds * 0.75) + float3(0.030, 0.040, 0.065) * clouds;
+
+    float3 colour = mix(shade, lit, t);
+    colour += float3(0.90, 0.36, 0.10) * exp(-mu * mu * 80.0) * (0.06 + 0.12 * clouds);
+    // the air seen edge on
+    float haze = pow(1.0 - n.z, 2.4);
+    colour = mix(colour, air * (0.25 + 0.85 * t), haze * (0.12 + 0.70 * t));
+    return float4(mix(outside, colour, smoothstep(1.0 + 1.0 / radius, 1.0 - 1.0 / radius, r)), 1.0);
 }
 """
 }

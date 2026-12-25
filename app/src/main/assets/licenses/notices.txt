@@ -23,6 +23,9 @@ SHIZUKU API (MIT License)
 FONTS (SIL Open Font License 1.1, full texts below)
 - Inter, Playfair Display, Source Serif 4
 
+IMAGERY (public domain)
+- Earth wallpaper: "Blue Marble" and "Black Marble", NASA Earth Observatory. The cloud layer is made for Liquidy.
+
 DATA SHOWN IN THE APP
 - Weather data by Open-Meteo.com (CC BY 4.0)
 - The News widget shows headlines from Global Voices (globalvoices.org, CC BY 3.0) unless you enter another feed

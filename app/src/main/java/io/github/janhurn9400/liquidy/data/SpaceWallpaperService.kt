@@ -96,7 +96,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
             runCatching {
                 val canvas = holder.surface.lockHardwareCanvas() ?: return
                 try {
-                    val p = picture ?: SpaceScene.picture(sky, canvas.width, canvas.height).also { picture = it }
+                    val p = picture ?: SpaceScene.picture(this@SpaceWallpaperService, sky, canvas.width, canvas.height).also { picture = it }
                     paint.shader = p.update()
                     canvas.drawPaint(paint)
                 } finally { holder.surface.unlockCanvasAndPost(canvas) }

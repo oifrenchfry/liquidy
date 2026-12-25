@@ -46,10 +46,12 @@ object MovingWallpaper {
         val buffers = arrayOfNulls<Pair<Bitmap, BitmapShader>>(2)
         var next = 0
         var busy = false
+        var wasPlaying = false
         while (true) {
             val source = VideoWallpaper.frameSource()
-            // a paused video needs one copy only
-            if (!busy && source != null && (source.playing || !available)) {
+            // a paused video needs one copy only, plus the one it stopped on
+            if (!busy && source != null && (source.playing || wasPlaying || !available)) {
+                wasPlaying = source.playing
                 val scale = LONG_SIDE_PX.toFloat() / max(source.width, source.height)
                 val w = (source.width * scale).roundToInt().coerceAtLeast(1)
                 val h = (source.height * scale).roundToInt().coerceAtLeast(1)
@@ -77,7 +79,7 @@ object MovingWallpaper {
     /** The same for the space wallpapers: nothing is copied, the glass draws the scene at the wallpaper's own pace. */
     suspend fun runSpace(context: Context, sky: SpaceScene.Sky, screenW: Int, screenH: Int) {
         val zoom = WallpaperCropModel.liveZoom(context, screenW, screenH)
-        val picture = withContext(Dispatchers.Default) { SpaceScene.picture(sky, screenW, screenH) }
+        val picture = withContext(Dispatchers.Default) { SpaceScene.picture(context, sky, screenW, screenH) }
         picture.shader.setLocalMatrix(Matrix().apply { setScale(zoom, zoom, screenW / 2f, screenH / 2f) })
         var drawn = -1f
         while (true) {

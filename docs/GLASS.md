@@ -95,3 +95,4 @@ Kyant `LiquidGlass` elements (menus, folders, fields) get the same picture from 
 (HomeScreen `movingBackdrop`), so a new frame doesn't re-record the home content.
 Earth, Moon and Solar System (glass/SpaceScene) need no copy at all: the glass samples the same AGSL picture the
 wallpaper service draws, timed by one shared clock, so it is exact at full resolution.
+Earth samples NASA's Blue Marble and Black Marble (assets/space, public domain) under a generated cloud layer.

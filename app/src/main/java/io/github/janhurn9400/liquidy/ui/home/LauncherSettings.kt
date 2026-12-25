@@ -1159,7 +1159,8 @@ private fun PluginsDetail(model: HomeModel) {
 
 /**
  * Subpage "Live Wallpaper": every installed live wallpaper, each opening Android's preview, where it is set. Listed
- * here because not every phone's wallpaper app offers a chooser. Ours (Earth, Moon, Solar System) first; the video wallpaper has its own row.
+ * here because not every phone's wallpaper app offers a chooser. Ours, which the glass bends, apart from other apps'; the
+ * video wallpaper has its own row.
  */
 @Composable
 private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {
@@ -1171,7 +1172,6 @@ private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {
                 android.content.Intent(android.service.wallpaper.WallpaperService.SERVICE_INTERFACE), android.content.pm.PackageManager.GET_META_DATA)
                 .filter { it.serviceInfo.name != io.github.janhurn9400.liquidy.data.VideoWallpaperService::class.java.name && // own row
                     !it.serviceInfo.name.endsWith(".ImageWallpaper") }
-                .sortedByDescending { it.serviceInfo.packageName == context.packageName } // ours first
                 .mapNotNull { runCatching { android.app.WallpaperInfo(context, it) }.getOrNull() }
         }
     }
@@ -1181,8 +1181,10 @@ private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {
             style = LABEL.copy(color = Color(0xFF007AFF)))
         BasicText(stringResource(R.string.live_wallpaper), Modifier.padding(bottom = 18.dp),
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
-        val items = list.orEmpty()
-        if (items.isNotEmpty()) Group {
+        // ours are pictures the glass can draw too; another app's can't be read (see glass/MovingWallpaper)
+        val (ours, others) = list.orEmpty().partition { it.packageName == context.packageName }
+        @Composable
+        fun rows(title: Int, footer: Int, items: List<android.app.WallpaperInfo>) = Section(stringResource(title), stringResource(footer)) {
             items.forEachIndexed { i, info ->
                 if (i > 0) Divider()
                 val label = remember(info) { info.loadLabel(context.packageManager).toString() }
@@ -1194,9 +1196,8 @@ private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {
                 }
             }
         }
-        if (list != null) BasicText(stringResource(if (items.isEmpty()) R.string.live_wallpaper_none else R.string.live_wallpaper_footer),
-            Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 30.dp),
-            style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = GREY))
+        if (ours.isNotEmpty()) rows(R.string.live_wallpaper_ours, R.string.live_wallpaper_ours_footer, ours)
+        if (others.isNotEmpty()) rows(R.string.live_wallpaper_others, R.string.live_wallpaper_others_footer, others)
     }
 }
 
@@ -1455,7 +1456,7 @@ private fun VideoWallpaperRow(tick: Int) {
     }
     val active = remember(tick, video.version) { video.isActive(context) }
     LinkRow(stringResource(R.string.video_wallpaper), if (active) stringResource(R.string.video_wallpaper_on) else null) {
-        pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly))
+        pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo))
     }
 }
 
