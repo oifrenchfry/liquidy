@@ -14,12 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -50,7 +48,7 @@ private fun quoteUrl(symbol: String) = "https://finance.yahoo.com/quote/" + andr
 private fun style(size: Float, colour: Color = Color.White, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = Inter, fontSize = size.sp, color = colour, fontWeight = weight)
 
-/** Small: the first symbol with its day. Wide: three symbols, large: six, extra large: ten. */
+/** Small: the first symbol with its day. Wide: three symbols, large: six, extra large: nine. */
 @Composable
 internal fun StocksWidget(cols: Int, rows: Int, modifier: Modifier, config: String?) {
     val context = LocalContext.current
@@ -79,18 +77,21 @@ internal fun StocksContent(quotes: List<Quote>, cols: Int, rows: Int, modifier: 
         } else {
             val slots = if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else L.listWide
             Column(Modifier.fillMaxSize()) {
-                quotes.forEach { q ->
+                quotes.forEachIndexed { i, q ->
+                    if (i > 0) Box(Modifier.fillMaxWidth().height(L.separator.dp).background(L.separatorColour))
                     Row(Modifier.weight(1f).fillMaxWidth().widgetTap { openLink(context, quoteUrl(q.symbol)) }, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1.3f)) {
-                            BasicText(q.shown, style = style(L.body, weight = FontWeight.Bold), maxLines = 1)
+                        Column(Modifier.weight(1.5f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                BasicText(if (q.change >= 0) "▲" else "▼", style = style(L.mark, colour(q)))
+                                Spacer(Modifier.width(L.markGap.dp))
+                                BasicText(q.shown, style = style(L.body, weight = FontWeight.Bold), maxLines = 1)
+                            }
                             BasicText(q.name, style = style(L.small, L.grey), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Spark(q, Modifier.weight(1f).height(L.sparkH.dp).padding(horizontal = L.gap.dp), filled = false)
+                        Spark(q, Modifier.weight(0.9f).height(L.sparkH.dp).padding(horizontal = L.gap.dp), filled = true)
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                             BasicText(number(q.price), style = style(L.body, weight = FontWeight.SemiBold), maxLines = 1)
-                            Box(Modifier.clip(RoundedCornerShape(L.pillCorner.dp)).background(colour(q)).padding(horizontal = 4.dp)) {
-                                BasicText("${signed(q.percent)}%", style = style(L.small, weight = FontWeight.SemiBold), maxLines = 1)
-                            }
+                            BasicText("${signed(q.percent)}%", style = style(L.small, colour(q), FontWeight.SemiBold), maxLines = 1)
                         }
                     }
                 }

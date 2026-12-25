@@ -1017,27 +1017,42 @@ object MusicWidgetLayout {
     const val button = 36f
     const val glyph = 22f
     const val refreshMs = 1000L
-    // large and extra large: the player on top, "Recently Played" below
-    const val rowArt = 40f
-    const val rowH = 48f
-    const val headSize = 13f            // sp
-    const val headH = 30f
-    const val recentMax = 9             // the playing track and as many rows as extra large shows
-    const val recentArtPx = 128
+    // large and extra large: a "Recently Played" list. Measured off a published iOS 27 screenshot of the extra large
+    // widget (9to5Mac, June 2026); how many rows large holds is a guess
+    val listTop = Color(0xFFF2637A)
+    val listBottom = Color(0xFFF5233F)
+    const val listStart = 15f
+    const val listEnd = 13f
+    const val listHead = 49f            // the first row starts this far down
+    const val rowArt = 72f
+    const val rowCorner = 5f
+    const val rowTextGap = 20f
+    const val rowsLarge = 3
+    const val rowsXl = 6
+    const val headSize = 17f            // sp
+    const val headGlyph = 18f
+    const val rowTitleSize = 14f        // sp
+    const val rowArtistSize = 13f       // sp
+    const val playCircle = 23f
+    const val playAlpha = 0.25f
+    const val recentMax = 9
+    const val recentArtPx = 216
     const val recentArtQuality = 85
 }
 
-/** The Shortcuts widget, all [ESTIMATED]. */
+/** The Shortcuts widget; [ESTIMATED] except where noted. */
 object ShortcutsWidgetLayout {
     val background = Color(0xFF1C1C1E)
     val tiles = listOf(Color(0xFFFF6B6B) to Color(0xFFE5484D), Color(0xFF5AA9FF) to Color(0xFF2F7CF6), Color(0xFF4CD4A8) to Color(0xFF1FA67A),
         Color(0xFFFFB340) to Color(0xFFF08A00), Color(0xFFB98CFF) to Color(0xFF8A55E6), Color(0xFFFF85B8) to Color(0xFFE2508C))
     val glassTile = Color.White.copy(alpha = 0.16f)   // tiles in the Clear and Tinted icon styles
-    const val pad = 11f
+    // spacing measured off a published iOS 27 screenshot of the extra large widget (9to5Mac, June 2026)
+    const val pad = 6f
     const val gap = 8f
-    const val corner = 16f
-    const val tilePad = 8f
-    const val icon = 24f
+    const val corner = 17f
+    const val tilePad = 11f
+    const val icon = 20f
+    const val platterAlpha = 0.18f      // the see-through panel behind the tiles; the value is a guess
     const val textSize = 12f            // sp
     const val minTextSize = 8f
     const val hintAlpha = 0.65f
@@ -1089,10 +1104,14 @@ object StocksWidgetLayout {
     const val sparkH = 24f
     const val line = 1.5f
     const val fill = 0.35f          // alpha under the curve of the small widget
-    const val pillCorner = 4f
+    // list rows as in a published iOS 27 screenshot of the large and extra large sizes (allthings.how, June 2026); sizes estimated
+    const val mark = 9f             // the up / down triangle, sp
+    const val markGap = 3f
+    const val separator = 0.5f
+    val separatorColour = Color.White.copy(alpha = 0.12f)
     const val listWide = 3
     const val listLarge = 6
-    const val listXl = 10
+    const val listXl = 9
     const val checkMs = 60_000L     // how often the repository is asked whether its quotes are too old
 }
 

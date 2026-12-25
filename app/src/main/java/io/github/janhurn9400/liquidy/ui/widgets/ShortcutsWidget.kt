@@ -124,7 +124,7 @@ internal fun ShortcutsWidget(cols: Int, rows: Int, modifier: Modifier) {
 
 @Composable
 internal fun ShortcutGrid(tiles: List<ShortcutTile>?, columns: Int, lines: Int, modifier: Modifier) {
-    Box(modifier.background(widgetBackground(L.background)).padding(L.pad.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.background(widgetBackground(Color.White.copy(alpha = L.platterAlpha))).padding(L.pad.dp), contentAlignment = Alignment.Center) {
         if (tiles.isNullOrEmpty()) {
             BasicText(stringResource(if (tiles == null) R.string.widget_shortcuts_default else R.string.widget_shortcuts_empty),
                 style = TextStyle(fontFamily = Inter, fontSize = L.textSize.sp, color = Color.White.copy(alpha = L.hintAlpha), textAlign = TextAlign.Center))
@@ -145,7 +145,7 @@ internal fun ShortcutGrid(tiles: List<ShortcutTile>?, columns: Int, lines: Int, 
                                 .background(Brush.verticalGradient(listOf(colours.first, colours.second))).widgetTap(tile.open).padding(L.tilePad.dp)) {
                                 tile.icon?.let { Image(it, null, Modifier.size(L.icon.dp).clip(CircleShape)) }
                                 BasicText(tile.label, Modifier.align(Alignment.BottomStart),
-                                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = L.textSize.sp, color = Color.White),
+                                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = L.textSize.sp, color = Color.White),
                                     overflow = TextOverflow.Ellipsis,
                                     // a single word gets one line and shrinks to it, rather than breaking in the middle
                                     maxLines = if (' ' in tile.label.trim()) 2 else 1,
