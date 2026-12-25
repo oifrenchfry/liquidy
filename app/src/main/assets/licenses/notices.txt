@@ -24,6 +24,7 @@ FONTS (SIL Open Font License 1.1, full texts below)
 
 IMAGERY (public domain)
 - Earth wallpaper: "Blue Marble" and "Black Marble", NASA Earth Observatory. The cloud layer is made for Liquidy.
+- Moon wallpaper: Lunar Reconnaissance Orbiter colour map, NASA's Scientific Visualization Studio (CGI Moon Kit).
 
 DATA SHOWN IN THE APP
 - Weather data by Open-Meteo.com (CC BY 4.0)
