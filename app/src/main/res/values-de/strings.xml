@@ -811,4 +811,20 @@
     <string name="moon_wallpaper_about">Der Mond in seiner heutigen Phase. Liquid Glass bricht ihn. Pausiert, wenn verdeckt und im Energiesparmodus.</string>
     <string name="solar_wallpaper">Sonnensystem</string>
     <string name="solar_wallpaper_about">Die Planeten starten dort, wo sie heute stehen, und kreisen schneller als in echt. Liquid Glass bricht sie. Pausiert, wenn verdeckt und im Energiesparmodus.</string>
+    <string name="mercury_wallpaper">Merkur</string>
+    <string name="mercury_wallpaper_about">Merkur, langsam drehend. Liquid Glass bricht ihn. Pausiert, wenn verdeckt und im Energiesparmodus.</string>
+    <string name="venus_wallpaper">Venus</string>
+    <string name="venus_wallpaper_about">Venus, langsam drehend. Liquid Glass bricht ihn. Pausiert, wenn verdeckt und im Energiesparmodus.</string>
+    <string name="mars_wallpaper">Mars</string>
+    <string name="mars_wallpaper_about">Mars, langsam drehend. Liquid Glass bricht ihn. Pausiert, wenn verdeckt und im Energiesparmodus.</string>
+    <string name="jupiter_wallpaper">Jupiter</string>
+    <string name="jupiter_wallpaper_about">Jupiter, langsam drehend. Liquid Glass bricht ihn. Pausiert, wenn verdeckt und im Energiesparmodus.</string>
+    <string name="saturn_wallpaper">Saturn</string>
+    <string name="saturn_wallpaper_about">Saturn, langsam drehend. Liquid Glass bricht ihn. Pausiert, wenn verdeckt und im Energiesparmodus.</string>
+    <string name="uranus_wallpaper">Uranus</string>
+    <string name="uranus_wallpaper_about">Uranus, langsam drehend. Liquid Glass bricht ihn. Pausiert, wenn verdeckt und im Energiesparmodus.</string>
+    <string name="neptune_wallpaper">Neptun</string>
+    <string name="neptune_wallpaper_about">Neptun, langsam drehend. Liquid Glass bricht ihn. Pausiert, wenn verdeckt und im Energiesparmodus.</string>
+    <string name="planets_wallpaper">Planeten</string>
+    <string name="planets_wallpaper_about">Alle acht Planeten im richtigen Größenverhältnis. Liquid Glass bricht sie. Pausiert, wenn verdeckt und im Energiesparmodus.</string>
 </resources>
