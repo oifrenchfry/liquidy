@@ -794,6 +794,8 @@
     <string name="settings_previews_always">Vorschauen: Immer</string>
     <string name="settings_previews_unlocked">Vorschauen: Wenn entsperrt</string>
     <string name="settings_previews_never">Vorschauen: Nie</string>
+    <string name="settings_perspective_zoom">Perspektivzoom</string>
+    <string name="settings_perspective_zoom_footer">Das Hintergrundbild des Homescreens bewegt sich leicht, wenn du das Telefon neigst. Nur bei unbewegten Bildern und nicht, wenn Android-Animationen entfernt sind.</string>
     <string name="settings_search_on_home">Suche auf dem Homescreen zeigen</string>
     <string name="settings_sec_lock_access">Im Sperrzustand Zugriff erlauben</string>
     <string name="settings_lock_access_footer">Ohne Bildschirmsperre ist alles erreichbar. Ist die Mitteilungszentrale aus, wird nur gezeigt, was während der Sperre ankommt. Widgets zeigen ihren Inhalt, zum Beispiel Termine und Notizen.</string>

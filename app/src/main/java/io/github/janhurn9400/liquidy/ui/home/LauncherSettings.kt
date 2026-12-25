@@ -385,6 +385,11 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                         else -> R.string.settings_glass_between
                     })) { openSub(SubPage.Glass) }
                 }
+                Section(null, footer = stringResource(R.string.settings_perspective_zoom_footer)) {
+                    ToggleRow(stringResource(R.string.settings_perspective_zoom), io.github.janhurn9400.liquidy.data.HomeOptions.perspectiveZoom) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setPerspectiveZoom(context, it)
+                    }
+                }
                 Section(stringResource(R.string.settings_sec_statusbar),
                     footer = stringResource(if (FoldableStyle.duoStyle) R.string.settings_statusbar_footer_duo else R.string.settings_statusbar_footer)) {
                     ToggleRow(stringResource(R.string.settings_statusbar), OwnStatusBar.enabled) { OwnStatusBar.set(context, it) }

@@ -80,7 +80,7 @@ fun GlassSurface(
                 val m = androidx.compose.ui.graphics.Matrix()
                 if (c != null && c.isAttached) c.transformFrom(c.findRootCoordinates(), m)
                 else m.translate(-origin.x, -origin.y)
-                withTransform({ transform(m) }) { drawImage(wallpaper) }
+                withTransform({ transform(m) }) { with(WallpaperParallax) { shifted(wallpaper.width, wallpaper.height) { drawImage(wallpaper) } } }
                 drawRect(Color.Black.copy(alpha = tint))
                 drawRect(Color.White.copy(alpha = whiteTint))
             }

@@ -325,6 +325,22 @@ class MainActivity : ComponentActivity() {
                 }
                 // what glass and blur see
                 val homeWallpaper = if (live && !aligned && !stillOnly) noPicture else stillWallpaper
+                // Perspective Zoom: only a still picture we have the pixels of can move, and then we draw it ourselves
+                val zooming = io.github.janhurn9400.liquidy.data.HomeOptions.perspectiveZoom && !live && !homeModel.wallpaperEditorOpen &&
+                    (colorful || ownShown || systemPixelsTried)
+                io.github.janhurn9400.liquidy.data.LaunchedWhileStarted(zooming) {
+                    val still = androidx.compose.ui.geometry.Offset.Zero
+                    if (!zooming) { io.github.janhurn9400.liquidy.glass.WallpaperParallax.set(1f, still); return@LaunchedWhileStarted }
+                    val layout = io.github.janhurn9400.liquidy.design.ParallaxLayout
+                    val shift = layout.shift * io.github.janhurn9400.liquidy.design.UiScale.density(this@MainActivity)
+                    val parallax = io.github.janhurn9400.liquidy.data.TiltParallax(this@MainActivity) { x, y ->
+                        // behind the icons: it moves against the Lock Screen's near layer
+                        io.github.janhurn9400.liquidy.glass.WallpaperParallax.set(layout.zoom, androidx.compose.ui.geometry.Offset(x * shift, -y * shift))
+                    }
+                    parallax.start()
+                    try { kotlinx.coroutines.awaitCancellation() }
+                    finally { parallax.stop(); io.github.janhurn9400.liquidy.glass.WallpaperParallax.set(1f, still) }
+                }
                 // Draw ourselves only if we neither know nor may read Android's image (otherwise the glass wouldn't match)
                 val drawOwnWallpaper = colorful || stillOnly || (!live && systemPixelsTried && !systemOurs && systemPixels == null)
                 // the Notification Center over other apps covers them with this same wallpaper
@@ -384,7 +400,7 @@ class MainActivity : ComponentActivity() {
                     // while aligning the glass only the real wallpaper and the alignment pane are visible
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (aligning) 0f else 1f }) {
                     HomeScreen(model = homeModel, pager = pager, wallpaperSource = editor?.draftBitmap ?: homeWallpaper, onLaunch = onLaunch,
-                        drawWallpaper = editor != null || drawOwnWallpaper,
+                        drawWallpaper = editor != null || drawOwnWallpaper || zooming,
                         coverWallpaper = editor?.draftBitmap ?: stillWallpaper, wallpaperBlur = { editor?.blurAnim?.value ?: 0f })
                     }
                 }
