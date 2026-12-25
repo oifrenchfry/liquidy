@@ -66,13 +66,27 @@ internal fun StocksContent(quotes: List<Quote>, cols: Int, rows: Int, modifier: 
             BasicText(stringResource(R.string.widget_stocks_waiting), Modifier.align(Alignment.Center),
                 style = style(L.body, L.grey).copy(textAlign = TextAlign.Center))
         } else if (cols < 4) {
+            // symbol and name left, the day's change right, the curve, the price large at the bottom right (Apple's
+            // Stocks user guide for Mac, picture of the small widget)
             val q = quotes.first()
             Column(Modifier.fillMaxSize().widgetTap { openLink(context, quoteUrl(q.symbol)) }) {
-                BasicText(q.shown, style = style(L.symbol, weight = FontWeight.Bold), maxLines = 1)
-                BasicText(q.name, style = style(L.small, L.grey), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BasicText(if (q.change >= 0) "▲" else "▼", style = style(L.mark, colour(q)))
+                            Spacer(Modifier.width(L.markGap.dp))
+                            BasicText(q.shown, style = style(L.body, weight = FontWeight.Bold), maxLines = 1)
+                        }
+                        BasicText(q.name, style = style(L.small, L.grey), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.width(L.gap.dp))
+                    Column(horizontalAlignment = Alignment.End) {
+                        BasicText(signed(q.change), style = style(L.small, colour(q), FontWeight.SemiBold), maxLines = 1)
+                        BasicText("${signed(q.percent)}%", style = style(L.small, colour(q), FontWeight.SemiBold), maxLines = 1)
+                    }
+                }
                 Spark(q, Modifier.weight(1f).fillMaxWidth().padding(vertical = L.gap.dp), filled = true)
-                BasicText(number(q.price), style = style(L.price, weight = FontWeight.SemiBold), maxLines = 1)
-                BasicText("${signed(q.change)} (${signed(q.percent)}%)", style = style(L.small, colour(q), FontWeight.SemiBold), maxLines = 1)
+                BasicText(number(q.price), Modifier.align(Alignment.End), style = style(L.bigPrice), maxLines = 1)
             }
         } else {
             val slots = if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else L.listWide
