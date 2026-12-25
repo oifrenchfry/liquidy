@@ -126,7 +126,9 @@ fun WallpaperGlass(
                     if (!c.isAttached) return@onDrawBehind
                     val moving = if (clear) MovingWallpaper.frame else null // read here: a new frame redraws only this
                     val shader = if (moving != null) glass.shader(moving) else glass.shader(wallpaper, frosted ?: wallpaper, soft, softAmount())
-                    glass.setUniforms(this, c, shape, thickness, tinted, refraction)
+                    // a still picture moves with Perspective Zoom; a moving one doesn't
+                    glass.setUniforms(this, c, shape, thickness, tinted, refraction,
+                        picture = if (moving == null) wallpaper else null)
                     // live wallpaper: no readable pixels → clear glass (real wallpaper shows through; tint + rim only)
                     shader.setFloatUniform("clearGlass", if (clear && moving == null) 1f else 0f)
                     // tints and the light rim are computed in the same shader (one draw, no masks, no layers)
@@ -228,19 +230,29 @@ private class FastGlassState {
     }
 
     /** Lens values exactly as in [LiquidGlass]; local → screen mapping of the wallpaper as in [WallpaperBackdrop]. */
-    fun setUniforms(scope: DrawScope, c: LayoutCoordinates, shape: RoundedRectangularShape, thickness: Float, tinted: Float, refraction: Boolean) = with(scope) {
+    fun setUniforms(scope: DrawScope, c: LayoutCoordinates, shape: RoundedRectangularShape, thickness: Float, tinted: Float, refraction: Boolean,
+                    picture: ImageBitmap? = null) = with(scope) {
         val k = shape.corners(size, layoutDirection, this)
-        setUniforms(scope, c, k.topLeft, k.topRight, k.bottomRight, k.bottomLeft, thickness, tinted, refraction)
+        setUniforms(scope, c, k.topLeft, k.topRight, k.bottomRight, k.bottomLeft, thickness, tinted, refraction, picture)
     }
 
     fun setUniforms(scope: DrawScope, c: LayoutCoordinates, topLeft: Float, topRight: Float, bottomRight: Float, bottomLeft: Float,
-                    thickness: Float, tinted: Float, refraction: Boolean) = with(scope) {
+                    thickness: Float, tinted: Float, refraction: Boolean, picture: ImageBitmap? = null) = with(scope) {
         m.reset()
         c.findRootCoordinates().transformFrom(c, m) // local → root (= wallpaper pixels)
         val v = m.values
         m3[0] = v[0]; m3[1] = v[1]; m3[2] = v[3]
         m3[3] = v[4]; m3[4] = v[5]; m3[5] = v[7]
         m3[6] = v[12]; m3[7] = v[13]; m3[8] = v[15]
+        if (picture != null && (WallpaperParallax.zoom != 1f || WallpaperParallax.offset != androidx.compose.ui.geometry.Offset.Zero)) {
+            // screen → picture: the inverse of WallpaperParallax.shifted
+            val z = WallpaperParallax.zoom
+            val o = WallpaperParallax.offset
+            val cx = picture.width / 2f
+            val cy = picture.height / 2f
+            m3[0] /= z; m3[3] /= z; m3[6] = (m3[6] - o.x - cx) / z + cx
+            m3[1] /= z; m3[4] /= z; m3[7] = (m3[7] - o.y - cy) / z + cy
+        }
         fill.setFloatUniform("toRoot", m3)
         fill.setFloatUniform("size", size.width, size.height)
         fill.setFloatUniform("cornerRadii", topLeft, topRight, bottomRight, bottomLeft)

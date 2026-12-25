@@ -197,9 +197,11 @@ fun HomeScreen(
     val wallpaperBlur = remember(blurredWallpaper) { io.github.janhurn9400.liquidy.glass.WallpaperBlur(blurredWallpaper, ::sideBlur) }
     // Glass source: wallpaper (side blur blended in) + page icons — glass refracts the same background you see
     val glassBackdrop = rememberLayerBackdrop(onDraw = remember(wallpaper, blurredWallpaper) { {
-        drawImage(wallpaper)
-        val a = sideBlur(); val bw = blurredWallpaper
-        if (bw != null && a > 0f) drawImage(bw, dstSize = androidx.compose.ui.unit.IntSize(wallpaper.width, wallpaper.height), alpha = a)
+        with(io.github.janhurn9400.liquidy.glass.WallpaperParallax) { shifted(wallpaper.width, wallpaper.height) { 
+            drawImage(wallpaper)
+            val a = sideBlur(); val bw = blurredWallpaper
+            if (bw != null && a > 0f) drawImage(bw, dstSize = androidx.compose.ui.unit.IntSize(wallpaper.width, wallpaper.height), alpha = a)
+        } }
         drawContent()
     } })
     // While one of our wallpapers moves, the live glass also gets its picture, from a layer of its own: a new frame
@@ -795,7 +797,7 @@ fun HomeScreen(
                     renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
                 }
         ) {
-            drawImage(wallpaper)
+            with(io.github.janhurn9400.liquidy.glass.WallpaperParallax) { shifted(wallpaper.width, wallpaper.height) { drawImage(wallpaper) } }
             val k = wallpaperBlur()
             if (k > 0f) drawRect(Color.Black.copy(alpha = io.github.janhurn9400.liquidy.glass.WallpaperRenderer.PREVIEW_DIM * k))
         }
@@ -815,7 +817,7 @@ fun HomeScreen(
                 layer.record(androidx.compose.ui.unit.Density(density), androidx.compose.ui.unit.LayoutDirection.Ltr,
                     androidx.compose.ui.unit.IntSize(w.roundToInt(), h.roundToInt())) {
                     // with the system blur the wallpaper is blurred behind the window → snapshot only the icons
-                    if (!useSystemWallpaperBlur) drawImage(wallpaper)
+                    if (!useSystemWallpaperBlur) with(io.github.janhurn9400.liquidy.glass.WallpaperParallax) { shifted(wallpaper.width, wallpaper.height) { drawImage(wallpaper) } }
                     drawLayer(homeContentLayer)
                     // without the folder's own icon (+ label): it is still visible in the frame the snapshot is taken from,
                     // and on closing the fading snapshot showed it next to the panel morphing back into it (a double icon)
@@ -825,7 +827,7 @@ fun HomeScreen(
                     val l = openFolderNow.iconTopLeft.x + ic / 2 - lw / 2; val t = openFolderNow.iconTopLeft.y - pad
                     clipRect(l, t, l + lw, openFolderNow.iconTopLeft.y + ic * (1f + DesignTokens.FOLDER_SNAP_LABEL) + pad) {
                         if (useSystemWallpaperBlur) drawRect(Color.Transparent, blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
-                        else drawImage(wallpaper)
+                        else with(io.github.janhurn9400.liquidy.glass.WallpaperParallax) { shifted(wallpaper.width, wallpaper.height) { drawImage(wallpaper) } }
                     }
                 }
                 layer.toImageBitmap()

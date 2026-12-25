@@ -1101,6 +1101,13 @@ object SpatialLayout {
     const val shift = 3f
 }
 
+/** Perspective Zoom on the Home Screen (T-PARALLAX). Neither value is published by Apple [ESTIMATED]. */
+object ParallaxLayout {
+    const val zoom = 1.05f
+    /** pt the wallpaper moves at full tilt; stays inside what [zoom] adds around the screen. */
+    const val shift = 8f
+}
+
 /** The Stocks widget, all [ESTIMATED]. */
 object StocksWidgetLayout {
     val background = Color(0xFF1C1C1E)

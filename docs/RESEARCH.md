@@ -45,7 +45,7 @@ Measurement scripts: see `tools/measure/`.
 | Search | swipe down → search with "Siri Suggestions" at the top, search field above the keyboard at the bottom (IMG_3131) | [SOURCED] + screenshot | [Macworld](https://www.macworld.com/article/3236198/ios-27-is-driving-my-fingers-insane.html) |
 | Edit menu | Add Widget / Customise / Edit Wallpaper / Edit Pages — **no undo/redo** in the shipped version | [MEASURED] IMG_3125 | — |
 
-Basic structure (4×6, dock of 4, pages, folders, App Library) unchanged. We do **not** build tilt parallax.
+Basic structure (4×6, dock of 4, pages, folders, App Library) unchanged. Tilt parallax: see "Perspective Zoom".
 
 ---
 
@@ -1007,3 +1007,11 @@ reachable. [SOURCED]
 ## Timer in the island (2026-12-25)
 [MEASURED] youtube QdUH3XCnch4 0:31, iOS 27: an expanded running timer has orange pause, then a grey stop cross, "Timer" and the time on the right.
 Android limit: Liquidy can only press what the clock's notification offers. Google's clock has "Pause" and "Add 1 min" while running and "Resume" and "Reset" while paused (read on a Pixel), so the cross presses Pause and then Reset. Other clocks show a cross only if their notification has a stop action.
+
+## Perspective Zoom (2026-12-25)
+
+- Apple, "Reduce screen motion" (support.apple.com/en-us/111781, not tied to one iOS version): Reduce Motion stops "Parallax: Wallpaper, apps, and alerts that move or shift slightly as you tilt the device". [SOURCED]
+- Apple, "Change your wallpaper" (support.apple.com/en-us/102638): spatial scenes move on the Lock Screen only. [SOURCED]
+- Whether iOS 27 still offers Perspective Zoom for the Home Screen is unconfirmed. Built because the user asked for it; off by default (Settings › Appearance).
+- Still wallpapers only (we draw the enlarged picture ourselves). Zoom 1.05, shift 8 pt, direction and smoothing (data/TiltParallax) [ESTIMATED].
+- Off while Android's "Remove animations" is on (read when the sensor starts); the sensor runs only while the home screen is started.
