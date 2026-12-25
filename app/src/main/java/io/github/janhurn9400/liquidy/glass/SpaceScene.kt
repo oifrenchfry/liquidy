@@ -30,7 +30,7 @@ import kotlin.math.sqrt
  * generated here.
  *  - [Sky.Earth] shows the side you are on (by time zone), sunlit as it is right now, city lights at night,
  *  - [Sky.Moon] shows today's phase and sways a little,
- *  - [Sky.Solar] starts the eight planets where they are today and lets them circle faster than real,
+ *  - [Sky.Solar] starts the eight planets where they are today and lets them circle faster than real, seen from above,
  *  - [Sky.Mercury] to [Sky.Neptune] turn one planet (maps: NASA's MESSENGER, Magellan, Global Surveyor and Cassini;
  *    Saturn, Uranus and Neptune are painted), [Sky.Planets] shows all eight at their true sizes. These go beyond the
  *    original, which has no wallpapers of single planets.
@@ -52,18 +52,15 @@ object SpaceScene {
     // longitudes and periods are the real ones; distances and sizes are squeezed so all of them fit and can be seen.
     // Mercury first: the order of the pictures in the "planets" map
     private val orbits = listOf(
-        Orbit(252.25, 87.969, 0.20f, 0.016f),
-        Orbit(181.98, 224.701, 0.29f, 0.026f),
-        Orbit(100.46, 365.256, 0.38f, 0.028f),
-        Orbit(355.45, 686.98, 0.47f, 0.021f),
-        Orbit(34.40, 4332.59, 0.61f, 0.062f),
-        Orbit(49.94, 10759.22, 0.75f, 0.050f), // the ringed one
-        Orbit(313.23, 30688.5, 0.88f, 0.037f),
-        Orbit(304.88, 60182.0, 1.00f, 0.036f),
+        Orbit(252.25, 87.969, 0.21f, 0.016f),
+        Orbit(181.98, 224.701, 0.30f, 0.025f),
+        Orbit(100.46, 365.256, 0.39f, 0.034f),
+        Orbit(355.45, 686.98, 0.49f, 0.020f),
+        Orbit(34.40, 4332.59, 0.64f, 0.055f),
+        Orbit(49.94, 10759.22, 0.80f, 0.041f), // the ringed one
+        Orbit(313.23, 30688.5, 0.91f, 0.034f),
+        Orbit(304.88, 60182.0, 1.00f, 0.032f),
     )
-    private const val ORBIT_ROLL = 68f // degrees: the long axis of the tilted orbits runs steeply up the screen
-    private const val ORBIT_FLAT = 0.52f // how much of a circle's height is left, seen at this tilt
-
     /** One planet by itself: how its axis stands (radians), its air, how much the rim darkens, how big. */
     private class Look(val map: String, val roll: Float, val open: Float, val air: Int, val airAmount: Float, val limb: Float,
                        val size: Float = 0.43f)
@@ -198,26 +195,21 @@ object SpaceScene {
         private fun turn() = seconds() / Motion.planetTurn.value % 1f
 
         private fun updateSolar() {
-            val reach = min(width * 0.77f, height * 0.42f)
+            // round paths seen from straight above, and no lines: stretched or tilted they read as one big oval
+            val reach = min(width * 0.46f, height * 0.42f)
+            val unit = min(width, height)
             val days = (System.currentTimeMillis() - J2000_MS) / 86_400_000.0
             val drift = seconds() * Motion.solarDrift.value
-            val roll = Math.toRadians(ORBIT_ROLL.toDouble()).toFloat()
-            val radii = FloatArray(orbits.size)
             orbits.forEachIndexed { i, p ->
                 // inner planets circle faster, as they do, but not so much faster that the outer ones stand still
                 val degrees = p.longitude + 360 * days / p.period + drift / sqrt(p.period / orbits[0].period)
                 val a = Math.toRadians(degrees.mod(360.0)).toFloat()
-                radii[i] = reach * p.orbit
-                val x = cos(a) * radii[i]; val y = sin(a) * radii[i] * ORBIT_FLAT
-                bodies[i * 4] = width * 0.5f + x * cos(roll) - y * sin(roll)
-                bodies[i * 4 + 1] = height * SUN_Y - (x * sin(roll) + y * cos(roll))
-                // the near side of the orbit is a little bigger
-                bodies[i * 4 + 2] = min(width, height) * p.size * (1f - 0.2f * sin(a))
-                bodies[i * 4 + 3] = a
+                bodies[i * 4] = width * 0.5f + cos(a) * reach * p.orbit
+                bodies[i * 4 + 1] = height * SUN_Y - sin(a) * reach * p.orbit
+                bodies[i * 4 + 2] = unit * p.size
+                bodies[i * 4 + 3] = 0f
             }
             shader.setFloatUniform("sunAt", width * 0.5f, height * SUN_Y)
-            shader.setFloatUniform("plane", cos(roll), sin(roll), ORBIT_FLAT)
-            shader.setFloatUniform("orbit", radii)
             shader.setFloatUniform("body", bodies)
             shader.setFloatUniform("turn", turn())
         }
@@ -447,30 +439,13 @@ float3 planet(float3 behind, float2 coord, float2 centre, float radius, float wh
 
     private const val SOLAR = EIGHT + """
 uniform float2 sunAt;
-uniform float3 plane;       // cos and sin of the orbits' turn on the screen, and how flat they look
-uniform float orbit[8];
-
 float4 main(float2 coord) {
     float unit = min(size.x, size.y);
     float3 colour = float3(0.004, 0.005, 0.016) + stars(coord);
-    // this point in the orbits' own flat plane
-    float2 d = float2(coord.x - sunAt.x, sunAt.y - coord.y);
-    float2 q = float2(d.x * plane.x + d.y * plane.y, (-d.x * plane.y + d.y * plane.x) / plane.z);
-    float k = max(length(q), 0.0001);
-    float2 dir = q / k;
-    float slope = length(float2(dir.x, dir.y / plane.z));
-    float angle = atan(q.y, q.x);
-    for (int i = 0; i < 8; i++) {
-        float off = abs(k - orbit[i]) / slope;
-        float line = smoothstep(unit * 0.0028, unit * 0.0006, off);
-        // brightest just behind the planet, fading the way it came
-        float behind_ = mod(body[i].w - angle, 6.2831853);
-        colour += float3(0.42, 0.55, 0.90) * line * (0.045 + 0.80 * exp(-behind_ * 1.3));
-    }
-    float sunR = unit * 0.066;
+    float sunR = unit * 0.055;
     float fromSun = length(coord - sunAt);
     float away = max(fromSun - sunR, 0.0) / unit;
-    float bearing = atan(d.y, d.x);
+    float bearing = atan(sunAt.y - coord.y, coord.x - sunAt.x);
     float rays = 0.8 + 0.2 * sin(bearing * 13.0 + sin(bearing * 5.0) * 2.0);
     colour += float3(1.0, 0.66, 0.28) * (exp(-away * 45.0) * 0.75 + exp(-away * 9.0) * 0.16 * rays);
     float2 g = (coord - sunAt) / sunR;
@@ -478,9 +453,9 @@ float4 main(float2 coord) {
     float3 fire = mix(float3(1.0, 0.97, 0.84), float3(1.0, 0.56, 0.10), pow(clamp(fromSun / sunR, 0.0, 1.0), 2.5));
     colour = mix(colour, fire + grain * 0.045, smoothstep(sunR + 1.5, sunR - 1.5, fromSun));
     for (int i = 0; i < 8; i++) {
-        // lit from the sun: on the near side of the orbit we see more of the night side
+        // lit from the sun, turned a little our way so no planet is all night
         float2 to = normalize(sunAt - body[i].xy);
-        float3 sun = normalize(float3(to.x, -to.y, 0.80 + 0.35 * sin(body[i].w)));
+        float3 sun = normalize(float3(to.x, -to.y, 0.8));
         colour = planet(colour, coord, body[i].xy, body[i].z, float(i), sun);
     }
     return float4(colour, 1.0);
