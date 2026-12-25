@@ -50,11 +50,11 @@ private fun quoteUrl(symbol: String) = "https://finance.yahoo.com/quote/" + andr
 private fun style(size: Float, colour: Color = Color.White, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = Inter, fontSize = size.sp, color = colour, fontWeight = weight)
 
-/** Small: the first symbol with its day. Wide: three symbols, large: six. */
+/** Small: the first symbol with its day. Wide: three symbols, large: six, extra large: ten. */
 @Composable
 internal fun StocksWidget(cols: Int, rows: Int, modifier: Modifier, config: String?) {
     val context = LocalContext.current
-    val symbols = StocksRepository.symbols(config).take(if (cols < 4) 1 else if (rows >= 4) L.listLarge else L.listWide)
+    val symbols = StocksRepository.symbols(config).take(if (cols < 4) 1 else if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else L.listWide)
     LaunchedWhileStarted(symbols) { while (true) { StocksRepository.refresh(context, symbols); delay(L.checkMs) } }
     val quotes = symbols.mapNotNull { StocksRepository.quotes[it] }
     StocksContent(quotes, cols, rows, modifier)
@@ -77,7 +77,7 @@ internal fun StocksContent(quotes: List<Quote>, cols: Int, rows: Int, modifier: 
                 BasicText("${signed(q.change)} (${signed(q.percent)}%)", style = style(L.small, colour(q), FontWeight.SemiBold), maxLines = 1)
             }
         } else {
-            val slots = if (rows >= 4) L.listLarge else L.listWide
+            val slots = if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else L.listWide
             Column(Modifier.fillMaxSize()) {
                 quotes.forEach { q ->
                     Row(Modifier.weight(1f).fillMaxWidth().widgetTap { openLink(context, quoteUrl(q.symbol)) }, verticalAlignment = Alignment.CenterVertically) {

@@ -102,7 +102,7 @@ internal fun NotesWidget(cols: Int, rows: Int, modifier: Modifier) {
         else if (cols < 4 && rows < 4) {
             BasicText(notes[0].title, style = style(L.title, weight = FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
             BasicText(notes[0].preview, style = style(L.body, L.grey), maxLines = 3, overflow = TextOverflow.Ellipsis)
-        } else notes.take(if (rows >= 4) L.listLarge else L.listWide).forEach { n ->
+        } else notes.take(if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else L.listWide).forEach { n ->
             BasicText(n.title, style = style(L.title, weight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (rows >= 4) BasicText(n.preview.ifEmpty { " " }, style = style(L.body, L.grey), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(L.gap.dp))

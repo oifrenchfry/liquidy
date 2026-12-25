@@ -1017,6 +1017,13 @@ object MusicWidgetLayout {
     const val button = 36f
     const val glyph = 22f
     const val refreshMs = 1000L
+    // large and extra large: the player on top, "Recently Played" below
+    const val rowArt = 40f
+    const val rowH = 48f
+    const val headSize = 13f            // sp
+    const val headH = 30f
+    const val recentMax = 9             // the playing track and as many rows as extra large shows
+    const val recentArtPx = 128
 }
 
 /** The Shortcuts widget, all [ESTIMATED]. */
@@ -1050,6 +1057,7 @@ object NotesLayout {
     const val body = 13f
     const val listWide = 4
     const val listLarge = 6
+    const val listXl = 12
     const val sheetW = 380f
     const val sheetH = 460f
     const val sheetCorner = 38f
@@ -1083,6 +1091,7 @@ object StocksWidgetLayout {
     const val pillCorner = 4f
     const val listWide = 3
     const val listLarge = 6
+    const val listXl = 10
     const val checkMs = 60_000L     // how often the repository is asked whether its quotes are too old
 }
 
@@ -1100,6 +1109,7 @@ object NewsWidgetLayout {
     const val linesSmall = 5
     const val listWide = 2
     const val listLarge = 5
+    const val listXl = 8
     const val checkMs = 5 * 60_000L
 }
 

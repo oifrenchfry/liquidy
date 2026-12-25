@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
 private fun style(size: Float, colour: Color = Color.White, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = Inter, fontSize = size.sp, lineHeight = (size * 1.22f).sp, color = colour, fontWeight = weight)
 
-/** Top stories: one headline small, two wide, five large. */
+/** Top stories: one headline small, two wide, five large, eight extra large. */
 @Composable
 internal fun NewsWidget(cols: Int, rows: Int, modifier: Modifier, config: String? = null) {
     val context = LocalContext.current
@@ -52,7 +52,7 @@ internal fun NewsContent(stories: List<NewsRepository.Story>, cols: Int, rows: I
             }
             return@Column
         }
-        val count = if (rows >= 4) L.listLarge else if (cols >= 4) L.listWide else 1
+        val count = if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else if (cols >= 4) L.listWide else 1
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(L.gap.dp)) {
             repeat(count) { i ->
                 val story = stories.getOrNull(i)

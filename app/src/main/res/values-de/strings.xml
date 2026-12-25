@@ -646,6 +646,7 @@
     <string name="widget_music">Musik</string>
     <string name="widget_music_desc">Abspielen und skippen.</string>
     <string name="widget_music_idle">Keine Wiedergabe</string>
+    <string name="widget_music_recent">Zuletzt gespielt</string>
     <string name="widget_shortcuts">Kurzbefehle</string>
     <string name="widget_shortcuts_desc">Schnelle App-Aktionen.</string>
     <string name="widget_shortcuts_empty">Keine App-Kurzbefehle gefunden</string>

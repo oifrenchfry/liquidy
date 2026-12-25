@@ -78,7 +78,7 @@ object IosWidgetTypes {
     const val CONTACTS = "ios:contacts"
     val all = listOf(CLOCK, CALENDAR, MONTH, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS, CONTACTS)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
-    val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS)
+    val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS)
 }
 
 /** Tapping an own widget opens the matching app (iOS: Calendar → Calendar, Clock → Clock, Batteries → nothing). */
@@ -185,7 +185,7 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.MONTH -> MonthWidget(cols, rows, modifier)
         IosWidgetTypes.BATTERY -> BatteryWidget(modifier)
         IosWidgetTypes.SCREEN_TIME -> ScreenTimeWidget(cols, modifier)
-        IosWidgetTypes.MUSIC -> MusicWidget(cols, modifier)
+        IosWidgetTypes.MUSIC -> MusicWidget(cols, rows, modifier)
         IosWidgetTypes.SHORTCUTS -> ShortcutsWidget(cols, rows, modifier)
         IosWidgetTypes.NOTES -> NotesWidget(cols, rows, modifier)
         IosWidgetTypes.STOCKS -> StocksWidget(cols, rows, modifier, config)

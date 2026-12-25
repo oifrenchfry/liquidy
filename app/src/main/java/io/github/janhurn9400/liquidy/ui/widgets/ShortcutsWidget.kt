@@ -109,12 +109,12 @@ private fun loadTiles(context: Context, count: Int): List<ShortcutTile>? {
     }
 }
 
-/** App shortcuts as coloured tiles (the original's Shortcuts widget): 4 small, 8 wide, 16 large. */
+/** App shortcuts as coloured tiles (the original's Shortcuts widget): 1 small, 4 wide, 8 large, 16 extra large. */
 @Composable
 internal fun ShortcutsWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
-    val columns = if (cols >= 4) 4 else 2
-    val lines = if (rows >= 4) 4 else 2
+    val columns = if (cols >= 4) 2 else 1
+    val lines = if (rows >= 6) 8 else if (rows >= 4) 4 else if (cols >= 4) 2 else 1
     var tiles by remember(columns, lines) { mutableStateOf<List<ShortcutTile>?>(emptyList()) }
     LaunchedWhileStarted(columns, lines) {
         while (true) { tiles = withContext(Dispatchers.IO) { loadTiles(context, columns * lines) }; delay(L.refreshMs) }
