@@ -846,4 +846,13 @@
     <string name="widget_music_now">Läuft gerade</string>
     <string name="widget_music_play">Wiedergabe</string>
     <string name="widget_music_pause">Pause</string>
+    <string name="space_zoom">Zoom beim Entsperren</string>
+    <string name="space_zoom_off">Aus</string>
+    <string name="space_zoom_right">Rechter Rand</string>
+    <string name="space_zoom_left">Linker Rand</string>
+    <string name="space_zoom_horizon">Horizont</string>
+    <string name="space_zoom_overhead">Von oben</string>
+    <string name="space_zoom_close">Nahaufnahme</string>
+    <string name="space_zoom_changing">Jedes Mal anders</string>
+    <string name="space_zoom_footer">Für die Weltraum-Hintergründe unten. Damit es am Sperrbildschirm beginnt, das Hintergrundbild für Home- und Sperrbildschirm setzen.</string>
 </resources>

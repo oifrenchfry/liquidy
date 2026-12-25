@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
         io.github.janhurn9400.liquidy.data.Tweaks.load(this)
         io.github.janhurn9400.liquidy.data.AppSwitcher.load(this)
         io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.load(this)
-        io.github.janhurn9400.liquidy.data.AppLocks.load(this); io.github.janhurn9400.liquidy.data.HomeOptions.load(this)
+        io.github.janhurn9400.liquidy.data.AppLocks.load(this); io.github.janhurn9400.liquidy.data.HomeOptions.load(this); io.github.janhurn9400.liquidy.glass.SpaceCamera.load(this)
         io.github.janhurn9400.liquidy.data.FocusState.start(this)
         io.github.janhurn9400.liquidy.ui.search.SearchOverApps.load(this)
         androidWidgets = io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetHost(this) // before onStart (startListening)
@@ -279,7 +279,7 @@ class MainActivity : ComponentActivity() {
                     if (!live) null else io.github.janhurn9400.liquidy.data.SpaceWallpaperService.skyOf(
                         android.app.WallpaperManager.getInstance(this@MainActivity).wallpaperInfo?.serviceName)
                 }
-                val skyStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sky, w, h) {
+                val skyStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sky, w, h, io.github.janhurn9400.liquidy.glass.SpaceCamera.mode) {
                     value = sky?.let { s -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                         io.github.janhurn9400.liquidy.glass.SpaceScene.still(this@MainActivity, s, w, h,
                             io.github.janhurn9400.liquidy.glass.WallpaperCropModel.liveZoom(this@MainActivity, w, h))?.asImageBitmap()

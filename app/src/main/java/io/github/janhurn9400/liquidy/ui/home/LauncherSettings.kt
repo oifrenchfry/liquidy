@@ -1186,6 +1186,14 @@ private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {
             style = LABEL.copy(color = Color(0xFF007AFF)))
         BasicText(stringResource(R.string.live_wallpaper), Modifier.padding(bottom = 18.dp),
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
+        Section(stringResource(R.string.space_zoom), stringResource(R.string.space_zoom_footer)) {
+            val camera = io.github.janhurn9400.liquidy.glass.SpaceCamera
+            listOf(R.string.space_zoom_off, R.string.space_zoom_right, R.string.space_zoom_left, R.string.space_zoom_horizon,
+                R.string.space_zoom_overhead, R.string.space_zoom_close, R.string.space_zoom_changing).forEachIndexed { i, name ->
+                if (i > 0) Divider()
+                CheckRow(stringResource(name), camera.mode == i) { camera.choose(context, i) }
+            }
+        }
         // ours are pictures the glass can draw too; another app's can't be read (see glass/MovingWallpaper)
         val (ours, others) = list.orEmpty().partition { it.packageName == context.packageName }
         @Composable

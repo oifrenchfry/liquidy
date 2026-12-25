@@ -846,4 +846,13 @@
     <string name="widget_music_now">Now Playing</string>
     <string name="widget_music_play">Play</string>
     <string name="widget_music_pause">Pause</string>
+    <string name="space_zoom">Zoom on Unlock</string>
+    <string name="space_zoom_off">Off</string>
+    <string name="space_zoom_right">Right Edge</string>
+    <string name="space_zoom_left">Left Edge</string>
+    <string name="space_zoom_horizon">Horizon</string>
+    <string name="space_zoom_overhead">Overhead</string>
+    <string name="space_zoom_close">Close-Up</string>
+    <string name="space_zoom_changing">Change Each Time</string>
+    <string name="space_zoom_footer">For the space wallpapers below. To start from the Lock Screen, set the wallpaper for both Home and Lock Screen.</string>
 </resources>
