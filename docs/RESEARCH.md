@@ -986,3 +986,10 @@ reachable. [SOURCED]
 - **Call card** [MEASURED] filmed iOS 27 phone, youtube VAzZIJESxok 0:27: picture left, the line above the name, decline then answer at the right, about 84 pt high. Buttons ≈ 48 pt (as before), 19 pt apart (was 12; T-ISLAND CALL_GAP), ±3 pt.
 - **Island expanding** [MEASURED] same video, 0:26.4–0:26.8, every frame: the height settles first (response 0.375 s, damping 0.8, M-ISLAND.openTall), the width after it (0.485 s / 0.86, M-ISLAND.open). Measured on the arrival of a call; used for a held island too [DERIVED]. Collapsing is still [ESTIMATED].
 - **Music card** (youtube h8GDsYHSJUw 2:26, iOS 27): art and title top, waveform right, progress, three controls with the output button right. Agrees with ours; no change.
+
+## App switcher (2026-12-25)
+[MEASURED] filmed iOS 27 phone, youtube noh8VsDBvSs, 7–14 s, phone width = 402 pt:
+- Card 0.685 of the screen both ways, about 10 pt above the middle, corner ≈ the screen's corner at that scale.
+- The cards overlap, newer on top. With one card in front, the next newer one starts 0.74 card widths to its right, the older ones peek out 0.25 and 0.33 widths to its left and are about 1 % smaller.
+- Icon (24 pt) and name (17 pt semibold) 23 pt above the card, 24 pt in from its left edge; a card behind shows only its icon.
+- Still [ESTIMATED]: opening, settling on a card, quitting, background blur and dim.

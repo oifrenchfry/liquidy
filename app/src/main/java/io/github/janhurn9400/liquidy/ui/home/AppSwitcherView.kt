@@ -9,11 +9,10 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,12 +21,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -45,6 +43,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.janhurn9400.liquidy.R
@@ -56,11 +55,13 @@ import io.github.janhurn9400.liquidy.design.SwitcherLayout
 import io.github.janhurn9400.liquidy.motion.Motion
 import io.github.janhurn9400.liquidy.ui.Inter
 import kotlinx.coroutines.launch
+import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * The switcher (iPhone User Guide, "Switch between open apps" and "Quit and reopen an app"): the most recent app first,
- * swipe right for older ones, tap to return, swipe an app up to quit it. Card size, spacing, the name above the card
- * and the motion are estimates.
+ * swipe right for older ones, tap to return, swipe an app up to quit it. Card size, the overlapping stack and the name
+ * above the card are measured (RESEARCH "App switcher"); the motion is estimated.
  */
 @Composable
 fun AppSwitcherView(model: HomeModel, wallpaper: ImageBitmap) {
@@ -80,13 +81,49 @@ fun AppSwitcherView(model: HomeModel, wallpaper: ImageBitmap) {
             else -> {
                 val cardW = maxWidth * SwitcherLayout.CARD_SCALE
                 val cardH = maxHeight * SwitcherLayout.CARD_SCALE
-                LazyRow(Modifier.align(Alignment.Center).fillMaxWidth().graphicsLayer {
+                Stack(model, tasks, cardW, cardH, Modifier.align(Alignment.Center).offset(y = -SwitcherLayout.RAISE.dp).graphicsLayer {
                     val s = SwitcherLayout.FROM_SCALE + (1f - SwitcherLayout.FROM_SCALE) * shown.value
                     scaleX = s; scaleY = s
-                }, reverseLayout = true, contentPadding = PaddingValues(horizontal = (maxWidth - cardW) / 2),
-                    horizontalArrangement = Arrangement.spacedBy(SwitcherLayout.GAP.dp)) {
-                    items(tasks, key = { it.id }) { task -> Card(model, task, cardW, cardH, Modifier.animateItem()) }
-                }
+                })
+            }
+        }
+    }
+}
+
+/**
+ * The cards lie on top of each other, the newest topmost. Dragging right walks back to older ones; [position] is the
+ * index of the card in front.
+ */
+@Composable
+private fun Stack(model: HomeModel, tasks: List<AppSwitcher.Task>, width: Dp, height: Dp, modifier: Modifier) {
+    val position = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val widthPx = with(LocalDensity.current) { width.toPx() }
+    val step = widthPx * SwitcherLayout.STEP
+    val last = (tasks.size - 1).coerceAtLeast(0).toFloat()
+    LaunchedEffect(last) { if (position.value > last) position.animateTo(last, Motion.switcherSnap.spec()) }
+    Box(modifier.fillMaxWidth().draggable(
+        rememberDraggableState { d -> scope.launch { position.snapTo((position.value + d / step).coerceIn(0f, last)) } },
+        Orientation.Horizontal,
+        onDragStopped = { velocity ->
+            val speed = velocity / step
+            val target = (position.value + speed * SwitcherLayout.FLING).roundToInt().toFloat().coerceIn(0f, last)
+            position.animateTo(target, Motion.switcherSnap.spec(), speed)
+        }), contentAlignment = Alignment.Center) {
+        val front = position.value.roundToInt()
+        // Oldest first, so that each newer card is drawn over it. Only the ones that can be seen.
+        for (i in minOf(front + 3, tasks.lastIndex) downTo maxOf(front - 2, 0)) {
+            val task = tasks[i]
+            key(task.id) {
+                val index = remember { Animatable(i.toFloat()) }
+                LaunchedEffect(i) { index.animateTo(i.toFloat(), Motion.switcherQuit.spec()) }
+                val slot = { position.value - index.value }
+                Card(model, task, width, height, slot, Modifier.graphicsLayer {
+                    val s = slot()
+                    translationX = widthPx * if (s > 0f) SwitcherLayout.STEP * s else SwitcherLayout.FAN * (3f.pow(s) - 1f)
+                    val k = 1f - SwitcherLayout.OLDER_SHRINK * (-s).coerceIn(0f, 2f)
+                    scaleX = k; scaleY = k
+                })
             }
         }
     }
@@ -98,7 +135,7 @@ private fun Modifier.tapAway(onTap: () -> Unit): Modifier =
     clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap)
 
 @Composable
-private fun Card(model: HomeModel, task: AppSwitcher.Task, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+private fun Card(model: HomeModel, task: AppSwitcher.Task, width: Dp, height: Dp, slot: () -> Float, modifier: Modifier) {
     val context = LocalContext.current
     val pkg = task.component.packageName
     val app = model.apps.values.firstOrNull { it.component.packageName == pkg && it.user == task.user }
@@ -119,10 +156,11 @@ private fun Card(model: HomeModel, task: AppSwitcher.Task, width: androidx.compo
                     AppSwitcher.quit(task)
                 } else lift.animateTo(0f, Motion.switcherQuit.spec(), velocity)
             })) {
-        Row(Modifier.height(SwitcherLayout.HEADER.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(SwitcherLayout.HEADER.dp).padding(start = SwitcherLayout.HEADER_INSET.dp), verticalAlignment = Alignment.CenterVertically) {
             app?.let { Image(it.icon, null, Modifier.size(SwitcherLayout.ICON.dp)); Spacer(Modifier.width(8.dp)) }
-            BasicText(label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White))
+            // An older card's name would run under the newer one's: only its icon stays.
+            BasicText(label, Modifier.graphicsLayer { alpha = (1f + slot()).coerceIn(0f, 1f) }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = SwitcherLayout.NAME_SIZE.sp, color = Color.White))
         }
         Box(Modifier.width(width).height(height).clip(RoundedCornerShape(SwitcherLayout.CORNER.dp)).background(Color(0xFF1C1C1E))
             .tapAway {
