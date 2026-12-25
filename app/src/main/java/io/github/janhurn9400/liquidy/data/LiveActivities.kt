@@ -19,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import io.github.janhurn9400.liquidy.ui.island.TimerSign
+import io.github.janhurn9400.liquidy.ui.island.timerSign
 
 /**
  * What the Dynamic Island and the lock screen's Live Activities show: the playing music (media session) and the ongoing
@@ -84,12 +86,35 @@ object LiveActivities {
 
     fun perform(c: Context, action: Action) = NotificationStore.send(c, action.intent)
 
+    // ── stopping a running timer ─────────────────────────────────────────────
+
+    /** Google's clock offers "Reset" only once a timer is paused (read on a Pixel), so stopping one takes both presses. */
+    fun canStop(a: Activity) = a.countDown && a.pkg == GOOGLE_CLOCK
+
+    private var stopping: Pair<String, Long>? = null // notification key, give up at (uptime ms)
+
+    fun stopTimer(c: Context, a: Activity, pause: Action) {
+        stopping = a.key to android.os.SystemClock.uptimeMillis() + STOP_WAIT_MS
+        perform(c, pause)
+    }
+
+    /** The paused timer has been posted: press its Reset. Read from the raw notification, which may no longer be an activity. */
+    private fun finishStop(c: Context, posted: Array<StatusBarNotification>) {
+        val (key, until) = stopping ?: return
+        if (android.os.SystemClock.uptimeMillis() > until) { stopping = null; return }
+        val reset = posted.firstOrNull { it.key == key }?.notification?.actions.orEmpty()
+            .firstOrNull { timerSign(it.title?.toString().orEmpty(), countDown = true) == TimerSign.Cancel }?.actionIntent ?: return
+        stopping = null
+        NotificationStore.send(c, reset)
+    }
+
     // ── ongoing notifications ────────────────────────────────────────────────
 
     private class Cached(val postTime: Long, val activity: Activity?)
     private val cache = HashMap<String, Cached>()
 
     internal fun update(c: Context, posted: Array<StatusBarNotification>) {
+        finishStop(c, posted)
         // a locked or hidden app shows nothing of what it is doing
         val next = posted.filter { AppLocks.of(c, it.packageName, it.user) == AppLocks.State.Open }.mapNotNull { sbn ->
             val old = cache[sbn.key]
@@ -193,6 +218,8 @@ object LiveActivities {
 
     // ── music ────────────────────────────────────────────────────────────────
 
+    private const val GOOGLE_CLOCK = "com.google.android.deskclock"
+    private const val STOP_WAIT_MS = 3000L
     private const val METRIC_SDK = 37   // Android 17: Notification.MetricStyle
     private val main = Handler(Looper.getMainLooper())
     private var sessions: MediaSessionManager? = null
