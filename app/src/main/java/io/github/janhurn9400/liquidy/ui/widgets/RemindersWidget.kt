@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
@@ -145,9 +146,51 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
     val ink = if (LocalWidgetTinted.current) Color.White else Color.Black
     BoxWithConstraints(modifier.background(widgetBackground(Color.White))) {
         val s = maxHeight.value / (if (rows >= 6) 564f else if (rows >= 4) 363f else 163f)
+        val entries: @Composable (Int, Int) -> Unit = { max, gap ->
+                if (open.isEmpty() && RemindersStore.lingering.isEmpty()) BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
+                Column(verticalArrangement = Arrangement.spacedBy((gap * s).dp)) {
+                    RemindersStore.items.filter { !it.done || it.id in RemindersStore.lingering }.take(max).forEach { r ->
+                        androidx.compose.runtime.key(r.id) {
+                            val token = remember { Any() }
+                            androidx.compose.runtime.DisposableEffect(token) { onDispose { ReminderTaps.remove(token) } }
+                            // ticked: stays readable for a moment, then fades (M-REMINDER-TICK); unticked: back at once
+                            val fade by androidx.compose.animation.core.animateFloatAsState(if (r.done) 0f else 1f,
+                                androidx.compose.animation.core.tween(Motion.reminderTickFade.value.toInt(),
+                                    if (r.done) Motion.reminderTickHold.value.toInt() else 0), label = "reminderTick")
+                            // the touch area reaches past the small circle: half the gap above and below, the gap to the text
+                            Row(Modifier.graphicsLayer { alpha = fade }.onGloballyPositioned { co ->
+                                val b = co.boundsInWindow()
+                                val k = if (co.size.height > 0) b.height / co.size.height else 1f // widget scaled (press, page)
+                                val pad = TICK_PAD * s * density.density * k
+                                ReminderTaps.set(token, r.id, if (b.isEmpty) b else
+                                    androidx.compose.ui.geometry.Rect(b.left - 2 * pad, b.top - pad, b.left + (22 + 10) * s * density.density * k, b.bottom + pad))
+                            }, verticalAlignment = Alignment.CenterVertically) {
+                                Circle((22 * s).dp, r.done)
+                                Spacer(Modifier.width((10 * s).dp))
+                                BasicText(r.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowStyle(s).copy(color = ink))
+                            }
+                        }
+                    }
+                }
+        }
+        if (cols >= 4 && rows < 4) {
+            // medium: the list's mark top left, count and name at the bottom, four rows beside them (Apple's Reminders
+            // user guide for Mac, the widgets picture)
+            Row(Modifier.fillMaxSize().padding(horizontal = (16 * s).dp, vertical = (14 * s).dp)) {
+                Column(Modifier.weight(0.36f).fillMaxHeight()) {
+                    ListGlyph((34 * s).dp)
+                    Spacer(Modifier.weight(1f))
+                    BasicText("${open.size}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = (26 * s).sp, color = ink))
+                    BasicText(stringResource(R.string.widget_reminders), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = (15 * s).sp, color = ORANGE))
+                }
+                Box(Modifier.weight(0.64f)) { entries(4, 14) }
+            }
+            return@BoxWithConstraints
+        }
         Column(Modifier.fillMaxSize().padding(horizontal = (16 * s).dp, vertical = (14 * s).dp)) {
             // large and extra large: count over the list name, the list's mark right, a line below (iPadOS 27 user guide,
-            // Home Screen picture). Small: name left, count right (iOS 27 user guide). Medium as small is a guess.
+            // Home Screen picture). Small: name left, count right (iOS 27 user guide).
             val tall = rows >= 4
             val name: @Composable (Modifier) -> Unit = { m ->
                 BasicText(stringResource(R.string.widget_reminders), m, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -166,32 +209,7 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
                 Box(Modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = 0.15f)))
             } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { name(Modifier.weight(1f)); count() }
             Spacer(Modifier.height((10 * s).dp))
-            val max = when { rows >= 6 -> 12; rows >= 4 -> 7; else -> 3 }
-            if (open.isEmpty() && RemindersStore.lingering.isEmpty()) BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
-            Column(verticalArrangement = Arrangement.spacedBy(((if (rows >= 4) 12 else 16) * s).dp)) {
-                RemindersStore.items.filter { !it.done || it.id in RemindersStore.lingering }.take(max).forEach { r ->
-                    androidx.compose.runtime.key(r.id) {
-                        val token = remember { Any() }
-                        androidx.compose.runtime.DisposableEffect(token) { onDispose { ReminderTaps.remove(token) } }
-                        // ticked: stays readable for a moment, then fades (M-REMINDER-TICK); unticked: back at once
-                        val fade by androidx.compose.animation.core.animateFloatAsState(if (r.done) 0f else 1f,
-                            androidx.compose.animation.core.tween(Motion.reminderTickFade.value.toInt(),
-                                if (r.done) Motion.reminderTickHold.value.toInt() else 0), label = "reminderTick")
-                        // the touch area reaches past the small circle: half the gap above and below, the gap to the text
-                        Row(Modifier.graphicsLayer { alpha = fade }.onGloballyPositioned { co ->
-                            val b = co.boundsInWindow()
-                            val k = if (co.size.height > 0) b.height / co.size.height else 1f // widget scaled (press, page)
-                            val pad = TICK_PAD * s * density.density * k
-                            ReminderTaps.set(token, r.id, if (b.isEmpty) b else
-                                androidx.compose.ui.geometry.Rect(b.left - 2 * pad, b.top - pad, b.left + (22 + 10) * s * density.density * k, b.bottom + pad))
-                        }, verticalAlignment = Alignment.CenterVertically) {
-                            Circle((22 * s).dp, r.done)
-                            Spacer(Modifier.width((10 * s).dp))
-                            BasicText(r.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowStyle(s).copy(color = ink))
-                        }
-                    }
-                }
-            }
+            entries(if (rows >= 6) 12 else if (rows >= 4) 7 else 3, if (rows >= 4) 12 else 16)
         }
     }
 }
