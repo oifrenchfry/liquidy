@@ -20,6 +20,8 @@ import java.util.Calendar
 import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -127,7 +129,7 @@ object SpaceScene {
         pictures[name] ?: load(context, name, Bitmap.Config.ARGB_8888).also { pictures[name] = it }
 
     /** A drawing instance; each user (service, glass, still) has its own, as uniforms are per instance. */
-    class Picture internal constructor(context: Context, private val sky: Sky, private val width: Int, private val height: Int) {
+    class Picture internal constructor(private val context: Context, private val sky: Sky, private val width: Int, private val height: Int) {
         private val look = looks[sky]
         val shader = RuntimeShader(when (sky) {
             Sky.Earth -> EARTH; Sky.Moon -> MOON; Sky.Solar -> SOLAR; Sky.Planets -> PARADE; else -> PLANET
@@ -140,7 +142,11 @@ object SpaceScene {
             when (sky) {
                 Sky.Earth -> earth(context).let { picture("day", it.day); picture("night", it.night); picture("cloud", it.clouds) }
                 Sky.Moon -> picture("surface", map(context, "moon"))
-                Sky.Solar, Sky.Planets -> picture("atlas", map(context, "planets"))
+                Sky.Solar, Sky.Planets -> {
+                    picture("atlas", map(context, "planets"))
+                    picture("hero", map(context, "planets"))
+                    setFloatUniform("heroIndex", -1f)
+                }
                 else -> picture("surface", map(context, look!!.map))
             }
             if (look != null) {
@@ -155,6 +161,7 @@ object SpaceScene {
         }
         private val bodies = FloatArray(orbits.size * 4)
         private val lights = FloatArray(orbits.size * 3)
+        private var heroShown: Int? = null
 
         /** Sets the picture to the current moment; [zoomed] = how far the camera has flown in ([SpaceCamera]). */
         fun update(zoomed: Float = SpaceCamera.progress()): RuntimeShader {
@@ -229,56 +236,70 @@ object SpaceScene {
         private fun turn() = seconds() / Motion.planetTurn.value % 1f
 
         /**
-         * The system from where the camera is: straight above on the Lock Screen, and after unlocking from one of the
-         * [AstronomyViews.system] angles, flown to by turning, tipping and coming closer. Nearer things look bigger.
+         * The system from straight above on the Lock Screen; unlocking flies to one of the composed
+         * [AstronomyViews.shots], with the planets moving, growing and catching the light as they go.
          */
         private fun updateSolar(zoomed: Float) {
             // round paths, and no lines: stretched or tilted they read as one big oval
             val reach = min(width * 0.46f, height * 0.42f)
-            val unit = min(width, height)
+            val unit = min(width, height).toFloat()
             val days = (System.currentTimeMillis() - J2000_MS) / 86_400_000.0
             val drift = seconds() * Motion.solarDrift.value
-            val to = SpaceCamera.view?.let { AstronomyViews.system.getValue(it) }
-            val t = if (to == null) 0f else zoomed
-            fun mix(from: Float, end: Float?) = from + ((end ?: from) - from) * t
-            val tilt = Math.toRadians(mix(90f, to?.elevation).toDouble()).toFloat() // 90° = from straight above
-            val spin = Math.toRadians(mix(0f, to?.turned).toDouble()).toFloat()
-            val zoom = mix(1f, to?.zoom)
-            val grow = mix(1f, to?.grow)
-            val cx = width * mix(0.5f, to?.x)
-            val cy = height * mix(SUN_Y, to?.y)
-            val away = FloatArray(orbits.size)
-            val placed = orbits.mapIndexed { i, p ->
+            val shot = SpaceCamera.view?.let { AstronomyViews.shots.getValue(it) }
+            val t = if (shot == null) 0f else zoomed
+            fun mix(from: Float, to: Float) = from + (to - from) * t
+            val sunX = mix(width * 0.5f, width * (shot?.sunX ?: 0f))
+            val sunY = mix(height * SUN_Y, height * (shot?.sunY ?: 0f))
+            // once there, a very slow push towards the foreground, so the shot stays alive
+            val push = sin(seconds() / Motion.solarPush.value % 1f * 2 * PI.toFloat()) * t
+            fun place(i: Int, slot: Int, end: AstronomyViews.Body?, rank: Float) {
+                val p = orbits[i]
                 // inner planets circle faster, as they do, but not so much faster that the outer ones stand still
                 val degrees = p.longitude + 360 * days / p.period + drift / sqrt(p.period / orbits[0].period)
-                val a = Math.toRadians(degrees.mod(360.0)).toFloat() + spin
-                val x = cos(a) * reach * p.orbit
-                val z = sin(a) * reach * p.orbit // away from us, once the camera tips
-                val up = z * sin(tilt)
-                val depth = z * cos(tilt)
-                away[i] = depth
-                val near = EYE * reach / (EYE * reach + depth)
-                // where the light comes from: towards the Sun, turned a little our way so no planet is all night
-                val d = sqrt(x * x + z * z).coerceAtLeast(1f)
-                val lx = -x / d
-                val ly = -up / d
-                val lz = depth / d + 0.8f
-                val l = sqrt(lx * lx + ly * ly + lz * lz)
-                floatArrayOf(cx + x * near * zoom, cy - up * near * zoom, unit * p.size * near * grow, i.toFloat(),
-                    lx / l, ly / l, lz / l)
+                val a = Math.toRadians(degrees.mod(360.0)).toFloat()
+                var x = width * 0.5f + cos(a) * reach * p.orbit
+                var y = height * SUN_Y - sin(a) * reach * p.orbit
+                var r = unit * p.size
+                if (end != null) {
+                    x = mix(x, width * end.x)
+                    y = mix(y, height * end.y)
+                    r = exp(mix(ln(r), ln(width * end.r))) * (1f + PUSH * push * rank)
+                }
+                bodies[slot * 4] = x
+                bodies[slot * 4 + 1] = y
+                bodies[slot * 4 + 2] = r
+                bodies[slot * 4 + 3] = i.toFloat()
+                // the light: from the Sun, on screen, and from our side or from behind
+                val dx = sunX - x
+                val dy = y - sunY
+                val d = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+                val z = mix(0.8f, -(end?.back ?: 0f) * BACKLIGHT)
+                val l = sqrt(1f + z * z)
+                lights[slot * 3] = dx / d / l
+                lights[slot * 3 + 1] = dy / d / l
+                lights[slot * 3 + 2] = z / l
             }
-            // farthest first, the Sun among them
-            placed.indices.sortedByDescending { away[it] }.forEachIndexed { slot, i ->
-                placed[i].copyInto(bodies, slot * 4, 0, 4)
-                placed[i].copyInto(lights, slot * 3, 4, 7)
-            }
-            shader.setFloatUniform("sunAt", cx, cy)
-            shader.setFloatUniform("sunRadius", unit * 0.055f * grow)
-            shader.setFloatUniform("behind", away.count { it > 0f }.toFloat())
+            val ends = if (shot == null) emptyList() else shot.far + shot.near
+            if (shot == null || t <= 0f) orbits.indices.forEach { place(it, it, null, 0f) }
+            else ends.forEachIndexed { slot, end -> place(end.index, slot, end, slot / 7f) }
+            shader.setFloatUniform("sunAt", sunX, sunY)
+            shader.setFloatUniform("sunRadius", mix(unit * 0.055f, width * (shot?.sunR ?: 0f)))
+            shader.setFloatUniform("behind", if (t > 0f) shot!!.far.size.toFloat() else 0f)
+            shader.setFloatUniform("flare", (shot?.flare ?: 0f) * t)
             shader.setFloatUniform("body", bodies)
             shader.setFloatUniform("lights", lights)
             shader.setFloatUniform("turn", turn())
             shader.setFloatUniform("camera", 1f, 0f, 0f)
+            val hero = if (t > 0f) shot!!.hero else -1
+            if (hero != heroShown) {
+                heroShown = hero
+                if (hero >= 0) {
+                    val b = if (hero == 2) earth(context).day else map(context, PLANET_MAPS[hero])
+                    shader.setInputShader("hero", texture(b))
+                    shader.setFloatUniform("heroSize", b.width.toFloat(), b.height.toFloat())
+                }
+                shader.setFloatUniform("heroIndex", hero.toFloat())
+            }
         }
 
         private fun updateParade() {
@@ -324,7 +345,9 @@ object SpaceScene {
 
     // ── Shaders ──────────────────────────────────────────────────────────────
     private const val SUN_Y = 0.6f
-    private const val EYE = 2.2f // the eye's distance from the Sun, in widest orbits: how strong the perspective is [ESTIMATED]
+    private const val PUSH = 0.03f // the slow push once a shot is reached: share the nearest planet grows [ESTIMATED]
+    private const val BACKLIGHT = 1.6f // how far behind a planet the light goes at back = 1 [ESTIMATED]
+    private val PLANET_MAPS = listOf("mercury", "venus", "earth_day", "mars", "jupiter", "saturn", "uranus", "neptune")
     // where a single planet's light comes from before any zoom: left and a little above
     private const val SUN_X = -0.62f
     private const val SUN_UP = 0.36f
@@ -488,7 +511,12 @@ uniform float2 atlasSize;
 uniform float4 body[8];
 uniform float turn;
 
+uniform shader hero;     // the full-size map of one planet, for when it fills the screen
+uniform float2 heroSize;
+uniform float heroIndex;
+
 float3 map(float2 at, float which) {
+    if (abs(which - heroIndex) < 0.5) return hero.eval(at * heroSize).rgb;
     return atlas.eval(float2(at.x * atlasSize.x, (which + at.y) * atlasSize.y / 8.0)).rgb;
 }
 
@@ -518,6 +546,29 @@ uniform float2 sunAt;
 uniform float sunRadius;
 uniform float behind;      // how many planets are farther away than the Sun
 uniform float3 lights[8];
+uniform float flare;
+
+// the colour of each planet's air, lit up along the edge when the Sun is behind it
+float3 airOf(float which) {
+    if (which < 0.5) return float3(0.55, 0.50, 0.45);
+    if (which < 1.5) return float3(1.00, 0.76, 0.45);
+    if (which < 2.5) return float3(0.36, 0.64, 1.00);
+    if (which < 3.5) return float3(1.00, 0.52, 0.32);
+    if (which < 4.5) return float3(1.00, 0.86, 0.66);
+    if (which < 5.5) return float3(1.00, 0.88, 0.62);
+    if (which < 6.5) return float3(0.62, 0.92, 0.96);
+    return float3(0.42, 0.60, 1.00);
+}
+
+float3 rimLight(float3 colour, float2 coord, float4 b, float3 sun) {
+    float back = clamp(-sun.z * 1.6, 0.0, 1.0);
+    float2 p = (coord - b.xy) / b.z;
+    float r = length(p);
+    if (back <= 0.0 || r < 0.85 || r > 1.3) return colour;
+    float facing = max(dot(p / r, normalize(float2(sun.x, -sun.y) + 0.0001)), 0.0);
+    float edge = r < 1.0 ? exp(-(1.0 - r) * 60.0) : exp(-(r - 1.0) * 28.0);
+    return colour + mix(airOf(b.w), float3(1.0, 0.93, 0.82), pow(facing, 8.0)) * edge * (0.10 + 1.15 * pow(facing, 3.0)) * back;
+}
 
 float3 theSun(float3 colour, float2 coord) {
     float unit = min(size.x, size.y);
@@ -538,8 +589,15 @@ float4 main(float2 screen) {
     for (int i = 0; i < 8; i++) {
         if (float(i) == behind) colour = theSun(colour, coord);
         colour = planet(colour, coord, body[i].xy, body[i].z, body[i].w, lights[i]);
+        colour = rimLight(colour, coord, body[i], lights[i]);
     }
     if (behind > 7.5) colour = theSun(colour, coord);
+    // the glare spilling over whatever is in front, and the streak a lens draws through it
+    float2 d = (coord - sunAt) / size.x;
+    float far = length(d);
+    float glare = exp(-far * 9.0) * 0.42 + exp(-far * 2.8) * 0.13;
+    float streak = exp(-abs(d.y) * 190.0) * exp(-abs(d.x) * 3.0) * 0.45;
+    colour += float3(1.0, 0.72, 0.42) * (glare + streak) * flare;
     return float4(colour, 1.0);
 }
 """

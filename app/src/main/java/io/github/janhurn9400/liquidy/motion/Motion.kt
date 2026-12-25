@@ -126,7 +126,8 @@ object Motion {
     val solarDrift = tunable("M-SOLAR.drift", "Solar system wallpaper – inner planet", "Motion", 6f, 1f, 30f, "°/s")
     val planetTurn = tunable("M-PLANET.turn", "Planet wallpapers – one turn", "Motion", 240f, 60f, 900f, "s")
     /** Zoom on unlock of the space wallpapers: the flight from the Lock Screen's picture to the close view [ESTIMATED]. */
-    val astronomyZoom = tunable("M-ASTRO.zoom", "Space wallpapers – zoom on unlock", "Motion", 1.2f, 0.4f, 3f, "s")
+    val astronomyZoom = tunable("M-ASTRO.zoom", "Space wallpapers – zoom on unlock", "Motion", 1.8f, 0.4f, 3f, "s")
+    val solarPush = tunable("M-SOLAR.push", "Solar system wallpaper – one slow push in a shot", "Motion", 36f, 10f, 120f, "s")
     val spaceFps = tunable("M-SPACE.fps", "Space wallpapers – frames per second", "Motion", 20f, 5f, 60f, "1/s")
 
     /**

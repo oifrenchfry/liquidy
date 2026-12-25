@@ -1139,18 +1139,43 @@ object AstronomyViews {
     )
     const val ringedShare = 0.6f
 
-    /**
-     * The Solar System's angles: [elevation] above the orbits (degrees), how far the system is [turned] (degrees), how
-     * much closer ([zoom]), how much the bodies [grow], and where the Sun sits on screen.
-     */
-    class Angle(val elevation: Float, val turned: Float, val zoom: Float, val grow: Float, val x: Float, val y: Float)
+    /** A planet in a shot: [index] 0 = Mercury … 7 = Neptune, middle ([x] of the width, [y] of the height), radius [r]
+     * (of the width), and [back]: how much the light comes from behind it (1) or from our side (-1). */
+    class Body(val index: Int, val x: Float, val y: Float, val r: Float, val back: Float)
 
-    val system = mapOf(
-        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.RightEdge to Angle(26f, 40f, 1.35f, 2.2f, 0.56f, 0.60f),
-        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.LeftEdge to Angle(34f, -75f, 1.45f, 2.0f, 0.42f, 0.55f),
-        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Horizon to Angle(11f, 0f, 1.45f, 2.4f, 0.50f, 0.68f),
-        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Overhead to Angle(58f, 150f, 1.30f, 1.9f, 0.50f, 0.52f),
-        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.CloseUp to Angle(38f, 100f, 2.5f, 2.0f, 0.50f, 0.58f),
+    /**
+     * One composed picture of the Solar System. [far] is behind the Sun, [near] in front of it, both farthest first;
+     * [hero] gets its full-size map; [flare] is the glare of the Sun over everything.
+     */
+    class Shot(val sunX: Float, val sunY: Float, val sunR: Float, val flare: Float, val hero: Int,
+               val far: List<Body> = emptyList(), val near: List<Body>)
+
+    val shots = mapOf(
+        // sunrise over the Earth
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.RightEdge to Shot(0.68f, 0.598f, 0.075f, 1f, hero = 2, near = listOf(
+            Body(6, 0.86f, 0.20f, 0.012f, -0.5f), Body(7, 0.93f, 0.25f, 0.010f, -0.5f), Body(5, 0.10f, 0.45f, 0.020f, -0.3f),
+            Body(4, 0.24f, 0.39f, 0.030f, -0.3f), Body(3, 0.40f, 0.30f, 0.010f, -0.3f), Body(0, 0.56f, 0.52f, 0.008f, 0.8f),
+            Body(1, 0.30f, 0.53f, 0.016f, 0.6f), Body(2, 0.50f, 1.135f, 1.20f, 0.55f))),
+        // skimming Saturn's rings
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.LeftEdge to Shot(0.13f, 0.34f, 0.055f, 0.8f, hero = 5, near = listOf(
+            Body(7, 0.88f, 0.20f, 0.018f, 0f), Body(6, 0.66f, 0.27f, 0.026f, 0f), Body(3, 0.30f, 0.44f, 0.012f, 0.3f),
+            Body(2, 0.38f, 0.30f, 0.014f, 0.2f), Body(1, 0.05f, 0.50f, 0.012f, 0.5f), Body(0, 0.22f, 0.37f, 0.006f, 0.7f),
+            Body(4, 0.17f, 0.82f, 0.11f, -0.1f), Body(5, 0.72f, 0.64f, 0.55f, 0.1f))),
+        // Jupiter eclipses the Sun
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Horizon to Shot(0.60f, 0.560f, 0.39f, 0.55f, hero = 4, near = listOf(
+            Body(7, 0.86f, 0.26f, 0.016f, 0.6f), Body(6, 0.14f, 0.31f, 0.022f, 0.6f), Body(5, 0.83f, 0.82f, 0.055f, 0.5f),
+            Body(3, 0.33f, 0.80f, 0.014f, 0.7f), Body(2, 0.24f, 0.845f, 0.022f, 0.7f), Body(1, 0.14f, 0.89f, 0.020f, 0.7f),
+            Body(0, 0.06f, 0.925f, 0.008f, 0.7f), Body(4, 0.47f, 0.575f, 0.47f, 0.93f))),
+        // Mars as a crescent, home a blue point
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Overhead to Shot(0.90f, 0.36f, 0.062f, 0.9f, hero = 3, near = listOf(
+            Body(7, 0.12f, 0.22f, 0.010f, 0f), Body(6, 0.30f, 0.29f, 0.014f, 0f), Body(5, 0.16f, 0.40f, 0.040f, 0.2f),
+            Body(4, 0.44f, 0.36f, 0.045f, 0.3f), Body(0, 0.80f, 0.40f, 0.007f, 0.8f), Body(1, 0.72f, 0.45f, 0.022f, 0.7f),
+            Body(2, 0.62f, 0.52f, 0.036f, 0.6f), Body(3, 0.02f, 0.80f, 0.92f, 0.45f))),
+        // from Neptune, the whole way back to the Sun
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.CloseUp to Shot(0.84f, 0.30f, 0.048f, 0.75f, hero = 7, near = listOf(
+            Body(0, 0.80f, 0.34f, 0.006f, 0.8f), Body(1, 0.73f, 0.37f, 0.012f, 0.7f), Body(2, 0.80f, 0.41f, 0.018f, 0.6f),
+            Body(3, 0.65f, 0.42f, 0.016f, 0.5f), Body(4, 0.67f, 0.49f, 0.095f, 0.45f), Body(5, 0.34f, 0.555f, 0.105f, 0.3f),
+            Body(6, 0.72f, 0.705f, 0.17f, 0.35f), Body(7, 0.08f, 0.915f, 0.80f, 0.3f))),
     )
 }
 
