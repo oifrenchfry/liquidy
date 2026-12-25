@@ -1,4 +1,5 @@
 Liquidy is free software under the GNU General Public License, version 3 (full text at the end).
+Source code of this version: https://github.com/oifrenchfry/liquidy
 Original project by janhurn9400: https://github.com/janhurn9400/liquidy
 This is a modified version, changed from December 2026 on. Its source code is published with the release it came from.
 
