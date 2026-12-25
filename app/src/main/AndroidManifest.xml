@@ -192,6 +192,18 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service
+            android:name=".data.EarthWallpaperService"
+            android:exported="true"
+            android:label="@string/earth_wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/earth_wallpaper" />
+        </service>
+        <service
             android:name=".data.VideoWallpaperService"
             android:exported="true"
             android:label="@string/video_wallpaper"

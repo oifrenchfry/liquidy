@@ -219,7 +219,7 @@ private class FastGlassState {
         return fill
     }
 
-    fun shader(moving: BitmapShader): RuntimeShader {
+    fun shader(moving: Shader): RuntimeShader {
         SharedGlassShaders.inputs = null // still pictures set theirs again
         fill.setInputShader("wall", moving)
         fill.setInputShader("soft", moving)

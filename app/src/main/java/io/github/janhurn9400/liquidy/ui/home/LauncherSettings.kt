@@ -1159,7 +1159,7 @@ private fun PluginsDetail(model: HomeModel) {
 
 /**
  * Subpage "Live Wallpaper": every installed live wallpaper, each opening Android's preview, where it is set. Listed
- * here because not every phone's wallpaper app offers a chooser. Our video wallpaper has its own row.
+ * here because not every phone's wallpaper app offers a chooser. Ours ("Earth") first; the video wallpaper has its own row.
  */
 @Composable
 private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {
@@ -1169,7 +1169,9 @@ private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             context.packageManager.queryIntentServices(
                 android.content.Intent(android.service.wallpaper.WallpaperService.SERVICE_INTERFACE), android.content.pm.PackageManager.GET_META_DATA)
-                .filter { it.serviceInfo.packageName != context.packageName && !it.serviceInfo.name.endsWith(".ImageWallpaper") }
+                .filter { it.serviceInfo.name != io.github.janhurn9400.liquidy.data.VideoWallpaperService::class.java.name && // own row
+                    !it.serviceInfo.name.endsWith(".ImageWallpaper") }
+                .sortedByDescending { it.serviceInfo.packageName == context.packageName } // ours first
                 .mapNotNull { runCatching { android.app.WallpaperInfo(context, it) }.getOrNull() }
         }
     }

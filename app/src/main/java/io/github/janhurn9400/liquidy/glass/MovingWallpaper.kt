@@ -13,12 +13,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.setValue
 import io.github.janhurn9400.liquidy.data.VideoWallpaper
+import io.github.janhurn9400.liquidy.motion.Motion
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Small, low-rate copies of our video wallpaper for the glass to bend. The wallpaper service runs in this process, so
+ * What the glass bends while one of our wallpapers moves. "Earth" is a shader the glass draws itself
+ * ([EarthScene]). For the video wallpaper these are small, low-rate copies: The wallpaper service runs in this process, so
  * the frame it is showing is copied off its surface: no second decoder, one small GPU copy per [FRAME_MS].
  * Other apps' live wallpapers can't be copied; glass over them stays clear.
  */
@@ -27,7 +31,7 @@ object MovingWallpaper {
     private const val LONG_SIDE_PX = 480
 
     /** The newest copy, stretched over the screen like Android shows the video. Read while drawing only. */
-    internal var frame: BitmapShader? by mutableStateOf(null, neverEqualPolicy())
+    internal var frame: Shader? by mutableStateOf(null, neverEqualPolicy())
         private set
 
     /** There is a copy to draw (changes rarely, unlike [frame]). */
@@ -70,6 +74,19 @@ object MovingWallpaper {
         }
     }
 
-    /** No video wallpaper any more. */
+    /** The same for "Earth": nothing is copied, the glass draws the scene at the wallpaper's own pace. */
+    suspend fun runEarth(context: Context, screenW: Int, screenH: Int) {
+        val zoom = WallpaperCropModel.liveZoom(context, screenW, screenH)
+        val picture = withContext(Dispatchers.Default) { EarthScene.picture(screenW, screenH) }
+        picture.shader.setLocalMatrix(Matrix().apply { setScale(zoom, zoom, screenW / 2f, screenH / 2f) })
+        var drawn = -1f
+        while (true) {
+            val now = EarthScene.seconds()
+            if (now != drawn || !available) { drawn = now; frame = picture.update(); available = true }
+            delay((1000 / Motion.earthFps.value).toLong())
+        }
+    }
+
+    /** None of our wallpapers any more. */
     fun clear() { frame = null; available = false }
 }

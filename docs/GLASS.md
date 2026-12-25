@@ -92,3 +92,5 @@ wallpaper (data/VideoWallpaper) the first frame. Aligning glass by hand (GlassAl
 Our own video is the exception: glass/MovingWallpaper copies the wallpaper surface (PixelCopy, small, 12 per second,
 only while the home screen is visible) and `WallpaperGlass` elements (dock, widgets, icons, tiles) bend that copy.
 Kyant `LiquidGlass` elements stay clear.
+"Earth" (glass/EarthScene) needs no copy at all: the glass samples the same AGSL picture the wallpaper service draws,
+timed by one shared clock, so it is exact at full resolution.
