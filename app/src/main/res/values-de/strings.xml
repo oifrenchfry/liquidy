@@ -670,7 +670,7 @@
     <string name="wcfg_news_title">Nachrichtenfeed</string>
     <string name="wcfg_feed">Feed</string>
     <string name="wcfg_feed_hint">RSS- oder Atom-Adresse</string>
-    <string name="wcfg_news_long">Schlagzeilen von Global Voices (frei nutzbar unter CC BY) oder aus einem eigenen Feed.</string>
+    <string name="wcfg_news_long">Schlagzeilen von Global Voices (frei nutzbar unter CC BY) oder aus einem eigenen Feed. Bilder zu Meldungen werden nur von der Seite des Feeds geladen.</string>
     <string name="widget_news_waiting">Warte auf Schlagzeilen</string>
     <string name="widget_contacts">Kontakte</string>
     <string name="widget_smart_stack">Smart-Stapel</string>

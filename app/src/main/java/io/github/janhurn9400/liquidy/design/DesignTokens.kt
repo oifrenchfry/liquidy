@@ -1172,6 +1172,8 @@ object NewsWidgetLayout {
     const val listXl = 8
     const val checkMs = 5 * 60_000L
     const val mark = 18f
+    const val picture = 52f         // story picture, from an older News widget picture (iDownloadBlog, 2022)
+    const val pictureCorner = 8f
 }
 
 /** The Contacts widget, all [ESTIMATED]. */
