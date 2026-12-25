@@ -41,10 +41,10 @@ object Diagnostics {
         return ISSUES_NEW + "?labels=bug&body=" + java.net.URLEncoder.encode(body, "UTF-8").replace("+", "%20")
     }
 
-    private const val ISSUES_NEW = "https://github.com/janhurn9400/liquidy/issues/new"
+    private const val ISSUES_NEW = "https://github.com/oifrenchfry/liquidy/issues/new"
 
-    /** Where email bug reports go (the project's own address). */
-    const val REPORT_EMAIL = "liquidylauncher@gmail.com"
+    /** This fork has no report address: reports go to its GitHub issues only (the original's inbox is not ours). */
+    const val REPORT_EMAIL = "none@example.com"
 
     /** Email reports are offered only once a real address is set (the placeholder would send reports nowhere). */
     val emailEnabled: Boolean get() = !REPORT_EMAIL.endsWith("@example.com")
