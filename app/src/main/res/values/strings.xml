@@ -805,4 +805,8 @@
     <string name="live_wallpaper_none">No live wallpapers are installed. You can get them from the Play Store, or use a video instead.</string>
     <string name="earth_wallpaper">Earth</string>
     <string name="earth_wallpaper_about">A turning planet in the light of your time of day. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
+    <string name="moon_wallpaper">Moon</string>
+    <string name="moon_wallpaper_about">Tonight’s moon in its current phase. Liquid Glass bends it. Pauses when hidden and in battery saver.</string>
+    <string name="solar_wallpaper">Solar System</string>
+    <string name="solar_wallpaper_about">The planets start where they are today and circle faster than real. Liquid Glass bends them. Pauses when hidden and in battery saver.</string>
 </resources>

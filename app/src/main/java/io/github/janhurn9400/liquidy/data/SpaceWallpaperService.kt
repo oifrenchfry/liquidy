@@ -12,25 +12,23 @@ import android.os.HandlerThread
 import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
-import io.github.janhurn9400.liquidy.glass.EarthScene
+import io.github.janhurn9400.liquidy.glass.SpaceScene
 import io.github.janhurn9400.liquidy.motion.Motion
 
 /**
- * Draws [EarthScene]. Like the video wallpaper it moves only while it can be seen: not behind apps, with the display
+ * Draws one [SpaceScene]; Android wants one service class per wallpaper, listed below. Like the video wallpaper it moves only while it can be seen: not behind apps, with the display
  * off or dozing, or in battery saver.
  */
-class EarthWallpaperService : WallpaperService() {
-    private val moving = HashSet<Engine>()
+abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private val colours: Pair<Int, Int>) : WallpaperService() {
+    override fun onCreateEngine(): Engine = SpaceEngine()
 
-    override fun onCreateEngine(): Engine = EarthEngine()
-
-    private inner class EarthEngine : Engine() {
+    private inner class SpaceEngine : Engine() {
         // its own thread: the first picture generates the textures
-        private val thread = HandlerThread("earth").apply { start() }
+        private val thread = HandlerThread("sky").apply { start() }
         private val handler = Handler(thread.looper)
         private val power by lazy { getSystemService(PowerManager::class.java) }
         private val paint = Paint()
-        private var picture: EarthScene.Picture? = null
+        private var picture: SpaceScene.Picture? = null
         @Volatile private var play = false
         private val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = update()
@@ -38,7 +36,7 @@ class EarthWallpaperService : WallpaperService() {
         private val frame = object : Runnable {
             override fun run() {
                 draw()
-                if (play) handler.postDelayed(this, (1000 / Motion.earthFps.value).toLong())
+                if (play) handler.postDelayed(this, (1000 / Motion.spaceFps.value).toLong())
             }
         }
 
@@ -74,13 +72,13 @@ class EarthWallpaperService : WallpaperService() {
             super.onDestroy()
         }
 
-        /** Dark sky: white labels, blue tint. */
-        override fun onComputeColors() = WallpaperColors(Color.valueOf(0xFF050A1C.toInt()), Color.valueOf(0xFF1D6FB0.toInt()), null)
+        /** Dark sky: white labels, the tint of what is shown. */
+        override fun onComputeColors() = WallpaperColors(Color.valueOf(colours.first), Color.valueOf(colours.second), null)
 
         private fun update() {
             play = isVisible && power.isInteractive && !power.isPowerSaveMode
-            if (play && !isPreview) moving.add(this) else moving.remove(this)
-            EarthScene.setPlaying(moving.isNotEmpty())
+            if (play) moving.add(this) else moving.remove(this)
+            SpaceScene.setPlaying(moving.isNotEmpty())
             handler.removeCallbacks(frame)
             handler.post(frame) // paused too: one picture of where it stopped
         }
@@ -88,7 +86,7 @@ class EarthWallpaperService : WallpaperService() {
         private fun stop() {
             play = false
             moving.remove(this)
-            EarthScene.setPlaying(moving.isNotEmpty())
+            SpaceScene.setPlaying(moving.isNotEmpty())
             handler.removeCallbacks(frame)
         }
 
@@ -98,11 +96,29 @@ class EarthWallpaperService : WallpaperService() {
             runCatching {
                 val canvas = holder.surface.lockHardwareCanvas() ?: return
                 try {
-                    val p = picture ?: EarthScene.picture(canvas.width, canvas.height).also { picture = it }
+                    val p = picture ?: SpaceScene.picture(sky, canvas.width, canvas.height).also { picture = it }
                     paint.shader = p.update()
                     canvas.drawPaint(paint)
                 } finally { holder.surface.unlockCanvasAndPost(canvas) }
-            }.onFailure { android.util.Log.w("EarthWallpaper", "not drawn", it) }
+            }.onFailure { android.util.Log.w("SpaceWallpaper", "not drawn", it) }
         }
     }
+
+    companion object {
+        /** Which of ours a service class name is, or null. */
+        fun skyOf(serviceName: String?): SpaceScene.Sky? = when (serviceName) {
+            EarthWallpaperService::class.java.name -> SpaceScene.Sky.Earth
+            MoonWallpaperService::class.java.name -> SpaceScene.Sky.Moon
+            SolarWallpaperService::class.java.name -> SpaceScene.Sky.Solar
+            else -> null
+        }
+
+        /** Engines on screen, of all three: the clock runs while there is one. Main thread only. */
+        private val moving = HashSet<Engine>()
+    }
 }
+
+/** The name predates the other two: an already chosen "Earth" keeps working. */
+class EarthWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Earth, 0xFF050A1C.toInt() to 0xFF1D6FB0.toInt())
+class MoonWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Moon, 0xFF07080F.toInt() to 0xFF8C93A6.toInt())
+class SolarWallpaperService : SpaceWallpaperService(SpaceScene.Sky.Solar, 0xFF05060F.toInt() to 0xFFE89A3C.toInt())

@@ -274,15 +274,16 @@ class MainActivity : ComponentActivity() {
                 // what needs an opaque picture gets a still one (ours: the first frame of the video)
                 val live = io.github.janhurn9400.liquidy.glass.SystemWallpaper.isLive && !colorful
                 val video = remember(live, systemWallpaperId) { live && io.github.janhurn9400.liquidy.data.VideoWallpaper.isActive(this@MainActivity) }
-                val earth = remember(live, systemWallpaperId) {
-                    live && android.app.WallpaperManager.getInstance(this@MainActivity).wallpaperInfo?.serviceName ==
-                        io.github.janhurn9400.liquidy.data.EarthWallpaperService::class.java.name
+                // one of our space wallpapers, drawn by a shader the glass can run too
+                val sky = remember(live, systemWallpaperId) {
+                    if (!live) null else io.github.janhurn9400.liquidy.data.SpaceWallpaperService.skyOf(
+                        android.app.WallpaperManager.getInstance(this@MainActivity).wallpaperInfo?.serviceName)
                 }
-                val earthStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, earth, w, h) {
-                    value = if (!earth) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        io.github.janhurn9400.liquidy.glass.EarthScene.still(w, h,
+                val skyStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sky, w, h) {
+                    value = sky?.let { s -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        io.github.janhurn9400.liquidy.glass.SpaceScene.still(s, w, h,
                             io.github.janhurn9400.liquidy.glass.WallpaperCropModel.liveZoom(this@MainActivity, w, h))?.asImageBitmap()
-                    }
+                    } }
                 }
                 val videoStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null,
                     video, io.github.janhurn9400.liquidy.data.VideoWallpaper.version, w, h) {
@@ -294,9 +295,9 @@ class MainActivity : ComponentActivity() {
                 val stillOnly = remember(liveKey) { liveKey != null && io.github.janhurn9400.liquidy.data.LiveWallpaperGuard.givenUp(this@MainActivity, liveKey) }
                 androidx.compose.runtime.SideEffect { io.github.janhurn9400.liquidy.data.LiveWallpaperGuard.watch(this@MainActivity, liveKey) }
                 val noPicture = remember { androidx.compose.ui.graphics.ImageBitmap(1, 1).also { it.prepareToDraw() }.asAndroidBitmap().frozen().asImageBitmap() }
-                LaunchedEffect(systemWallpaperId, canReadSystemWallpaper, w, h, io.github.janhurn9400.liquidy.glass.GlassAlign.correction, ownShown, colorful, video, earth, aligned) {
+                LaunchedEffect(systemWallpaperId, canReadSystemWallpaper, w, h, io.github.janhurn9400.liquidy.glass.GlassAlign.correction, ownShown, colorful, video, sky, aligned) {
                     // our video: its still comes from the file (above), unless the user lined up a picture by hand
-                    if ((ownShown || ((video || earth) && !aligned)) && !colorful) { systemPixels = null; systemPixelsTried = false; return@LaunchedEffect }
+                    if ((ownShown || ((video || sky != null) && !aligned)) && !colorful) { systemPixels = null; systemPixelsTried = false; return@LaunchedEffect }
                     systemPixels = if (colorful) null else io.github.janhurn9400.liquidy.glass.SystemWallpaper.read(this@MainActivity, w, h,
                         io.github.janhurn9400.liquidy.glass.GlassAlign.correction)
                     systemPixelsTried = true
@@ -310,16 +311,16 @@ class MainActivity : ComponentActivity() {
                 val stillWallpaper = when {
                     colorful -> wallpaper
                     video && !aligned -> videoStill ?: wallpaper
-                    earth && !aligned -> earthStill ?: wallpaper
+                    sky != null && !aligned -> skyStill ?: wallpaper
                     // "Pair" already is Android's displayed crop → don't crop again
                     shownOurs != null -> shownOurs
                     else -> systemPixels ?: wallpaper
                 }
                 // small frames of our video for the glass, only while the home screen is visible
-                val movingGlass = (video || earth) && !aligned && !stillOnly
-                io.github.janhurn9400.liquidy.data.LaunchedWhileStarted(movingGlass, earth, w, h, io.github.janhurn9400.liquidy.data.VideoWallpaper.version) {
+                val movingGlass = (video || sky != null) && !aligned && !stillOnly
+                io.github.janhurn9400.liquidy.data.LaunchedWhileStarted(movingGlass, sky, w, h, io.github.janhurn9400.liquidy.data.VideoWallpaper.version) {
                     io.github.janhurn9400.liquidy.glass.MovingWallpaper.clear()
-                    if (movingGlass && earth) io.github.janhurn9400.liquidy.glass.MovingWallpaper.runEarth(this@MainActivity, w, h)
+                    if (movingGlass && sky != null) io.github.janhurn9400.liquidy.glass.MovingWallpaper.runSpace(this@MainActivity, sky, w, h)
                     else if (movingGlass) io.github.janhurn9400.liquidy.glass.MovingWallpaper.run(this@MainActivity, w, h)
                 }
                 // what glass and blur see
@@ -362,7 +363,7 @@ class MainActivity : ComponentActivity() {
                 // Adapt labels/pill text to the wallpaper brightness (the editor preview uses the draft)
                 // Brightness of the ACTUALLY displayed image (Android wallpaper), not of our own launcher image
                 LaunchedEffect(stillWallpaper, live, wallpaperColorsVersion, homeModel.wallpaperEditorOpen) { // also after "Cancel" (the draft had switched)
-                    DesignTokens.wallpaperIsDark = if (live && !video && !earth) {
+                    DesignTokens.wallpaperIsDark = if (live && !video && sky == null) {
                         // another app's live wallpaper: only what it tells Android about itself (white labels if nothing)
                         val hints = android.app.WallpaperManager.getInstance(this@MainActivity)
                             .getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM)?.colorHints ?: 0

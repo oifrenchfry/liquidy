@@ -1159,7 +1159,7 @@ private fun PluginsDetail(model: HomeModel) {
 
 /**
  * Subpage "Live Wallpaper": every installed live wallpaper, each opening Android's preview, where it is set. Listed
- * here because not every phone's wallpaper app offers a chooser. Ours ("Earth") first; the video wallpaper has its own row.
+ * here because not every phone's wallpaper app offers a chooser. Ours (Earth, Moon, Solar System) first; the video wallpaper has its own row.
  */
 @Composable
 private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {

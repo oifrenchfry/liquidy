@@ -21,8 +21,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * What the glass bends while one of our wallpapers moves. "Earth" is a shader the glass draws itself
- * ([EarthScene]). For the video wallpaper these are small, low-rate copies: The wallpaper service runs in this process, so
+ * What the glass bends while one of our wallpapers moves. The space wallpapers are shaders the glass draws
+ * itself ([SpaceScene]). For the video wallpaper these are small, low-rate copies: its service runs in this process, so
  * the frame it is showing is copied off its surface: no second decoder, one small GPU copy per [FRAME_MS].
  * Other apps' live wallpapers can't be copied; glass over them stays clear.
  */
@@ -74,16 +74,16 @@ object MovingWallpaper {
         }
     }
 
-    /** The same for "Earth": nothing is copied, the glass draws the scene at the wallpaper's own pace. */
-    suspend fun runEarth(context: Context, screenW: Int, screenH: Int) {
+    /** The same for the space wallpapers: nothing is copied, the glass draws the scene at the wallpaper's own pace. */
+    suspend fun runSpace(context: Context, sky: SpaceScene.Sky, screenW: Int, screenH: Int) {
         val zoom = WallpaperCropModel.liveZoom(context, screenW, screenH)
-        val picture = withContext(Dispatchers.Default) { EarthScene.picture(screenW, screenH) }
+        val picture = withContext(Dispatchers.Default) { SpaceScene.picture(sky, screenW, screenH) }
         picture.shader.setLocalMatrix(Matrix().apply { setScale(zoom, zoom, screenW / 2f, screenH / 2f) })
         var drawn = -1f
         while (true) {
-            val now = EarthScene.seconds()
+            val now = SpaceScene.seconds()
             if (now != drawn || !available) { drawn = now; frame = picture.update(); available = true }
-            delay((1000 / Motion.earthFps.value).toLong())
+            delay((1000 / Motion.spaceFps.value).toLong())
         }
     }
 
