@@ -430,6 +430,7 @@ private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
     io.github.janhurn9400.liquidy.ui.home.STACK -> stringResource(R.string.widget_smart_stack_desc)
     IosWidgetTypes.BATTERY -> stringResource(R.string.widget_batteries_long)
     IosWidgetTypes.CLOCK -> stringResource(R.string.widget_clock_long)
+    IosWidgetTypes.CALENDAR_LIST -> stringResource(R.string.widget_calendar_list_desc)
     IosWidgetTypes.CALENDAR -> stringResource(R.string.widget_calendar_long)
     IosWidgetTypes.WEATHER -> stringResource(R.string.widget_weather_long)
     IosWidgetTypes.PHOTOS -> stringResource(R.string.widget_photos_long)
@@ -497,7 +498,7 @@ private val GREEN = Color(0xFF34C759)
 
 /** The button takes the app's own colour: calendar and music are red (review video 3:30), the rest keep the measured green. */
 private fun addColour(type: String?) = when (type) {
-    IosWidgetTypes.CALENDAR -> Color(0xFFFF3B30)
+    IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST -> Color(0xFFFF3B30)
     IosWidgetTypes.MUSIC -> Color(0xFFFA2D48)
     else -> GREEN
 }

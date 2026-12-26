@@ -184,7 +184,10 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
                     BasicText(stringResource(R.string.widget_reminders), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = (15 * s).sp, color = ORANGE))
                 }
-                Box(Modifier.weight(0.64f)) { entries(4, 14) }
+                // nothing to show: the words in the middle of the right side (macOS widget gallery picture)
+                if (open.isEmpty() && RemindersStore.lingering.isEmpty()) Box(Modifier.weight(0.64f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
+                } else Box(Modifier.weight(0.64f)) { entries(4, 14) }
             }
             return@BoxWithConstraints
         }
