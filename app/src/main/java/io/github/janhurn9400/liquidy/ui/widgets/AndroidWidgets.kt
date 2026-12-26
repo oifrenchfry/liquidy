@@ -241,15 +241,21 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         val needW = (if (rh && info.minResizeWidth > 0) minOf(info.minResizeWidth, info.minWidth) else info.minWidth) / density
         val needH = (if (rv && info.minResizeHeight > 0) minOf(info.minResizeHeight, info.minHeight) else info.minHeight) / density
         val scale = minOf(1f, slotW / needW.coerceAtLeast(1f), slotH / needH.coerceAtLeast(1f)).coerceAtLeast(AndroidWidgetHost.MIN_FIT_SCALE)
-        val layoutW = slotW / scale
-        val layoutH = slotH / scale
+        // a card of fixed height (Claude's) is laid out smaller and drawn larger until it fills the frame (cardZoom)
+        var zoom by remember(slotW, slotH) { mutableStateOf(1f) }
+        val layoutW = slotW / (scale * zoom)
+        val layoutH = slotH / (scale * zoom)
         // Many widgets leave a margin around their area (android:id/background, Android 12 convention) for launcher cell gaps
         // — iOS widgets fill the frame. So measure the area and scale it up to the frame + centre it.
         var fit by remember { mutableStateOf(Triple(1f, 0f, 0f)) }
         var view by remember { mutableStateOf<android.appwidget.AppWidgetHostView?>(null) }
+        // Default: the widget's card colour, to fill what its own card leaves of the frame
+        var card by remember { mutableStateOf<Int?>(null) }
         val wallpaper = io.github.janhurn9400.liquidy.ui.home.LocalWallpaper.current
         when (look) {
-            WidgetLook.Original -> Unit
+            // Widgets fill their frame. Where the app draws its card smaller, the frame takes the card's colour, or the
+            // glass edge would stand out around it
+            WidgetLook.Original -> card?.let { Box(Modifier.matchParentSize().background(Color(it))) }
             WidgetLook.Dark -> Box(Modifier.matchParentSize().background(Color(0xFF1C1C1E)))
             else -> if (wallpaper == null) WidgetGlassPlate(look, Modifier.matchParentSize())
                 else io.github.janhurn9400.liquidy.ui.home.WithWallpaperGlass(wallpaper) { WidgetGlassPlate(look, Modifier.matchParentSize()) }
@@ -262,6 +268,10 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
                         val bg = findViewById<android.view.View>(android.R.id.background)
                         plateArea = if (bg == null || bg === this || bg.width == 0) null else android.graphics.Rect(0, 0, bg.width, bg.height)
                             .also { runCatching { offsetDescendantRectToMyCoords(bg, it) } }
+                        val drawn = readCard(this)
+                        card = drawn?.colour
+                        if (drawn != null && width > 0) zoom = cardZoom(zoom, width, height, drawn.bounds,
+                            CARD_GAP_TOLERANCE_DP * resources.displayMetrics.density)
                         fit = if (bg == null || bg === this || width == 0 || bg.width == 0 || drawsOutside(this, bg)) Triple(1f, 0f, 0f) else {
                             val r = android.graphics.Rect(0, 0, bg.width, bg.height)
                             runCatching { offsetDescendantRectToMyCoords(bg, r) }
@@ -279,7 +289,7 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
                 }
             },
             modifier = Modifier.requiredSize(layoutW.dp, layoutH.dp).graphicsLayer {
-                val k = scale * fit.first
+                val k = scale * zoom * fit.first
                 scaleX = k; scaleY = k
                 translationX = k * fit.second; translationY = k * fit.third
                 renderEffect = styleEffect
@@ -287,6 +297,64 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         )
     }
 }
+
+/** The card a widget draws: its colour and its bounds (left, top, right, bottom) in view pixels. */
+private class Card(val colour: Int, val bounds: IntArray)
+
+/** Draws [v] small and finds its card: the box of the opaque pixels, if its edges agree on one colour. */
+private fun readCard(v: android.view.View): Card? {
+    if (v.width <= 0 || v.height <= 0) return null
+    return runCatching {
+        val w = (v.width / CARD_READ_STEP).coerceAtLeast(1)
+        val h = (v.height / CARD_READ_STEP).coerceAtLeast(1)
+        val small = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(small)
+        canvas.scale(w / v.width.toFloat(), h / v.height.toFloat())
+        v.draw(canvas)
+        val px = IntArray(w * h).also { small.getPixels(it, 0, w, 0, 0, w, h) }
+        small.recycle()
+        var l = w; var t = h; var r = -1; var b = -1
+        for (y in 0 until h) for (x in 0 until w) if (px[y * w + x] ushr 24 == 0xFF) {
+            l = minOf(l, x); r = maxOf(r, x); t = minOf(t, y); b = maxOf(b, y)
+        }
+        if (r < l || b < t) return null
+        val samples = IntArray(CARD_SAMPLES.size) { i ->
+            val x = l + ((r - l) * CARD_SAMPLES[i].first).toInt()
+            val y = t + ((b - t) * CARD_SAMPLES[i].second).toInt()
+            px[y * w + x]
+        }
+        val sx = v.width / w.toFloat(); val sy = v.height / h.toFloat()
+        cardColour(samples)?.let { Card(it, intArrayOf((l * sx).toInt(), (t * sy).toInt(), ((r + 1) * sx).toInt(), ((b + 1) * sy).toInt())) }
+    }.getOrNull()
+}
+
+/**
+ * The next zoom for a widget whose card ([bounds] in a [w] × [h] view laid out at [zoom]) spans the width but leaves a
+ * much wider gap above and below than at the sides: the one that makes the gaps even. Otherwise [zoom] unchanged.
+ */
+internal fun cardZoom(zoom: Float, w: Int, h: Int, bounds: IntArray, tolerance: Float): Float {
+    val (l, t, r, b) = bounds
+    val side = (l + (w - r)) / 2f
+    val above = (t + (h - b)) / 2f
+    if (r - l < w * CARD_FULL_WIDTH || kotlin.math.abs(above - side) <= tolerance) return zoom
+    // only grow out of a gap; shrink only back from an earlier zoom
+    return (zoom * h / (b - t + 2 * side)).coerceIn(1f, MAX_FILL_SCALE)
+}
+
+/** The opaque colour most of [samples] (ARGB) agree on, at least three of them; null otherwise. */
+internal fun cardColour(samples: IntArray): Int? {
+    fun near(a: Int, b: Int) = (0..16 step 8).all { kotlin.math.abs((a shr it and 0xFF) - (b shr it and 0xFF)) <= CARD_TOLERANCE }
+    val opaque = samples.filter { it ushr 24 == 0xFF }
+    // the closest match counts first, so that a button a shade away doesn't win over the card
+    val best = opaque.maxByOrNull { c -> opaque.count { it == c } * samples.size + opaque.count { near(it, c) } } ?: return null
+    return best.takeIf { opaque.count { near(it, best) } >= 3 }
+}
+
+private const val CARD_READ_STEP = 4
+private const val CARD_FULL_WIDTH = 0.9f
+private const val CARD_GAP_TOLERANCE_DP = 6f
+private const val CARD_TOLERANCE = 24
+private val CARD_SAMPLES = listOf(0.5f to 0.02f, 0.5f to 0.98f, 0.02f to 0.5f, 0.98f to 0.5f, 0.25f to 0.98f, 0.75f to 0.98f)
 
 /** Padlock on a dark card. */
 @Composable
