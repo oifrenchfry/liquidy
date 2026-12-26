@@ -1089,9 +1089,10 @@ object NotesLayout {
     const val head = 15f            // sp, like the other text sizes
     const val title = 14f
     const val body = 13f
-    const val listWide = 4
+    const val listWide = 2
     const val listLarge = 6
-    const val listXl = 12
+    const val listXl = 10
+    const val band = 46f
     const val sheetW = 380f
     const val sheetH = 460f
     const val sheetCorner = 38f
