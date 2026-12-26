@@ -37,7 +37,7 @@ object NewsRepository {
     private val lock = Mutex()
     private val pictures = mutableStateMapOf<String, ImageBitmap>()
     private const val PICTURE_MAX_BYTES = 1_500_000
-    private const val PICTURE_PX = 240
+    private const val PICTURE_PX = 400
 
     fun picture(story: Story): ImageBitmap? = pictures[story.image]
 

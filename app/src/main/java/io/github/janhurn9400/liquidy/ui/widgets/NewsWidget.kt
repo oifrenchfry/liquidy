@@ -40,7 +40,7 @@ import kotlinx.coroutines.delay
 private fun style(size: Float, colour: Color = Color.White, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = Inter, fontSize = size.sp, lineHeight = (size * 1.22f).sp, color = colour, fontWeight = weight)
 
-/** Top stories: one headline small, two wide, five large, eight extra large. */
+/** Top stories: one headline small, two wide, five large, three with big pictures extra large. */
 @Composable
 internal fun NewsWidget(cols: Int, rows: Int, modifier: Modifier, config: String? = null) {
     val context = LocalContext.current
@@ -60,16 +60,13 @@ private fun newsCount(cols: Int, rows: Int) = if (rows >= 6) L.listXl else if (r
 @Composable
 internal fun NewsContent(stories: List<NewsRepository.Story>, cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
+    if (rows >= 6 && stories.isNotEmpty()) {
+        NewsFull(stories, modifier)
+        return
+    }
     Column(modifier.background(widgetBackground(L.background)).padding(horizontal = L.pad.dp, vertical = L.padV.dp)) {
         // "Top Stories" with the app's mark opposite, on white (iOS 27 user guide, Today View picture)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BasicText(stringResource(R.string.widget_news_top), Modifier.weight(1f), style = style(L.head, L.accent, FontWeight.Bold), maxLines = 1)
-            Canvas(Modifier.size(L.mark.dp)) { // own glyph: a folded sheet
-                drawRoundRect(L.accent, cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.2f))
-                for (k in 0..2) drawLine(Color.White, androidx.compose.ui.geometry.Offset(size.width * 0.22f, size.height * (0.3f + k * 0.2f)),
-                    androidx.compose.ui.geometry.Offset(size.width * (if (k == 2) 0.6f else 0.78f), size.height * (0.3f + k * 0.2f)), size.height * 0.09f)
-            }
-        }
+        TopStories(L.head)
         Spacer(Modifier.height(L.gap.dp))
         if (stories.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -93,6 +90,50 @@ internal fun NewsContent(stories: List<NewsRepository.Story>, cols: Int, rows: I
                     if (picture != null) {
                         Spacer(Modifier.width(L.gap.dp))
                         Image(picture, null, Modifier.size(L.picture.dp).clip(RoundedCornerShape(L.pictureCorner.dp)), contentScale = ContentScale.Crop)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "Top Stories" with the app's mark opposite. */
+@Composable
+private fun TopStories(size: Float) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    BasicText(stringResource(R.string.widget_news_top), Modifier.weight(1f), style = style(size, L.accent, FontWeight.Bold), maxLines = 1)
+    Canvas(Modifier.size(L.mark.dp)) { // own glyph: a folded sheet
+        val w = this.size.width; val h = this.size.height
+        drawRoundRect(L.accent, cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.2f))
+        for (k in 0..2) drawLine(Color.White, androidx.compose.ui.geometry.Offset(w * 0.22f, h * (0.3f + k * 0.2f)),
+            androidx.compose.ui.geometry.Offset(w * (if (k == 2) 0.6f else 0.78f), h * (0.3f + k * 0.2f)), h * 0.09f)
+    }
+}
+
+/**
+ * Extra large: three stories in equal blocks, each with a large picture, a line between them. Measured off the extra
+ * large News widget on iOS 27 (video "How To Get Full Screen Widgets"). The original heads the second and third block
+ * with topics of its own ("Emmy Awards", "Today's Podcast"); a feed has none, so only "Top Stories" is shown.
+ */
+@Composable
+private fun NewsFull(stories: List<NewsRepository.Story>, modifier: Modifier) {
+    val context = LocalContext.current
+    val ink = if (LocalWidgetTinted.current) Color.White else Color.Black
+    Column(modifier.background(widgetBackground(L.background)).padding(horizontal = L.fullPad.dp, vertical = L.fullPadV.dp)) {
+        repeat(L.listXl) { i ->
+            val story = stories.getOrNull(i)
+            if (i > 0) Box(Modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = L.lineAlpha)))
+            // without a topic over them, the second and third sit in the middle of their blocks
+            Column(Modifier.weight(1f).fillMaxWidth().then(if (story == null) Modifier else Modifier.widgetTap { openLink(context, story.link) }),
+                verticalArrangement = if (i == 0) Arrangement.Top else Arrangement.Center) {
+                if (i == 0) TopStories(L.fullHead)
+                if (story != null) Row(Modifier.fillMaxWidth().padding(top = L.gap.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        BasicText(story.source, style = style(L.source, L.grey, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BasicText(story.title, style = style(L.fullTitle, ink, FontWeight.Medium), maxLines = L.linesSmall, overflow = TextOverflow.Ellipsis)
+                    }
+                    NewsRepository.picture(story)?.let {
+                        Spacer(Modifier.width(L.gap.dp))
+                        Image(it, null, Modifier.size(L.fullPicture.dp).clip(RoundedCornerShape(L.pictureCorner.dp)), contentScale = ContentScale.Crop)
                     }
                 }
             }
