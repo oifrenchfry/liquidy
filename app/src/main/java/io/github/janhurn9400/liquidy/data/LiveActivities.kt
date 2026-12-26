@@ -63,7 +63,8 @@ object LiveActivities {
 
     private var fromNotifications by mutableStateOf<List<Activity>>(emptyList())
     private var music by mutableStateOf<Activity?>(null)
-    /** Swiped away on the lock screen: gone until the activity ends or the music starts again. */
+    /** Swiped away on the lock screen: gone until the activity ends; music until its app has ended its player and
+     *  plays again (video of iOS 27: close the app, open it, play). */
     private var cleared by mutableStateOf<Set<String>>(emptySet())
 
     /** Everything running, the most important first. */
@@ -123,7 +124,7 @@ object LiveActivities {
         }
         cache.keys.retainAll(posted.map { it.key }.toSet())
         fromNotifications = next
-        cleared = cleared.filter { k -> k == music?.key || next.any { it.key == k } }.toSet()
+        cleared = cleared.filter { k -> k.startsWith(MUSIC) || next.any { it.key == k } }.toSet()
     }
 
     internal fun kindOf(sbn: StatusBarNotification): Kind? {
@@ -257,6 +258,8 @@ object LiveActivities {
     private fun watch(list: List<MediaController>) {
         watched.forEach { it.unregisterCallback(onSession) }
         watched = list
+        // music that was swiped away may come back once its app's player is gone
+        cleared = cleared.filter { k -> !k.startsWith(MUSIC) || list.any { MUSIC + it.packageName == k } }.toSet()
         list.forEach { it.registerCallback(onSession, main) }
         musicChanged()
     }
@@ -267,14 +270,10 @@ object LiveActivities {
         val m = SystemControls.media.value
         if (m == null || m.title.isBlank() || AppLocks.of(c, m.controller.packageName, android.os.Process.myUserHandle()) != AppLocks.State.Open) { main.removeCallbacks(endMusic); music = null; return }
         val before = music
-        val key = "music:${m.controller.packageName}"
+        val key = MUSIC + m.controller.packageName
         if (m.playing) {
             main.removeCallbacks(endMusic); paused = false
-            // cleared, then played again: back
-            if (key in cleared && wasPaused) cleared = cleared - key
-            wasPaused = false
         } else {
-            wasPaused = true
             if (before == null) return // was never playing: nothing to show
             // paused: stays a while so it can go on from there
             if (!paused) { paused = true; main.removeCallbacks(endMusic); main.postDelayed(endMusic, MUSIC_LINGER_MS) }
@@ -289,7 +288,7 @@ object LiveActivities {
             open = m.controller.sessionActivity)
     }
     private var paused = false
-    private var wasPaused = false
+    private const val MUSIC = "music:"
 
     private const val FLAG_PROMOTED = 0x40000 // Notification.FLAG_PROMOTED_ONGOING (Android 16)
     private const val EXTRA_REQUEST_PROMOTED = "android.requestPromotedOngoing"
