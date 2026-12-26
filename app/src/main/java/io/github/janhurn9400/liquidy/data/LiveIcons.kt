@@ -110,10 +110,19 @@ object LiveIcons {
 
     private fun paint(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 
+    private val weights = java.util.concurrent.ConcurrentHashMap<Int, Typeface>()
+
+    /** [font] at one weight, built once: setting the variation on every draw builds a new font each time. */
+    private fun weighted(weight: Int): Typeface? {
+        val base = font ?: return null
+        return weights.getOrPut(weight) {
+            Paint().apply { typeface = base; fontVariationSettings = "'wght' $weight" }.typeface ?: base
+        }
+    }
+
     private fun text(canvas: Canvas, s: String, x: Float, centreY: Float, size: Float, weight: Int, color: Int) {
         val p = paint(color).apply {
-            typeface = font
-            fontVariationSettings = "'wght' $weight"
+            typeface = weighted(weight)
             textSize = size
             textAlign = Paint.Align.CENTER
         }
