@@ -34,11 +34,16 @@ data class AppEntry(
     val label: String,
     val component: ComponentName,
     val user: UserHandle,
-    val icon: ImageBitmap,
+    private val art: ImageBitmap,
     /** ApplicationInfo.category (for folder names + App Library). */
     val category: Int = android.content.pm.ApplicationInfo.CATEGORY_UNDEFINED,
     val installTime: Long = 0L,
-)
+    /** Clock or Calendar: the icon is drawn live ([LiveIcons]). */
+    val live: LiveIcons.Kind? = null,
+) {
+    /** The picture of the icon; for a live icon, of this moment. */
+    val icon: ImageBitmap get() = live?.let { LiveIcons.snapshot(it, art.width) } ?: art
+}
 
 /**
  * Layers for Dark/Clear/Tinted — computed only when needed (≈ 2 bitmaps per app) and stored as Compose state,
@@ -84,12 +89,16 @@ class AppRepository(val context: Context, private val iconSizePx: Int) {
 
     fun start() {
         IconPacks.load(context)
+        LiveIcons.start(context)
         IconPacks.onChanged = { IconLayerCache.map.clear(); reload() }
         launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
         reload()
     }
 
-    fun stop() = launcherApps.unregisterCallback(callback)
+    fun stop() {
+        launcherApps.unregisterCallback(callback)
+        LiveIcons.stop(context)
+    }
 
     /** Everything from scratch, icons included (start, another icon pack or icon choice). */
     fun reload() {
@@ -103,6 +112,7 @@ class AppRepository(val context: Context, private val iconSizePx: Int) {
         loading = scope.launch {
             delay(delayMs) // an app update sends several events in a row
             val own = context.packageName
+            val livePackages = LiveIcons.packages(context)
             val apps = userManager.userProfiles.flatMap { user ->
                 launcherApps.getActivityList(null, user)
                     .filter { it.componentName.packageName != own }
@@ -114,12 +124,14 @@ class AppRepository(val context: Context, private val iconSizePx: Int) {
                             label = info.label.toString(),
                             component = info.componentName,
                             user = user,
-                            icon = icons[key] ?: info.getIcon(0).let { orig ->
+                            art = icons[key] ?: info.getIcon(0).let { orig ->
                                 val pack = runCatching { IconPacks.icon(context, info.componentName, orig, iconSizePx) }.getOrNull()
                                 IconRenderer.render(pack ?: orig, iconSizePx, fullBleed = pack != null)
                             }.also { ensureActive(); icons[key] = it },
                             category = info.applicationInfo.category,
                             installTime = runCatching { context.packageManager.getPackageInfo(info.componentName.packageName, 0).firstInstallTime }.getOrDefault(0L),
+                            // an icon the user picked for the app stays as picked
+                            live = livePackages[info.componentName.packageName]?.takeIf { IconPacks.overrideOf(info.componentName) == null },
                         )
                     }
             }

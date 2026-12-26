@@ -1044,3 +1044,10 @@ Android limit: Liquidy can only press what the clock's notification offers. Goog
 - The five views follow the user's sketch: right edge, left edge, horizon, overhead, close-up, plus "Change Each Time". Positions and sizes (T-ASTRO) and the 1.8 s flight (M-ASTRO.zoom) are estimates; none are the original's.
 - Solar System: the five choices are composed film-style shots (AstronomyViews.shots: sunrise over Earth, Saturn's rings, Jupiter eclipse, Mars crescent, from Neptune) with backlight, rim light and sun glare. Asked for by the user; not the original's behaviour. All [ESTIMATED].
 - One camera (glass/SpaceCamera) for the wallpaper service, the glass and the stills. It runs at 60 fps only during the flight, then 20 fps as before. Off in battery saver and with animations removed (the close view is shown without flying).
+
+## Live Clock and Calendar icons (T-ICON-LIVE, M-ICON-CLOCK)
+- Only these two app icons are live: the clock shows the time with a second hand, the calendar the weekday and date. [SOURCED] lmnt.me/blog/got-a-second.html
+- The second hand sweeps; in Low Power Mode it ticks once a second (iOS 26.1). [SOURCED] 9to5mac.com/2025/11/26/ios-26-1-makes-a-clever-and-subtle-clock-icon-animation-change. Here: battery saver.
+- App Library search results show the clock at 10:09:30. [SOURCED] lmnt.me (same page)
+- Clock face proportions: [MEASURED] on the "iOS 18 icons" pack's clock art, not on a real device. Calendar proportions, the Dark/Clear/Tinted versions and the live minis in closed folders: [ESTIMATED].
+- Please check on the iPhone: the clock face and calendar page in all four icon styles, and whether the clock moves inside a closed folder.
