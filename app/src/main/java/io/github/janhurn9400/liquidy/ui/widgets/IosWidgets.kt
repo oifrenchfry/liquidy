@@ -69,6 +69,7 @@ object IosWidgetTypes {
     const val CLOCK = "ios:clock"
     const val MONTH = "ios:month"
     const val CALENDAR = "ios:calendar"
+    const val CALENDAR_LIST = "ios:calendar_list"
     const val BATTERY = "ios:battery"
     const val WEATHER = "ios:weather"
     const val PHOTOS = "ios:photos"
@@ -80,9 +81,9 @@ object IosWidgetTypes {
     const val STOCKS = "ios:stocks"
     const val NEWS = "ios:news"
     const val CONTACTS = "ios:contacts"
-    val all = listOf(CLOCK, CALENDAR, MONTH, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS, CONTACTS)
+    val all = listOf(CLOCK, CALENDAR, MONTH, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS, CONTACTS, CALENDAR_LIST)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
-    val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS)
+    val extraLarge = setOf(CALENDAR, CALENDAR_LIST, WEATHER, PHOTOS, REMINDERS, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS)
 }
 
 /** Tapping an own widget opens the matching app (iOS: Calendar → Calendar, Clock → Clock, Batteries → nothing). */
@@ -90,7 +91,7 @@ fun openWidgetApp(context: Context, type: String, from: android.graphics.RectF? 
     if (type == IosWidgetTypes.REMINDERS) { RemindersStore.sheetOpen = true; return } // own list instead of a third-party app
     if (type == IosWidgetTypes.NOTES) { NotesStore.sheetOpen = true; return }
     val intent = when (type) {
-        IosWidgetTypes.CALENDAR, IosWidgetTypes.MONTH -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
+        IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST, IosWidgetTypes.MONTH -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
         // open the clock APP (its normal start screen), found via the alarm action — only resolved, never sent: sending
         // SHOW_ALARMS is an alarm API that AOSP/LineageOS DeskClock guards with SET_ALARM (we only show a clock)
         IosWidgetTypes.CLOCK -> context.packageManager.resolveActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0)
@@ -185,6 +186,7 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.PHOTOS -> PhotoWidget(modifier, config)
         IosWidgetTypes.REMINDERS -> RemindersWidget(cols, rows, modifier)
         IosWidgetTypes.CLOCK -> io.github.janhurn9400.liquidy.data.WorldClock.City.decode(config).let { if (cols >= 4) WorldClocks(modifier, it) else ClockWidget(modifier, it) }
+        IosWidgetTypes.CALENDAR_LIST -> if (rows >= 4) CalendarList(modifier, config) else CalendarWidget(cols, modifier, config)
         IosWidgetTypes.CALENDAR -> when { rows >= 6 -> CalendarDays(modifier, config); rows >= 4 -> CalendarList(modifier, config); else -> CalendarWidget(cols, modifier, config) }
         IosWidgetTypes.MONTH -> MonthWidget(cols, rows, modifier)
         IosWidgetTypes.BATTERY -> BatteryWidget(cols, rows, modifier)

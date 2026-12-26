@@ -254,7 +254,7 @@ internal fun RedactedWidget(label: String, modifier: Modifier = Modifier) {
     }
 }
 
-internal val PERSONAL = setOf(IosWidgetTypes.CALENDAR, IosWidgetTypes.MONTH, IosWidgetTypes.REMINDERS, IosWidgetTypes.NOTES,
+internal val PERSONAL = setOf(IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST, IosWidgetTypes.MONTH, IosWidgetTypes.REMINDERS, IosWidgetTypes.NOTES,
     IosWidgetTypes.SCREEN_TIME, IosWidgetTypes.CONTACTS)
 
 /** Widgets that open nothing on the Home Screen either (see [openWidgetApp]): no passcode to ask for. */

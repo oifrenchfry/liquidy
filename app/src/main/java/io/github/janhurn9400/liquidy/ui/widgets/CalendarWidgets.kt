@@ -163,36 +163,104 @@ private fun AllDayPill(e: CalEvent) {
     }
 }
 
-/** Large: today's date on top, the coming events grouped by day, as many whole rows as fit. */
+/**
+ * The "List" widget: the coming week grouped by day, as many whole rows as fit, then how many more events the next day
+ * holds. Measured on 9to5Mac's iOS 27 picture of the extra-large one (calendar-widget-list-ios-27.jpg); the large size
+ * uses the same rows (guess).
+ */
 @Composable
 internal fun CalendarList(modifier: Modifier, config: String?) {
     val context = LocalContext.current
     val today = LocalDate.now()
     val events by produceState(emptyList<CalEvent>(), today, config) { value = loadEvents(context, config, days = L.listDays, max = L.listMax) }
+    CalendarListContent(events, today, modifier)
+}
+
+@Composable
+internal fun CalendarListContent(events: List<CalEvent>, today: LocalDate, modifier: Modifier) {
     val tinted = LocalWidgetTinted.current
     val locale = Locale.getDefault()
     val heading = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMM"), locale) }
-    BoxWithConstraints(modifier.background(widgetBackground(Color.White)).padding(L.pad.dp)) {
-        var room = maxHeight.value - L.listDate
+    val tomorrow = stringResource(R.string.widget_tomorrow)
+    BoxWithConstraints(modifier.background(widgetBackground(Color.White))
+        .padding(horizontal = L.listPad.dp).padding(top = L.listPad.dp, bottom = L.listBottom.dp)) {
+        val days = events.groupBy { it.date }.toSortedMap()
+        var room = maxHeight.value - L.listHeading
         val shown = ArrayList<Pair<LocalDate, List<CalEvent>>>()
-        for ((date, list) in events.groupBy { it.date }.toSortedMap()) {
-            if (date != today) room -= L.listHeading
-            val n = (room / L.listRow).toInt().coerceIn(0, list.size)
-            if (n == 0) break
-            shown += date to list.take(n)
-            room -= n * L.listRow
-            if (n < list.size) break
+        var rest: Pair<LocalDate, List<CalEvent>>? = null // the first day with events that no longer fit
+        for ((date, list) in days) {
+            if (date != today) room -= L.listDayGap + L.listHeading
+            var n = 0
+            var used = 0f
+            for (e in list) {
+                val h = (if (e.allDay) L.listAllDay else L.listTimed) + L.listSpacing
+                if (used + h > room) break
+                used += h; n++
+            }
+            if (n > 0) shown += date to list.take(n)
+            room -= used
+            if (n < list.size) { rest = date to list.drop(n); break }
         }
         Column(Modifier.fillMaxWidth()) {
-            Column(Modifier.height(L.listDate.dp)) { DateHead(today, tinted) }
-            if (shown.firstOrNull()?.first != today) Box(Modifier.height(L.listRow.dp)) { NoEvents() }
+            @Composable
+            fun head(date: LocalDate) = Box(Modifier.height(L.listHeading.dp), contentAlignment = Alignment.TopStart) {
+                val text = if (date == today.plusDays(1)) tomorrow else date.format(heading).uppercase(locale)
+                BasicText(text, maxLines = 1, style = style(L.listHead, if (date == today) L.red else ink(tinted, L.faded),
+                    if (date == today) FontWeight.SemiBold else FontWeight.Medium))
+            }
+            if (shown.firstOrNull()?.first != today) { head(today); NoEvents() }
             shown.forEach { (date, list) ->
-                if (date != today) Box(Modifier.height(L.listHeading.dp), contentAlignment = Alignment.CenterStart) {
-                    BasicText(date.format(heading).uppercase(locale), maxLines = 1, style = style(11f, ink(tinted, L.faded), FontWeight.SemiBold))
-                }
-                list.forEach { e -> Box(Modifier.height(L.listRow.dp)) { if (e.allDay) AllDayRow(listOf(e)) else EventBox(e, detail = true) } }
+                if (date != today) Spacer(Modifier.height(L.listDayGap.dp))
+                head(date)
+                list.forEach { e -> ListRow(e); Spacer(Modifier.height(L.listSpacing.dp)) }
+            }
+            rest?.let { (date, list) ->
+                if (shown.lastOrNull()?.first != date) {
+                    // only with room for the day's name and the count
+                    if (room >= 0f) { Spacer(Modifier.height(L.listDayGap.dp)); head(date); MoreEvents(list) }
+                } else if (room >= L.listMore) MoreEvents(list)
             }
         }
+    }
+}
+
+/** One event: bar, title, start over end at the right; all day: a round mark in the calendar's colour and the words. */
+@Composable
+private fun ListRow(e: CalEvent) {
+    val tinted = LocalWidgetTinted.current
+    val colour = Color(e.color)
+    val text = lerp(colour, if (tinted) Color.White else Color.Black, L.textShade)
+    val is24 = DateFormat.is24HourFormat(LocalContext.current)
+    Row(Modifier.fillMaxWidth().height((if (e.allDay) L.listAllDay else L.listTimed).dp).clip(RoundedCornerShape(L.listCorner.dp))
+        .background(colour.copy(alpha = L.listAlpha)).padding(start = 4.dp, end = 5.dp, top = 4.dp, bottom = 4.dp)) {
+        if (e.allDay) Box(Modifier.align(Alignment.CenterVertically).size(L.badge.dp).clip(CircleShape).background(colour),
+            contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.size((L.badge * 0.55f).dp)) { // own calendar glyph
+                val line = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx())
+                drawRoundRect(Color.White, cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()), style = line)
+                drawLine(Color.White, androidx.compose.ui.geometry.Offset(0f, size.height * 0.34f),
+                    androidx.compose.ui.geometry.Offset(size.width, size.height * 0.34f), line.width)
+            }
+        } else Box(Modifier.width(L.bar.dp).fillMaxHeight().clip(RoundedCornerShape(50)).background(colour))
+        Spacer(Modifier.width(4.dp))
+        BasicText(e.title, Modifier.weight(1f).align(if (e.allDay) Alignment.CenterVertically else Alignment.Top),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, style = style(L.listTitle, text, FontWeight.SemiBold))
+        Spacer(Modifier.width(6.dp))
+        if (e.allDay) BasicText(stringResource(R.string.widget_all_day_word), Modifier.align(Alignment.CenterVertically),
+            style = style(L.listTitle, text))
+        else if (e.start != 0L) Column(horizontalAlignment = Alignment.End) {
+            listOf(e.start, e.end).forEach { at -> BasicText(clock(e.local(at).toLocalTime(), is24), maxLines = 1, style = style(L.listTitle, text)) }
+        }
+    }
+}
+
+/** "3:30PM" with the half-day letters small, "15:30" on the 24-hour clock. */
+private fun clock(t: LocalTime, is24: Boolean) = androidx.compose.ui.text.buildAnnotatedString {
+    if (is24) append("%d:%02d".format(t.hour, t.minute))
+    else {
+        append("%d:%02d".format((t.hour + 11) % 12 + 1, t.minute))
+        pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = L.listHalf.sp))
+        append(if (t.hour < 12) "AM" else "PM")
     }
 }
 

@@ -8,6 +8,12 @@ import io.github.janhurn9400.liquidy.tuning.tunable
  */
 object Motion {
 
+    // M-ICON-CLOCK — the live Clock icon's second hand sweeps; drawn in steps small enough to look continuous at icon
+    // size (the tip moves about a pixel per step) so the screen is not redrawn every frame. [ESTIMATED]
+    const val CLOCK_ICON_STEP_MS = 100L
+    /** With battery saver on it ticks once a second, like the original in Low Power Mode (iOS 26.1). [SOURCED] 9to5Mac */
+    const val CLOCK_ICON_SAVER_STEP_MS = 1000L
+
     // M-NC-PINCH — pinch on the Lock Screen's notifications changes the layout once the fingers' distance has changed to
     // this share (or its inverse when spreading). [ESTIMATED]
     val ncPinch = tunable("M-NC-PINCH.ratio", "Pinch changes the layout from", "Motion", 0.75f, 0.4f, 0.95f, "×")

@@ -1055,3 +1055,20 @@ Source: a filmed iOS 27 walkthrough provided by the user. [MEASURED visually] th
 - Add New: Photos, Photo Shuffle, Image Playground (left out), Emoji, Color. Emoji wallpaper layouts follow the
   original's names (small / medium / large grid, rings, spiral); spacing and grounds are guesses. The picker is a
   fixed grid, not the emoji keyboard.
+
+## Live Clock and Calendar icons (T-ICON-LIVE, M-ICON-CLOCK)
+- Only these two app icons are live: the clock shows the time with a second hand, the calendar the weekday and date. [SOURCED] lmnt.me/blog/got-a-second.html
+- The second hand sweeps; in Low Power Mode it ticks once a second (iOS 26.1). [SOURCED] 9to5mac.com/2025/11/26/ios-26-1-makes-a-clever-and-subtle-clock-icon-animation-change. Here: battery saver.
+- App Library search results show the clock at 10:09:30. [SOURCED] lmnt.me (same page)
+- Clock face proportions: [MEASURED] on the "iOS 18 icons" pack's clock art, not on a real device. Calendar proportions, the Dark/Clear/Tinted versions and the live minis in closed folders: [ESTIMATED].
+- Please check on the iPhone: the clock face and calendar page in all four icon styles, and whether the clock moves inside a closed folder.
+
+## Silk wallpaper (video of iOS 27, 2026-12-26)
+
+Source: the same filmed walkthrough. Our own folds in that manner, no artwork from Apple.
+
+- [MEASURED visually] three styles swiped between (fixed night blue, changing with the time of day, any colour), the new
+  one coming in from the side (M-NC-VARIANT); the colour panel's layout and its 18 swatches (sampled); the slider goes
+  from light to dark; the tall clock stands behind the middle fold.
+- [ESTIMATED] the fold shapes and shading, the colours at other times of day than the afternoon, spring timings.
+- Not built: the free colour picker behind the ringed well (the well goes back to grey).
