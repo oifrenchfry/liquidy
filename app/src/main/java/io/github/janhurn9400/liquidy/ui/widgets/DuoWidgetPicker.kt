@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -344,7 +345,12 @@ private fun DetailSheet(
     val density = LocalDensity.current.density
     var textBottom by remember { mutableStateOf(0f) } // pt below the sheet edge
     // Button: 448 pt below the sheet edge (Duo), kept above the bottom edge on short displays
-    val buttonY = minOf(BUTTON_Y, screenH - top - BUTTON_H - BUTTON_BOTTOM)
+    // On a phone the button sits at the bottom of the screen and the preview gets the room above it (gallery recordings,
+    // youtube sedrLI2zuWI and A_TeCE68G4g); the fixed heights are the Duo's
+    val config = LocalConfiguration.current
+    val phone = config.screenWidthDp < SHEET_W && config.screenHeightDp > config.screenWidthDp * PHONE_SHAPE
+    val buttonY = if (phone) screenH - top - BUTTON_H - PHONE_BUTTON_BOTTOM else minOf(BUTTON_Y, screenH - top - BUTTON_H - BUTTON_BOTTOM)
+    val dotsY = if (phone) buttonY - (BUTTON_Y - DOTS_Y) else DOTS_Y
     Box(
         Modifier
             .offset { IntOffset((left * density).roundToInt(), ((top + (1f - appear.value) * (screenH - top)) * density + drag.value).roundToInt()) }
@@ -385,8 +391,8 @@ private fun DetailSheet(
         val hasLarge = entries.any { it.rows >= 4 }
         val nominal = if (hasLarge) small * LARGE_PAGER_GROW else small
         // a title or description that runs longer pushes the preview down, rather than lying under it
-        val pagerTop = maxOf(PREVIEW_CY - nominal / 2, textBottom + PREVIEW_GAP)
-        val pagerH = maxOf(PREVIEW_MIN, minOf(PREVIEW_CY + nominal / 2, buttonY - PREVIEW_BOTTOM) - pagerTop)
+        val pagerTop = if (phone) textBottom + PREVIEW_GAP else maxOf(PREVIEW_CY - nominal / 2, textBottom + PREVIEW_GAP)
+        val pagerH = maxOf(PREVIEW_MIN, (if (phone) dotsY - PREVIEW_GAP else minOf(PREVIEW_CY + nominal / 2, buttonY - PREVIEW_BOTTOM)) - pagerTop)
         HorizontalPager(
             state = pager,
             pageSize = PageSize.Fill,
@@ -405,7 +411,7 @@ private fun DetailSheet(
                     .graphicsLayer { alpha = if (PickerLaunch.added && i == pager.currentPage) 0f else 1f })
             }
         }
-        if (entries.size > 1) Row(Modifier.align(Alignment.TopCenter).padding(top = DOTS_Y.dp), horizontalArrangement = Arrangement.spacedBy((DOT_PITCH - DOT_D).dp)) {
+        if (entries.size > 1) Row(Modifier.align(Alignment.TopCenter).padding(top = dotsY.dp), horizontalArrangement = Arrangement.spacedBy((DOT_PITCH - DOT_D).dp)) {
             entries.indices.forEach { k ->
                 Box(Modifier.size(DOT_D.dp).clip(CircleShape).background(if (k == pager.currentPage) Color.Black else Color(0x4D000000)))
             }
@@ -489,6 +495,8 @@ private const val BUTTON_Y = 448f
 private const val BUTTON_H = 49f
 private const val BUTTON_SIDE = 24f
 private const val BUTTON_BOTTOM = 24f
+private const val PHONE_BUTTON_BOTTOM = 34f
+private const val PHONE_SHAPE = 1.7f    // height to width, from where a screen counts as a phone
 private const val DIM = 0.12f
 private val SHEET_BG = Color(0xFFF2F2F2)
 private const val FIELD_BLUR = 8f

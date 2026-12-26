@@ -1296,6 +1296,7 @@ object ContactsWidgetLayout {
     const val initials = 20f        // sp, like the other text sizes
     const val name = 12f
     const val hint = 13f
+    const val hintLarge = 18f
     const val columns = 4
     const val columnsLarge = 3
     const val rowsLarge = 2
