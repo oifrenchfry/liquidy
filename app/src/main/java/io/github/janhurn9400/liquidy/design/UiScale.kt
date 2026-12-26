@@ -42,22 +42,28 @@ object UiScale {
     private const val LARGEST_PHONE_W_PT = 440f
     private const val LARGEST_PHONE_H_PT = 956f
     private const val TABLET_WIDTH_PT = 600f
+    /** Large screens: a window flatter than this can't hold the six rows and the dock at full size [ESTIMATED]. */
+    private const val MIN_FULL_SIZE_HEIGHT_PT = 780f
 
     fun compute(duo: Boolean, widthPx: Int, heightPx: Int, density: Float): Float {
         if (widthPx <= 0 || heightPx <= 0) return 1f
         if (!duo) {
-            val f = minOf(minOf(widthPx, heightPx) / density / PHONE_WIDTH_PT, maxOf(widthPx, heightPx) / density / PHONE_HEIGHT_PT)
+            val short = minOf(widthPx, heightPx) / density
+            // Large screen with Duo style off, window too flat for the phone layout (unfolded foldable in landscape
+            // ≈ 841 × 701 dp): the search pill lay over the last row
+            val tall = heightPx / density
+            if (short >= TABLET_WIDTH_PT && tall < MIN_FULL_SIZE_HEIGHT_PT) return (tall / PHONE_HEIGHT_PT).coerceAtLeast(MIN_FACTOR)
+            val f = minOf(short / PHONE_WIDTH_PT, maxOf(widthPx, heightPx) / density / PHONE_HEIGHT_PT)
             if (f < 1f - SAME_SIZE_TOLERANCE) return f.coerceAtLeast(MIN_FACTOR)
             // A phone reporting more points than the original's largest model (a small "Display size", e.g. 512 × 1142 dp
             // on a Pixel 9 Pro): icons and dock would look tiny with a wide empty band, so scale up to that model's size.
-            val short = minOf(widthPx, heightPx) / density
             if (short >= TABLET_WIDTH_PT) return 1f
             val big = minOf(short / LARGEST_PHONE_W_PT, maxOf(widthPx, heightPx) / density / LARGEST_PHONE_H_PT)
             return if (big <= 1f + SAME_SIZE_TOLERANCE) 1f else big.coerceAtMost(MAX_FACTOR)
         }
-        val landscape = widthPx > heightPx
-        val f = minOf(widthPx / density / (if (landscape) DUO_WIDTH_PT else DUO_FOLDED_WIDTH_PT),
-            heightPx / density / (if (landscape) DUO_HEIGHT_PT else DUO_FOLDED_HEIGHT_PT))
+        val unfolded = io.github.janhurn9400.liquidy.data.FoldableStyle.isWide(widthPx.toFloat(), heightPx.toFloat())
+        val f = minOf(widthPx / density / (if (unfolded) DUO_WIDTH_PT else DUO_FOLDED_WIDTH_PT),
+            heightPx / density / (if (unfolded) DUO_HEIGHT_PT else DUO_FOLDED_HEIGHT_PT))
         // The Duo itself and almost equally sized displays: unchanged
         return if (kotlin.math.abs(f - 1f) < SAME_SIZE_TOLERANCE) 1f else f.coerceIn(MIN_FACTOR, MAX_FACTOR)
     }

@@ -136,7 +136,9 @@ fun HomeScreen(
     fun libEnabledNow() = !model.editing || model.leavingLibrary
     // Today view on the left (not in edit mode — there page −1 would not be a valid drag target)
     // Today view reachable in edit mode too — just not while dragging icons (page −1 is not a drop target)
-    val screenIsWide = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+    val screenIsWide = androidx.compose.ui.platform.LocalConfiguration.current.let {
+        io.github.janhurn9400.liquidy.data.FoldableStyle.isWide(it.screenWidthDp.toFloat(), it.screenHeightDp.toFloat())
+    }
     pager.firstPage = if (model.drag != null) 0 else -1
     val endless = Tweaks.endlessPages && !io.github.janhurn9400.liquidy.data.FoldableStyle.duoStyle && !model.editing && model.drag == null
     LaunchedEffect(endless) { pager.setLoop(endless) }
