@@ -362,7 +362,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     LinkRow(stringResource(R.string.live_wallpaper)) { openSub(SubPage.LiveWallpapers) }
                     Divider()
                     // Align Glass: only for a readable still wallpaper (a live wallpaper can't be refracted anyway)
-                    if (io.github.janhurn9400.liquidy.glass.SystemWallpaper.canRead()) {
+                    if (io.github.janhurn9400.liquidy.glass.SystemWallpaper.canRead() && !io.github.janhurn9400.liquidy.glass.SystemWallpaper.isLive) {
                         LinkRow(stringResource(R.string.glass_align_title)) { model.closeSettings(); io.github.janhurn9400.liquidy.glass.GlassAlign.open = true }
                         Divider()
                     }

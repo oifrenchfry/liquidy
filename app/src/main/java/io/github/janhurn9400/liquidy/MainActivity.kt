@@ -457,7 +457,10 @@ class MainActivity : ComponentActivity() {
                     onFinish = { io.github.janhurn9400.liquidy.ui.welcome.WelcomeStore.markDone(this@MainActivity); showWelcome = false },
                 ) } }
                 // Manual glass alignment (setup / Settings › Appearance): uncorrected copy as the preview's base
-                if (aligning) {
+                // nothing to line up over a live wallpaper (see GlassAlign.isAligned); closing lets the setup go on
+                if (aligning && io.github.janhurn9400.liquidy.glass.SystemWallpaper.isLive) {
+                    androidx.compose.runtime.LaunchedEffect(Unit) { io.github.janhurn9400.liquidy.glass.GlassAlign.open = false }
+                } else if (aligning) {
                     val alignBase by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, systemWallpaperId, w, h) {
                         value = io.github.janhurn9400.liquidy.glass.SystemWallpaper.read(this@MainActivity, w, h)
                     }

@@ -88,7 +88,8 @@ A live wallpaper's pixels can't be read, and re-uploading video frames for every
 whole home screen. So over a live wallpaper glass and blur get an empty picture: glass keeps tint and rim and is clear,
 the real wallpaper moves behind the window, and Android's window blur still blurs it. Opaque surfaces (Notification
 Center, Control Center backdrop, previews, blur while Android's window blur is off) use a still: for Liquidy's own video
-wallpaper (data/VideoWallpaper) the first frame. Aligning glass by hand (GlassAlign) opts back into refracting a still.
+wallpaper (data/VideoWallpaper) the first frame. Align Glass (GlassAlign) is not offered over a live wallpaper: Android only hands
+out the still picture underneath it, not what is on screen.
 Our own video is the exception: glass/MovingWallpaper copies the wallpaper surface (PixelCopy, small, 12 per second,
 Both copies are drawn 1:1: Android zooms only wallpaper services that ask for it (`shouldZoomOutWallpaper`, hidden,
 false by default in AOSP; the system's still-picture wallpaper does, ours cannot). Applying that 1.1× anyway put the glass
