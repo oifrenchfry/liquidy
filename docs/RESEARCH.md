@@ -1070,5 +1070,10 @@ Source: the same filmed walkthrough. Our own folds in that manner, no artwork fr
 - [MEASURED visually] three styles swiped between (fixed night blue, changing with the time of day, any colour), the new
   one coming in from the side (M-NC-VARIANT); the colour panel's layout and its 18 swatches (sampled); the slider goes
   from light to dark; the tall clock stands behind the middle fold.
+- The folds are our own composition: translucent sheets gathered beyond the right edge, thin edges that fade along
+  their length, two neighbouring hues, dithered. Worked out once per size, then recoloured by table lookup.
 - [ESTIMATED] the fold shapes and shading, the colours at other times of day than the afternoon, spring timings.
 - Not built: the free colour picker behind the ringed well (the well goes back to grey).
+
+Added 2026-12-26 from two pictures the user sent: Silk has a Dark and a Light style in their colourways
+[MEASURED visually], and a second built-in "Dunes" (light and dark), our own drawing [ESTIMATED].

@@ -522,7 +522,7 @@ fun NotificationCenter(
     // the Silk wallpaper's front folds are drawn, not found: they stand in front of the clock without a cut-out
     val silkFront = if (lockId != SilkWallpaper.ID || !io.github.janhurn9400.liquidy.data.LockStyle.depth || io.github.janhurn9400.liquidy.data.LockStyle.compact) null
         else remember(lockWall) {
-            SilkWallpaper.bitmap(SilkWallpaper.ramp(lockVariant, crop.silkColour, crop.silkLevel,
+            SilkWallpaper.bitmap(SilkWallpaper.look(lockVariant, crop.silkColour, crop.silkLevel,
                 java.time.LocalTime.now().let { it.hour * 60 + it.minute }), screenW.toInt(), screenH.toInt(), front = true).asImageBitmap()
         }
     @Suppress("NAME_SHADOWING") val wallpaper = lockWall ?: wallpaper
