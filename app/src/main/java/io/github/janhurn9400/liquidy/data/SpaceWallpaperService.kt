@@ -31,6 +31,13 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         private val paint = Paint()
         private var picture: SpaceScene.Picture? = null
         @Volatile private var play = false
+        private var width = 0
+        private var height = 0
+        /** What the glass copies (glass/MovingWallpaper): this engine's surface while it is on screen. Main thread. */
+        private val source = source@{
+            if (isPreview || width == 0 || !isVisible || !surfaceHolder.surface.isValid) return@source null
+            VideoWallpaper.FrameSource(surfaceHolder.surface, width, height, play)
+        }
         private val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
@@ -52,6 +59,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
             SpaceCamera.load(this@SpaceWallpaperService)
+            frameSources[source] = sky
             registerReceiver(receiver, IntentFilter().apply {
                 addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
                 addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
@@ -60,11 +68,13 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
+            this.width = width; this.height = height
             handler.post { picture = null }
             update()
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            width = 0
             stop()
             // wait until a frame in flight is done: the surface goes away when this returns
             val done = java.util.concurrent.CountDownLatch(1)
@@ -79,6 +89,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         }
 
         override fun onDestroy() {
+            frameSources.remove(source)
             stop()
             runCatching { unregisterReceiver(receiver) }
             thread.quitSafely()
@@ -138,6 +149,11 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
 
         /** Engines on screen, of all of them: the clock runs while there is one. Main thread only. */
         private val moving = HashSet<Engine>()
+
+        private val frameSources = LinkedHashMap<() -> VideoWallpaper.FrameSource?, SpaceScene.Sky>()
+
+        /** The surface a visible wallpaper of [sky] is drawing on. Main thread only. */
+        internal fun frameSource(sky: SpaceScene.Sky) = frameSources.entries.firstNotNullOfOrNull { if (it.value == sky) it.key() else null }
     }
 }
 

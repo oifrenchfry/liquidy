@@ -38,9 +38,8 @@ import kotlin.math.sqrt
  *    Saturn, Uranus and Neptune are painted), [Sky.Planets] shows all eight at their true sizes. These go beyond the
  *    original, which has no wallpapers of single planets.
  *
- * One AGSL picture, used twice: the wallpaper service draws it, and the glass samples the very same function, so it
- * bends exactly what is behind it without reading any pixels. Both take the time from [seconds], which only advances
- * while the wallpaper plays.
+ * One AGSL picture: the wallpaper service draws it, and the glass bends copies of what it drew (MovingWallpaper).
+ * The time comes from [seconds], which only advances while the wallpaper plays.
  */
 object SpaceScene {
     enum class Sky { Earth, Moon, Solar, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, Planets }
@@ -128,7 +127,7 @@ object SpaceScene {
     private fun map(context: Context, name: String): Bitmap =
         pictures[name] ?: load(context, name, Bitmap.Config.ARGB_8888).also { pictures[name] = it }
 
-    /** A drawing instance; each user (service, glass, still) has its own, as uniforms are per instance. */
+    /** A drawing instance; each user (service, still) has its own, as uniforms are per instance. */
     class Picture internal constructor(private val context: Context, private val sky: Sky, private val width: Int, private val height: Int) {
         private val look = looks[sky]
         val shader = RuntimeShader(when (sky) {
