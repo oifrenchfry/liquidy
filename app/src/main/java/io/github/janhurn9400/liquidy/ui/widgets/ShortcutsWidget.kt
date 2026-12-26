@@ -29,8 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -79,20 +77,48 @@ internal fun isBlank(icon: android.graphics.Bitmap): Boolean {
     return true
 }
 
-/** A grey, mostly dark picture (ARGB pixels): a black symbol that would vanish on a dark or glass tile. */
-internal fun isDarkGlyph(pixels: IntArray): Boolean {
-    var seen = 0; var light = 0L
+/**
+ * The tiles carry plain white symbols. A grey picture (ARGB pixels, [w] wide) is turned into one: a symbol on nothing is
+ * painted white, a symbol on a disc or plate of its own (black, white or grey) loses the plate, and the symbol is cut to
+ * size. null for a coloured picture, which stays as it is.
+ */
+internal fun whiteGlyph(pixels: IntArray, w: Int): Pair<IntArray, Int>? {
+    val h = pixels.size / w
+    val tones = IntArray(256)
+    var seen = 0; var coloured = 0
     for (p in pixels) {
         if (p ushr 24 < 128) continue
         val r = p shr 16 and 255; val g = p shr 8 and 255; val b = p and 255
-        if (maxOf(r, g, b) - minOf(r, g, b) > 24) return false
-        seen++; light += (r + g + b) / 3
+        seen++
+        if (maxOf(r, g, b) - minOf(r, g, b) > 32) coloured++ else tones[(r + g + b) / 3]++
     }
-    return seen > 0 && light / seen < 90
+    if (seen == 0 || coloured > seen / 50) return null
+    // a plate fills most of its square, a symbol alone does not; the plate's tone is the commonest one
+    val plate = if (seen > pixels.size * 0.65) tones.indices.maxBy { tones[it] } else null
+    fun lum(p: Int) = ((p shr 16 and 255) + (p shr 8 and 255) + (p and 255)) / 3
+    var strongest = 1
+    if (plate != null) for (p in pixels) if (p ushr 24 >= 128) strongest = maxOf(strongest, kotlin.math.abs(lum(p) - plate))
+    val alpha = IntArray(pixels.size) {
+        val a = pixels[it] ushr 24
+        if (plate == null) a else a * minOf(strongest, kotlin.math.abs(lum(pixels[it]) - plate)) / strongest
+    }
+    fun white(x: Int, y: Int) = if (x in 0 until w && y in 0 until h) (alpha[y * w + x] shl 24) or 0xFFFFFF else 0x00FFFFFF
+    if (plate == null) return IntArray(pixels.size) { white(it % w, it / w) } to w
+    var left = w; var top = h; var right = -1; var bottom = -1
+    for (y in 0 until h) for (x in 0 until w) if (alpha[y * w + x] > 64) {
+        left = minOf(left, x); right = maxOf(right, x); top = minOf(top, y); bottom = maxOf(bottom, y)
+    }
+    if (right < 0) return null
+    val side = maxOf(right - left, bottom - top) * 6 / 5 + 1
+    val x0 = (left + right - side) / 2; val y0 = (top + bottom - side) / 2
+    return IntArray(side * side) { white(x0 + it % side, y0 + it / side) } to side
 }
 
-private val invert = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
-    -1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)))
+private fun whitened(icon: ImageBitmap): ImageBitmap {
+    val pixels = IntArray(icon.width * icon.height).also { icon.readPixels(it) }
+    val (out, side) = whiteGlyph(pixels, icon.width) ?: return icon
+    return android.graphics.Bitmap.createBitmap(out, side, out.size / side, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+}
 
 /** null = not the default home app, so Android does not hand out other apps' shortcuts. */
 private fun loadTiles(context: Context, count: Int): List<ShortcutTile>? {
@@ -161,9 +187,8 @@ internal fun ShortcutGrid(tiles: List<ShortcutTile>?, columns: Int, lines: Int, 
                             Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(L.corner.dp))
                                 .background(Brush.verticalGradient(listOf(colours.first, colours.second))).widgetTap(tile.open).padding(L.tilePad.dp)) {
                                 tile.icon?.let { icon ->
-                                    // the other symbols on these tiles are white: a black one is turned round
-                                    val dark = remember(icon) { IntArray(icon.width * icon.height).also { icon.readPixels(it) }.let(::isDarkGlyph) }
-                                    Image(icon, null, Modifier.size(L.icon.dp).clip(CircleShape), colorFilter = if (dark) invert else null)
+                                    val symbol = remember(icon) { whitened(icon) }
+                                    Image(symbol, null, Modifier.size(L.icon.dp).clip(CircleShape))
                                 }
                                 BasicText(tile.label, Modifier.align(Alignment.BottomStart),
                                     style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = L.textSize.sp, color = Color.White),

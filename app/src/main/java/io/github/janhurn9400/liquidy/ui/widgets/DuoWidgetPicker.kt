@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -336,6 +337,7 @@ private fun DetailSheet(
     val e = entries[pager.currentPage.coerceIn(0, entries.lastIndex)]
     val accent = addColour(e.iosType)
     val density = LocalDensity.current.density
+    var textBottom by remember { mutableStateOf(0f) } // pt below the sheet edge
     // Button: 448 pt below the sheet edge (Duo), kept above the bottom edge on short displays
     val buttonY = minOf(BUTTON_Y, screenH - top - BUTTON_H - BUTTON_BOTTOM)
     Box(
@@ -364,7 +366,7 @@ private fun DetailSheet(
         }
         // the preview below sits at a measured height: the headline keeps the drawn size
         io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
-            Column(Modifier.fillMaxWidth().padding(top = TITLE_Y.dp, start = SIDE.dp, end = SIDE.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().onSizeChanged { textBottom = it.height / density }.padding(top = TITLE_Y.dp, start = SIDE.dp, end = SIDE.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 BasicText(e.subtitle, maxLines = 2, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black, textAlign = TextAlign.Center))
                 Spacer(Modifier.height(6.dp))
                 // Android widgets have one text only: not the same line twice
@@ -376,12 +378,15 @@ private fun DetailSheet(
         val small = DesignTokens.widgetSmall.value
         // With a large size in the carousel it gets taller; the large widget is shown shrunk at its real aspect ratio
         val hasLarge = entries.any { it.rows >= 4 }
-        val pagerH = if (hasLarge) small * LARGE_PAGER_GROW else small
+        val nominal = if (hasLarge) small * LARGE_PAGER_GROW else small
+        // a title or description that runs longer pushes the preview down, rather than lying under it
+        val pagerTop = maxOf(PREVIEW_CY - nominal / 2, textBottom + PREVIEW_GAP)
+        val pagerH = maxOf(PREVIEW_MIN, minOf(PREVIEW_CY + nominal / 2, buttonY - PREVIEW_BOTTOM) - pagerTop)
         HorizontalPager(
             state = pager,
             pageSize = PageSize.Fill,
             contentPadding = PaddingValues(horizontal = PAGER_PEEK.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = (PREVIEW_CY - pagerH / 2).dp).height(pagerH.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = pagerTop.dp).height(pagerH.dp),
         ) { i ->
             val pe = entries[i]
             val wide = DesignTokens.widgetWide.value
@@ -464,6 +469,9 @@ private const val HEAD_ICON = 29f
 private const val CLOSE_RIGHT = 32f
 private const val TITLE_Y = 92f
 private const val PREVIEW_CY = 295f
+private const val PREVIEW_GAP = 10f      // at least this far below the text
+private const val PREVIEW_BOTTOM = 30f   // and above the button (dots in between)
+private const val PREVIEW_MIN = 80f
 private const val LARGE_PAGER_GROW = 1.45f
 private const val XL_ASPECT = 550f / 334f // [SOURCED] foldable simulator, extra large portrait 334 × 550 pt
 private const val LARGE_ASPECT = 830f / 796f // iPhone large [MEASURED docs/reference/widgets/03]
