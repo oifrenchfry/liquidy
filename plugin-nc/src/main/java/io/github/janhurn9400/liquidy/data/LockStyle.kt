@@ -210,6 +210,7 @@ object LockStyle {
 
     fun load(c: Context) {
         io.github.janhurn9400.liquidy.ui.notifications.ClockFaces.load(c)
+        io.github.janhurn9400.liquidy.ui.notifications.DuneWallpaper.load(c)
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if ((c.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) debugTime = p.getString("debugTime", null)
         val arr = p.getString("faces", null)?.let { runCatching { org.json.JSONArray(it) }.getOrNull() }

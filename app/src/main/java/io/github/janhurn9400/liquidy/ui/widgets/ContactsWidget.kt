@@ -78,7 +78,7 @@ internal fun ContactsContent(people: List<Person>?, cols: Int, rows: Int, modifi
     Box(modifier.background(widgetBackground(L.background)).padding(if (buttons) 0.dp else L.pad.dp), contentAlignment = Alignment.Center) {
         if (people.isNullOrEmpty()) {
             BasicText(stringResource(if (people == null) R.string.widget_contacts_permission else R.string.widget_contacts_empty),
-                style = style(L.hint, L.grey))
+                style = style(if (rows >= 4) L.hintLarge else L.hint, L.grey))
             return@Box
         }
         // sizes and counts off the widget gallery and the small widget on the Home Screen (Foxtecc, How to Add Contact
