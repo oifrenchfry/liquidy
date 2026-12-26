@@ -48,12 +48,9 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
                 update()
             }
         }
-        private var drawn = 0L
         private val frame = object : Runnable {
             override fun run() {
-                val now = android.os.SystemClock.uptimeMillis()
-                // out of the launcher's way while it animates; never the zoom on unlock, nor a preview
-                if (picture == null || isPreview || !play || SpaceCamera.flying || !LauncherBusy.holds(now, drawn)) { drawn = now; draw() }
+                draw()
                 // smooth while the camera flies (a second or so), then back to the slow pace
                 if (play) handler.postDelayed(this, if (SpaceCamera.flying) FLIGHT_FRAME_MS else (1000 / Motion.spaceFps.value).toLong())
             }
