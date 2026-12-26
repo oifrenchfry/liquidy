@@ -30,7 +30,23 @@ class ShortcutGlyphTest {
         }
     }
 
+    @Test fun aSmallDiscInsideTheSquareIsStillAPlate() {
+        fun small(x: Int, y: Int) = (x - 9.5) * (x - 9.5) + (y - 9.5) * (y - 9.5) <= 49
+        fun plus(x: Int, y: Int) = (x in 9..10 && y in 6..13) || (y in 9..10 && x in 6..13)
+        for (symbol in listOf(true, false)) {
+            val (out, side) = whiteGlyph(picture { x, y -> if (plus(x, y)) 0xFFDADCE0.toInt() else if (small(x, y)) -1 else 0 }, w, symbol)!!
+            assertEquals(0xFFFFFFFF.toInt(), out[side / 2 * side + side / 2])
+            assertTrue(out.count { it ushr 24 > 200 } < side * side / 2) // the plus, not the disc
+        }
+    }
+
+    @Test fun aSeeThroughSymbolComesOutSolid() {
+        val (out, side) = whiteGlyph(picture { x, y -> if (x in 5..14 && y in 9..10) 0x66808080 else 0 }, w)!!
+        assertEquals(0xFFFFFFFF.toInt(), out[side / 2 * side + side / 2])
+    }
+
     @Test fun colouredPicturesStay() {
-        assertNull(whiteGlyph(picture { x, y -> if (disc(x, y)) 0xFF007AFF.toInt() else 0 }, w))
+        val colours = intArrayOf(0xFFEA4335.toInt(), 0xFF34A853.toInt(), 0xFF4285F4.toInt(), 0xFFFBBC05.toInt())
+        assertNull(whiteGlyph(picture { x, y -> if (disc(x, y)) colours[(x / 10) + 2 * (y / 10)] else 0 }, w))
     }
 }
