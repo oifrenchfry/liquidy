@@ -7,11 +7,13 @@ import android.graphics.Matrix
 import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.PixelCopy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.setValue
+import io.github.janhurn9400.liquidy.data.LauncherBusy
 import io.github.janhurn9400.liquidy.data.SpaceWallpaperService
 import io.github.janhurn9400.liquidy.data.VideoWallpaper
 import io.github.janhurn9400.liquidy.motion.Motion
@@ -45,24 +47,28 @@ object MovingWallpaper {
 
     /** The same for the space wallpapers, at their own pace. */
     suspend fun runSpace(context: Context, sky: SpaceScene.Sky, screenW: Int, screenH: Int) =
-        copy(context, screenW, screenH, max(screenW, screenH) / SPACE_DOWNSCALE, { SpaceWallpaperService.frameSource(sky) }) {
+        // no new copy while the wallpaper holds still for an animation (LauncherBusy)
+        copy(context, screenW, screenH, max(screenW, screenH) / SPACE_DOWNSCALE, { SpaceWallpaperService.frameSource(sky) },
+            holds = { drawn -> !SpaceCamera.flying && LauncherBusy.holds(SystemClock.uptimeMillis(), drawn) }) {
             if (SpaceCamera.flying) FLIGHT_FRAME_MS else (1000 / Motion.spaceFps.value).toLong()
         }
 
     // Unlike the still-picture wallpaper, Android doesn't zoom a live wallpaper's surface: it only does for services that
     // ask for it (WallpaperService.Engine.shouldZoomOutWallpaper, hidden, false by default), so the copy is drawn 1:1.
     private suspend fun copy(context: Context, screenW: Int, screenH: Int, longSide: Int,
-                             frameSource: () -> VideoWallpaper.FrameSource?, pause: () -> Long) {
+                             frameSource: () -> VideoWallpaper.FrameSource?, holds: (Long) -> Boolean = { false }, pause: () -> Long) {
         val handler = Handler(Looper.getMainLooper())
         // two, so the one on screen is never written to
         val buffers = arrayOfNulls<Pair<Bitmap, BitmapShader>>(2)
         var next = 0
         var busy = false
         var wasPlaying = false
+        var copied = 0L
         while (true) {
             val source = frameSource()
             // a paused wallpaper needs one copy only, plus the one it stopped on
-            if (!busy && source != null && (source.playing || wasPlaying || !available)) {
+            if (!busy && source != null && (source.playing || wasPlaying || !available) && !(available && holds(copied))) {
+                copied = SystemClock.uptimeMillis()
                 wasPlaying = source.playing
                 val scale = longSide.toFloat() / max(source.width, source.height)
                 val w = (source.width * scale).roundToInt().coerceAtLeast(1)
