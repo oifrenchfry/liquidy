@@ -44,6 +44,9 @@ object LockStyle {
     var cropZoom by mutableFloatStateOf(1f)
     var cropX by mutableFloatStateOf(0f)
     var cropY by mutableFloatStateOf(0f)
+    /** The Silk wallpaper's "Colour" style: the chosen colour (0 = neutral grey) and its brightness slider, 0 light … 1 dark. */
+    var silkColour by mutableIntStateOf(0)
+    var silkLevel by mutableFloatStateOf(0.5f)
     /** Depth Effect: the photo's subject stands in front of the clock. */
     var depth by mutableStateOf(true)
     /** This Lock Screen is linked to the Focus: it shows while Do Not Disturb is on. */
@@ -80,12 +83,14 @@ object LockStyle {
                    val height: Float = 1f, val widgetsLow: Boolean = false, val compact: Boolean = false,
                    val focus: String = "", val depth: Boolean = true,
                    val numerals: String = "latn", val extend: Boolean = false,
-                   val cropZoom: Float = 1f, val cropX: Float = 0f, val cropY: Float = 0f) {
+                   val cropZoom: Float = 1f, val cropX: Float = 0f, val cropY: Float = 0f,
+                   val silkColour: Int = 0, val silkLevel: Float = 0.5f) {
         fun toJson() = org.json.JSONObject().put("face", font).put("weight", weight.toDouble()).put("colour", colour)
             .put("tone", tone.toDouble()).put("solid", solid).put("widgets", widgets.joinToString(",")).put("left", left)
             .put("right", right).put("wallpaper", wallpaper).put("variant", variant).put("height", height.toDouble()).put("widgetsLow", widgetsLow)
             .put("compact", compact).put("focusId", focus).put("depth", depth).put("numerals", numerals).put("extend", extend)
             .put("cropZoom", cropZoom.toDouble()).put("cropX", cropX.toDouble()).put("cropY", cropY.toDouble())
+            .put("silkColour", silkColour).put("silkLevel", silkLevel.toDouble())
         companion object {
             fun fromJson(o: org.json.JSONObject) = Snapshot(if (o.has("face")) o.optInt("face").coerceIn(0, FONTS - 1) else oldFace(o.optInt("font")), o.optDouble("weight", 0.5).toFloat(),
                 o.optInt("colour").coerceIn(0, PALETTE.lastIndex), o.optDouble("tone", 0.6).toFloat(), o.optBoolean("solid"),
@@ -94,19 +99,21 @@ object LockStyle {
                 // faces before 0.12.3 always had their widgets at the bottom
                 o.optBoolean("widgetsLow", true), o.optBoolean("compact"), o.optString("focusId", if (o.optBoolean("focus")) Focus.Dnd.id else ""), o.optBoolean("depth", true),
                 o.optString("numerals", "latn"), o.optBoolean("extend"),
-                o.optDouble("cropZoom", 1.0).toFloat(), o.optDouble("cropX", 0.0).toFloat(), o.optDouble("cropY", 0.0).toFloat())
+                o.optDouble("cropZoom", 1.0).toFloat(), o.optDouble("cropX", 0.0).toFloat(), o.optDouble("cropY", 0.0).toFloat(),
+                o.optInt("silkColour"), o.optDouble("silkLevel", 0.5).toFloat())
             /** A fresh face with the default look on [wallpaper]. */
             fun fresh(wallpaper: String, variant: Int = 0) = Snapshot(0, DEFAULT_WEIGHT, 0, 0.6f, false, emptyList(), "torch", "camera", wallpaper, variant)
         }
     }
 
     fun snapshot() = Snapshot(font, weight, colour, tone, solid, widgets, left, right, wallpaper, variant, height, widgetsLow, compact, focus, depth, numerals, extend,
-        cropZoom, cropX, cropY)
+        cropZoom, cropX, cropY, silkColour, silkLevel)
     fun restore(s: Snapshot) {
         font = s.font; weight = s.weight; colour = s.colour; tone = s.tone; solid = s.solid
         widgets = s.widgets; left = s.left; right = s.right; wallpaper = s.wallpaper; variant = s.variant; height = s.height
         widgetsLow = s.widgetsLow; compact = s.compact; focus = s.focus; depth = s.depth; numerals = s.numerals; extend = s.extend
         cropZoom = s.cropZoom; cropX = s.cropX; cropY = s.cropY
+        silkColour = s.silkColour; silkLevel = s.silkLevel
     }
 
     private fun commitCurrent() {
@@ -162,7 +169,8 @@ object LockStyle {
     }
 
     private fun Snapshot.with(focus: String) = Snapshot(font, weight, colour, tone, solid, widgets, left, right, wallpaper,
-        variant, height, widgetsLow, compact, focus, depth, numerals, extend, cropZoom, cropX, cropY)
+        variant, height, widgetsLow, compact, focus, depth, numerals, extend, cropZoom, cropX, cropY,
+        silkColour, silkLevel)
 
     /** A Focus went on or off: show its Lock Screen, and afterwards the one that was there before. */
     fun applyFocus(c: Context, on: Focus?) {

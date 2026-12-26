@@ -246,7 +246,9 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
     val context = LocalContext.current
     // Cancel / Done / boxes fade in where they are (M-NC-CHROME); a new face: a sideways swipe changes the variant
     val variants = LockWallpapers.variants(LockStyle.wallpaper)
-    if (model.extendStage > 0) { ExtendPrompt(model); return }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // the Silk wallpaper's colour panel: the editor steps back behind it (video, 13 s)
+    val colouring = model.sheet == "silk"
     val photo = LockStyle.wallpaper.startsWith("photo:") || LockStyle.wallpaper.startsWith(LockWallpapers.SHUFFLE)
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = model.editFade.value }.pointerInput(photo && !LockStyle.extend) {
         if (!photo || LockStyle.extend) return@pointerInput
@@ -270,25 +272,41 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
         // like the original (50 s): also when editing an existing face, not only a new one
         if (variants.isEmpty()) return@pointerInput
         var acc = 0f
-        detectHorizontalDragGestures(onDragStart = { acc = 0f }, onDragEnd = {
-            val step = if (acc < -VARIANT_SWIPE * density) 1 else if (acc > VARIANT_SWIPE * density) -1 else 0
-            if (step != 0) LockStyle.variant = (LockStyle.variant + step).coerceIn(0, variants.lastIndex)
-        }) { c, dx -> c.consume(); acc += dx }
+        val velocity = androidx.compose.ui.input.pointer.util.VelocityTracker()
+        fun release() {
+            val v = velocity.calculateVelocity().x / size.width
+            val at = model.variantDrag.value
+            // on past a third of the way, or with a flick
+            val step = if (at < 0 && (at < -0.33f || v < -1f)) 1 else if (at > 0 && (at > 0.33f || v > 1f)) -1 else 0
+            val to = if (LockStyle.variant + step in variants.indices) step else 0
+            scope.launch {
+                model.variantDrag.animateTo(-to.toFloat(), io.github.janhurn9400.liquidy.motion.Motion.ncVariant.spec(visibilityThreshold = 0.001f), v)
+                if (to != 0) LockStyle.variant += to
+                model.variantDrag.snapTo(0f)
+            }
+        }
+        detectHorizontalDragGestures(onDragStart = { acc = model.variantDrag.value * size.width; velocity.resetTracking() },
+            onDragEnd = { release() }, onDragCancel = { release() }) { c, dx ->
+            c.consume(); acc += dx; velocity.addPosition(c.uptimeMillis, c.position)
+            val at = (acc / size.width).coerceIn(-1f, 1f)
+            val there = at == 0f || LockStyle.variant - kotlin.math.sign(at).toInt() in variants.indices
+            scope.launch { model.variantDrag.snapTo(if (there) at else 0f) }
+        }
     }) {
         val y = (NcLayout.editTopBtnY.value - 17f).dp
         // a new face from Add New: Cancel / Add (lock-wallpaper-editor 19.0 s); otherwise Cancel / Done
-        GlassCapsule("Cancel", Modifier.padding(start = 20.dp).offset(y = y)) { if (model.adding) model.cancelNewFace() else model.finishEdit(false, context) }
-        GlassCapsule(if (model.adding) "Add" else "Done", Modifier.align(Alignment.TopEnd).padding(end = 20.dp).offset(y = y)) {
+        GlassCapsule("Cancel", Modifier.padding(start = 20.dp).offset(y = y).graphicsLayer { alpha = if (colouring) DIMMED else 1f }) { if (model.adding) model.cancelNewFace() else model.finishEdit(false, context) }
+        GlassCapsule(if (model.adding) "Add" else "Done", Modifier.align(Alignment.TopEnd).padding(end = 20.dp).offset(y = y).graphicsLayer { alpha = if (colouring) DIMMED else 1f }) {
             if (model.adding) model.confirmAdd() else model.finishEdit(true, context)
         }
         // the date gets its own box (20.2 s)
-        Box(Modifier.padding(horizontal = NcLayout.editBoxSide.value.dp + 4.dp).offset(y = NcLayout.dateBoxTop.value.dp).fillMaxWidth()
+        if (!colouring) Box(Modifier.padding(horizontal = NcLayout.editBoxSide.value.dp + 4.dp).offset(y = NcLayout.dateBoxTop.value.dp).fillMaxWidth()
             .height(NcLayout.dateBoxH.value.dp).border(1.5.dp, Color.White.copy(alpha = BOX_LINE), CircleShape)
             .then(if (LockStyle.compact) Modifier.tap { model.sheet = "font" } else Modifier)) // compact: the time sits in here
         // clock box
         val side = NcLayout.editBoxSide.value.dp
         val clockBoxTop = NcLayout.dateBoxTop.value + NcLayout.dateBoxH.value + 8f
-        if (!LockStyle.compact) Box(Modifier.padding(horizontal = side).offset(y = clockBoxTop.dp).fillMaxWidth()
+        if (!LockStyle.compact && !colouring) Box(Modifier.padding(horizontal = side).offset(y = clockBoxTop.dp).fillMaxWidth()
             .height((clockBottomPt + EDIT_BOX_PAD - clockBoxTop).dp)
             .border(1.5.dp, Color.White.copy(alpha = BOX_LINE), RoundedCornerShape(EDIT_BOX_CORNER.dp))
             .tap { model.sheet = "font" }) {
@@ -309,7 +327,7 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
             })
         }
         // widget box (when empty: "+ ADD WIDGETS"; with widgets the row itself shows − badges and taps open the sheet too)
-        if (LockStyle.widgets.isEmpty()) {
+        if (LockStyle.widgets.isEmpty() && !colouring) {
             // on the buttons' line the empty box stays between them
             val boxSide = if (lowBesideButtons && LockStyle.widgetsLow)
                 (NcLayout.buttonX.value + NcLayout.button.value / 2 + CLOCK_WIDGET_GAP).dp else side
@@ -323,8 +341,10 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
         }
         if (LockStyle.wallpaper.startsWith("photo:") || LockStyle.wallpaper.startsWith(LockWallpapers.SHUFFLE)) {
             // where the original has it (332, 710 pt on 402 × 874); above the widgets when they sit at the bottom
-            WallpaperOptions(bottomRowTop = if (LockStyle.widgetsLow) lowSlotPt else null,
-                onExtend = { if (LockStyle.extend) LockStyle.extend = false else model.extendStage = 1 })
+            WallpaperOptions(bottomRowTop = if (LockStyle.widgetsLow) lowSlotPt else null)
+        }
+        if (LockStyle.wallpaper == SilkWallpaper.ID && LockStyle.variant == 2 && !colouring) {
+            ColourButton(if (LockStyle.widgetsLow) lowSlotPt else null) { model.sheet = "silk" }
         }
         if (photo && !LockStyle.extend) CropHint(clockBottomPt)
     }
@@ -332,7 +352,7 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
 
 /** The wallpaper options button of the edit view: Depth Effect and Extend for photo wallpapers. */
 @Composable
-private fun WallpaperOptions(bottomRowTop: Float?, onExtend: () -> Unit) {
+private fun WallpaperOptions(bottomRowTop: Float?) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         val bottom = if (bottomRowTop == null) OPTIONS_BOTTOM.dp
@@ -343,7 +363,7 @@ private fun WallpaperOptions(bottomRowTop: Float?, onExtend: () -> Unit) {
             whiteTint = NcLayout.panelWhite.value, blackTint = NcLayout.panelBlack.value, onWallpaper = true) {
             Column(Modifier.padding(vertical = 6.dp)) {
                 if (!LockStyle.compact) OptionRow("Depth Effect", LockStyle.depth) { LockStyle.depth = !LockStyle.depth }
-                OptionRow("Extend", LockStyle.extend) { open = false; onExtend() }
+                OptionRow("Extend", LockStyle.extend) { LockStyle.extend = !LockStyle.extend }
             }
         }
         Canvas(Modifier.align(Alignment.BottomEnd).padding(end = OPTIONS_END.dp, bottom = bottom).size(OPTIONS_D.dp)
@@ -362,6 +382,75 @@ private fun WallpaperOptions(bottomRowTop: Float?, onExtend: () -> Unit) {
     }
 }
 
+/** The dot in the chosen colour that opens the colour panel, where the photo options button sits. */
+@Composable
+private fun ColourButton(bottomRowTop: Float?, onTap: () -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val bottom = if (bottomRowTop == null) OPTIONS_BOTTOM.dp
+            else (maxHeight - bottomRowTop.dp + 8.dp).coerceAtLeast(OPTIONS_BOTTOM.dp)
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = OPTIONS_END.dp, bottom = bottom).size(OPTIONS_D.dp)
+            .clip(CircleShape).background(Color.Black.copy(alpha = 0.35f))
+            .semantics { contentDescription = "Colour" }.tap(onTap), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(22.dp).clip(CircleShape).background(if (LockStyle.silkColour == 0) Color(PICKER_BLUE) else Color(LockStyle.silkColour)))
+        }
+    }
+}
+
+/**
+ * The colour panel of the Silk wallpaper, as in the video: a ringed well, three rows of six swatches (measured from
+ * it) and a slider from light to dark. The well takes the wallpaper back to its grey; the original's free colour
+ * picker behind it is not shown in the video and not built.
+ */
+@Composable
+private fun SilkColours() {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SWATCHES.chunked(6).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                row.forEach { argb ->
+                    val on = LockStyle.silkColour == argb.toInt()
+                    Box(Modifier.size(34.dp).border(2.dp, if (on) Color.White else Color.Transparent, CircleShape)
+                        .tap { LockStyle.silkColour = argb.toInt() }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(26.dp).clip(CircleShape).background(Color(argb)))
+                    }
+                }
+            }
+        }
+        val base = if (LockStyle.silkColour == 0) Color(PICKER_BLUE) else Color(LockStyle.silkColour)
+        fun set(x: Float, width: Int) { LockStyle.silkLevel = (kotlin.math.round(x / width * LEVEL_STEPS) / LEVEL_STEPS).coerceIn(0f, 1f) }
+        Canvas(Modifier.fillMaxWidth().height(34.dp).semantics { contentDescription = "Brightness" }
+            .pointerInput(Unit) { detectTapGestures { set(it.x, size.width) } }
+            .pointerInput(Unit) { detectDragGestures { c, _ -> c.consume(); set(c.position.x, size.width) } }) {
+            val r = 13.dp.toPx()
+            val y = size.height / 2
+            drawLine(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(
+                androidx.compose.ui.graphics.lerp(base, Color.White, 0.3f), base, androidx.compose.ui.graphics.lerp(base, Color.Black, 0.55f))),
+                Offset(r, y), Offset(size.width - r, y), 8.dp.toPx(), StrokeCap.Round)
+            val x = r + (size.width - 2 * r) * LockStyle.silkLevel
+            drawCircle(Color.White, r, Offset(x, y))
+            drawCircle(base, r - 2.dp.toPx(), Offset(x, y))
+        }
+    }
+}
+
+@Composable
+private fun SilkWell() {
+    Box(Modifier.size(30.dp).border(2.5.dp, androidx.compose.ui.graphics.Brush.sweepGradient(
+        listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)), CircleShape)
+        .semantics { contentDescription = "Grey" }.tap { LockStyle.silkColour = 0; LockStyle.silkLevel = 0.5f }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(20.dp).clip(CircleShape).background(Color(PICKER_BLUE)))
+    }
+}
+
+private const val DIMMED = 0.35f
+private const val PICKER_BLUE = 0xFF0A84FF
+/** [MEASURED] the panel's swatches, row by row (video, 13.2 s). */
+private val SWATCHES = longArrayOf(
+    0xFF0DCFFF, 0xFF539EFF, 0xFFA57CFF, 0xFFC13EFF, 0xFFE65EBE, 0xFFE99498,
+    0xFFE5AE9A, 0xFFE2C897, 0xFFE1D49A, 0xFFDDE8B7, 0xFFD1E9AF, 0xFF97E4A4,
+    0xFF8FC1C4, 0xFF73ACE0, 0xFF9BA0DA, 0xFFA6B4CB, 0xFFCFE8FC, 0xFF000000).toList()
+/** The slider moves in steps, so the wallpaper is redrawn a few dozen times over its length, not at every pixel. */
+private const val LEVEL_STEPS = 24f
+
 /** "Pinch Photo to Crop" under the clock for a few seconds after the edit view opens (a video of iOS 27). */
 @Composable
 private fun CropHint(clockBottomPt: Float) {
@@ -378,52 +467,7 @@ private fun CropHint(clockBottomPt: Float) {
     }
 }
 
-/**
- * Before Extend does anything, the original shows what it will fill in, with Cancel and Extend; then "Extending your
- * wallpaper" with a progress bar and a cross (a video of iOS 27). The original generates new picture there and takes
- * its time; ours continues the edges and is quick, so the bar runs a fixed short while [ESTIMATED].
- */
-@Composable
-private fun ExtendPrompt(model: NotificationCenterModel) {
-    val progress = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(model.extendStage) {
-        if (model.extendStage != 2) return@LaunchedEffect
-        progress.snapTo(0f)
-        progress.animateTo(1f, androidx.compose.animation.core.tween(io.github.janhurn9400.liquidy.motion.Motion.ncExtend.value.toInt(), easing = androidx.compose.animation.core.LinearEasing))
-        LockStyle.extend = true
-        model.extendStage = 0
-    }
-    Box(Modifier.fillMaxSize().tap { }) {
-        val bottom = Modifier.align(Alignment.BottomCenter).padding(bottom = EXTEND_BOTTOM.dp)
-        if (model.extendStage == 1) Row(bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            @Composable
-            fun pill(label: String, fill: Color, ink: Color, onTap: () -> Unit) =
-                Box(Modifier.width(EXTEND_PILL_W.dp).height(EXTEND_PILL_H.dp).clip(CircleShape).background(fill).tap(onTap),
-                    contentAlignment = Alignment.Center) { BasicText(label, style = text(17f, FontWeight.SemiBold, ink)) }
-            pill("Cancel", Color.White.copy(alpha = 0.85f), Color(0xFF1C1C1E)) { model.extendStage = 0 }
-            pill("Extend", Color(0xFF0A6CFF), Color.White) { model.extendStage = 2 }
-        } else Column(bottom.fillMaxWidth().padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText("Extending your wallpaper.\nThis can take a moment.", style = text(14f, FontWeight.Medium))
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Canvas(Modifier.weight(1f).height(4.dp)) {
-                    val r = CornerRadius(size.height / 2)
-                    drawRoundRect(Color.White.copy(alpha = 0.45f), cornerRadius = r)
-                    drawRoundRect(Color(0xFF0A6CFF), size = Size(size.width * progress.value, size.height), cornerRadius = r)
-                }
-                Box(Modifier.padding(start = 12.dp).size(26.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.85f))
-                    .semantics { contentDescription = "Cancel" }.tap { model.extendStage = 0 }, contentAlignment = Alignment.Center) {
-                    BasicText("✕", style = text(13f, FontWeight.Bold, Color(0xFF1C1C1E)))
-                }
-            }
-        }
-    }
-}
-
 private const val CROP_MIN_ROOM = 0.15f
-private const val EXTEND_BOTTOM = 52f
-private const val EXTEND_PILL_W = 128f
-private const val EXTEND_PILL_H = 46f
-
 @Composable
 private fun OptionRow(label: String, on: Boolean, onTap: () -> Unit) {
     Row(Modifier.fillMaxWidth().semantics { contentDescription = "$label: ${if (on) "On" else "Off"}" }.tap(onTap)
@@ -550,12 +594,13 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
                     }
                 }
             }
-            BasicText("Featured", Modifier.padding(start = 20.dp, top = 28.dp), style = text(22f, FontWeight.Bold).copy(textAlign = TextAlign.Start))
             // Featured: lock-screen previews (tall cards with a small clock) in rows of three (38.2 s); picking one gives the
             // Notification Center its own wallpaper (the home's stays as it is)
             val context = LocalContext.current
             val homeWall = io.github.janhurn9400.liquidy.ui.home.LocalWallpaper.current
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SilkSection(model)
+                BasicText("Featured", Modifier.padding(start = 4.dp, top = 8.dp), style = text(22f, FontWeight.Bold).copy(textAlign = TextAlign.Start))
                 LockWallpapers.featured.chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { preset ->
@@ -588,6 +633,34 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
         model.startNewFace(LockWallpapers.emojiId(chosen), 0, null)
     }
 }
+
+/** The built-in wallpaper's own section in Add New: a title, what it does and its three styles (video, 8 s). */
+@Composable
+private fun SilkSection(model: NotificationCenterModel) {
+    BasicText("Silk", Modifier.padding(start = 4.dp), style = text(22f, FontWeight.Bold).copy(textAlign = TextAlign.Start))
+    BasicText("Folds of light and shadow that can change with the time of day, or take the colour of your choice.",
+        Modifier.padding(start = 4.dp), style = text(13f, FontWeight.Normal).copy(textAlign = TextAlign.Start))
+    val context = LocalContext.current
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SilkWallpaper.styles.forEachIndexed { style, name ->
+            var rect by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            val image = androidx.compose.runtime.remember {
+                LockWallpapers.bitmap(context, SilkWallpaper.ID, style, SILK_CARD_W_PX, (SILK_CARD_W_PX * 2.1f).toInt())
+            }
+            Box(Modifier.width(ADD_NEW_CARD_W.dp).height((ADD_NEW_CARD_W * 2.1f).dp).clip(RoundedCornerShape(14.dp))
+                .onGloballyPositioned { rect = it.boundsInWindow() }.semantics { contentDescription = name }
+                .tap { model.startNewFace(SilkWallpaper.ID, style, rect) }) {
+                Canvas(Modifier.fillMaxSize()) {
+                    image?.let { drawImage(it, dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt())) }
+                    drawLockClock("9:41", null, density, size.width / 2, size.height * 0.1f, size.height * 0.27f, size.width * 0.8f,
+                        font = ClockFaces.SANS, weight = LockStyle.DEFAULT_WEIGHT, colour = Color.White, solid = true, heightScale = 1f)
+                }
+            }
+        }
+    }
+}
+
+private const val SILK_CARD_W_PX = 300
 
 /** Up to six emoji for an Emoji wallpaper, tapped from a grid (the original uses the emoji keyboard). */
 @Composable
@@ -669,6 +742,7 @@ fun BoxWithConstraintsScope.LockSheets(model: NotificationCenterModel) {
         leading = { NumeralsButton(numerals) { numerals = !numerals } }) {
         if (numerals) NumeralsList { numerals = false } else FontColour()
     }
+    FloatingPanel(model, "silk", "Colour", SILK_SHEET_H, minHeight = SILK_PANEL_H, leading = { SilkWell() }) { SilkColours() }
     FloatingPanel(model, "widgets", "Add Widgets", WIDGET_SHEET_H) { AddWidgets(model) }
     GlassSheet(controls, "Controls", heightShare = CONTROL_SHEET_H, onClose = { model.sheet = null }) { ChooseControl(model) }
 }
@@ -928,6 +1002,8 @@ private const val DIVIDER_A = 0.12f
 private const val FONT_SHEET_H = 0.475f    // [MEASURED] panel 453–870 pt at 79.8 s
 private const val WIDGET_SHEET_H = 0.55f   // [MEASURED] 390 / 874 at 133 s
 private const val PANEL_MIN_H = 400f
+private const val SILK_PANEL_H = 250f
+private const val SILK_SHEET_H = 0.27f
 private const val PANEL_MAX_SHARE = 0.68f
 private const val PANEL_MAX_W = 600f
 private const val CONTROL_SHEET_H = 0.88f  // [MEASURED] nearly full height at 161 s
@@ -954,9 +1030,10 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
         for (j in 0..faces.size) {
             if (j == cur) continue
             val face = faces.getOrNull(j)
-            val bmp = androidx.compose.runtime.remember(face?.wallpaper, face?.variant, face?.extend, face?.cropZoom, face?.cropX, face?.cropY) {
+            val bmp = androidx.compose.runtime.remember(face?.wallpaper, face?.variant, face?.extend, face?.cropZoom, face?.cropX, face?.cropY,
+        face?.silkColour, face?.silkLevel) {
                 face?.let { LockWallpapers.bitmap(context, it.wallpaper, it.variant, (screenW / PREVIEW_DIV).toInt(), (screenH / PREVIEW_DIV).toInt(), it.extend,
-                    LockWallpapers.Crop(it.cropZoom, it.cropX, it.cropY)) }
+                    LockWallpapers.look(it)) }
             }
             // the face's own glass clock (same mask + shader + its glass setting as the real one) — plain translucent
             // digits switched visibly into the refracting glass when a page turned (user 11-30)

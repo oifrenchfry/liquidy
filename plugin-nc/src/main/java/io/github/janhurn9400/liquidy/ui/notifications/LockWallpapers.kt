@@ -25,7 +25,11 @@ object LockWallpapers {
     class Featured(val id: String, val variant: Int, val label: String)
 
     /** How a photo is enlarged and moved ([LockStyle.cropZoom]); default = centred, filling the screen. */
-    data class Crop(val zoom: Float = 1f, val x: Float = 0f, val y: Float = 0f)
+    data class Crop(val zoom: Float = 1f, val x: Float = 0f, val y: Float = 0f, val silkColour: Int = 0, val silkLevel: Float = 0.5f)
+
+    fun look(s: io.github.janhurn9400.liquidy.data.LockStyle.Snapshot) = Crop(s.cropZoom, s.cropX, s.cropY, s.silkColour, s.silkLevel)
+
+    private fun minuteOfDay() = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
 
     const val EMOJI = "emoji:"
     private val emojiLayouts = listOf("Small Grid", "Medium Grid", "Large Grid", "Rings", "Spiral")
@@ -66,6 +70,7 @@ object LockWallpapers {
         // the live ones are redrawn when what they show has moved on
         if (id == WEATHER) return weatherNow().let { (code, day) -> code * 2 + if (day) 1 else 0 }
         if (id == ASTRONOMY) return (System.currentTimeMillis() / HOUR_MS).toInt()
+        if (id == SilkWallpaper.ID) return if (variant == 1) minuteOfDay() / 10 else 0
         val n = shuffleFiles(id).size
         if (n == 0) return 0
         val now = System.currentTimeMillis()
@@ -89,6 +94,7 @@ object LockWallpapers {
     fun variants(id: String): List<String> = when {
         id == "gradient" -> gradients.map { it.first }
         id == ASTRONOMY -> skies
+        id == SilkWallpaper.ID -> SilkWallpaper.styles
         id == "colour" -> colours.map { it.first }
         id == "stripes" -> filters
         id.startsWith("photo:") -> photoVariants
@@ -104,6 +110,7 @@ object LockWallpapers {
         id == "gradient" -> "GRADIENTS"
         id == WEATHER -> "WEATHER"
         id == ASTRONOMY -> "ASTRONOMY"
+        id == SilkWallpaper.ID -> "SILK"
         id == "colour" -> "COLOUR"
         id.startsWith(EMOJI) -> "EMOJI"
         id.startsWith("photo:") -> "PHOTO"
@@ -190,24 +197,6 @@ object LockWallpapers {
     /** A new Emoji wallpaper's id. */
     fun emojiId(emoji: List<String>) = EMOJI + emoji.joinToString(SEPARATOR.toString())
 
-    /**
-     * What Extend would make of the photo: it sits where it will, sharp, and what is still to be filled in around it is
-     * blurred (the original's preview before "Extend", from a video of iOS 27).
-     */
-    fun extendPreview(context: Context, id: String, variant: Int, w: Int, h: Int): ImageBitmap? = runCatching {
-        val file = if (id.startsWith(SHUFFLE)) shuffleFiles(id).getOrNull(shuffleKey(id, variant)) else id.removePrefix("photo:")
-        val src = source(context, file ?: return null) ?: return null
-        val full = PhotoExtend.extend(src, w, h)
-        val small = android.graphics.Bitmap.createScaledBitmap(full, (w / PREVIEW_BLUR).coerceAtLeast(1), (h / PREVIEW_BLUR).coerceAtLeast(1), true)
-        val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(out)
-        val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
-        canvas.drawBitmap(small, null, android.graphics.RectF(0f, 0f, w.toFloat(), h.toFloat()), paint)
-        val (top, bottom) = PhotoExtend.place(src.width, src.height, w, h)
-        canvas.drawBitmap(src, null, android.graphics.RectF(0f, top, w.toFloat(), bottom), paint)
-        out.asImageBitmap()
-    }.getOrNull()
-
     private var lastSource: Pair<String, android.graphics.Bitmap>? = null
     /** The decoded photo; the last one is kept, as pinching redraws it many times. */
     private fun source(context: Context, file: String): android.graphics.Bitmap? {
@@ -218,6 +207,7 @@ object LockWallpapers {
     /** Screen-sized bitmap of [id] / [variant]; null = use the home's wallpaper. */
     fun bitmap(context: Context, id: String, variant: Int, w: Int, h: Int, extend: Boolean = false, crop: Crop = Crop()): ImageBitmap? {
         if (id == "home" || w <= 0 || h <= 0) return null
+        if (id == SilkWallpaper.ID) return SilkWallpaper.bitmap(SilkWallpaper.ramp(variant, crop.silkColour, crop.silkLevel, minuteOfDay()), w, h).asImageBitmap()
         if (id.startsWith(SHUFFLE)) {
             val file = shuffleFiles(id).getOrNull(shuffleKey(id, variant)) ?: return null
             return loadPhoto(context, file, w, h, extend, crop)?.asImageBitmap()
@@ -286,6 +276,5 @@ object LockWallpapers {
 
     private const val DIM = 0.6f
     const val MAX_CROP = 4f
-    private const val PREVIEW_BLUR = 28
     private const val HOUR_MS = 60 * 60 * 1000L
 }

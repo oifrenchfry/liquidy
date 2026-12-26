@@ -1050,9 +1050,7 @@ Android limit: Liquidy can only press what the clock's notification offers. Goog
 Source: a filmed iOS 27 walkthrough provided by the user. [MEASURED visually] the order of screens and their text;
 [ESTIMATED] every size and time.
 
-- Extend: preview (editor chrome gone, the part to be filled blurred) with Cancel / Extend, then "Extending your
-  wallpaper. This can take a moment.", a progress bar and a cross (M-NC-EXTEND). The original generates new picture;
-  Liquidy continues the edges (Android limit), so the bar is a fixed short wait.
+- Extend stays a plain switch (the user does not want the preview and progress screens).
 - "Pinch Photo to Crop" hint under the clock (M-NC-CROPHINT). Two fingers zoom and move the photo, up to 4x.
 - Add New: Photos, Photo Shuffle, Image Playground (left out), Emoji, Color. Emoji wallpaper layouts follow the
   original's names (small / medium / large grid, rings, spiral); spacing and grounds are guesses. The picker is a
