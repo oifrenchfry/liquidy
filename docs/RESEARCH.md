@@ -1085,3 +1085,4 @@ puts the peak 42 % down the screen where the picture allows it.
 
 Large screens (2026-12-26): the clock has a fixed size in points, so Silk's folds are moved up or down until the front
 one crosses the tall clock two thirds down, on phones, open foldables and tablets [ESTIMATED]. Rendered only.
+After Reset the timer stays in the clock app at its full length (seen on a Pixel). Android has no public way to delete another app's running or paused timer, so that is a limit.
