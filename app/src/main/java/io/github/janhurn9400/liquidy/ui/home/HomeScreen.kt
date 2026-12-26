@@ -2129,17 +2129,17 @@ fun HomeScreen(
 
 /**
  * A page that stays composed while out of view: building one mid-swipe (icons, glass, widgets) cost late frames on every
- * swipe to it. Out of view it is not placed, so it is neither positioned nor drawn, and its glass stops following.
+ * swipe to it. Out of view it is not placed, so it is neither positioned nor drawn; what redraws by itself (glass, the
+ * Clock icon) reads [io.github.janhurn9400.liquidy.glass.LocalPageShown] and stops too.
  */
 @Composable
 private fun KeptComposed(visible: () -> Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val follow = io.github.janhurn9400.liquidy.glass.LocalGlassSlide.current
-    val shown by androidx.compose.runtime.rememberUpdatedState(visible)
-    val slide: () -> Unit = remember(follow) { { if (shown()) follow() } }
-    CompositionLocalProvider(io.github.janhurn9400.liquidy.glass.LocalGlassSlide provides slide) {
+    val current by androidx.compose.runtime.rememberUpdatedState(visible)
+    val shown: () -> Boolean = remember { { current() } }
+    CompositionLocalProvider(io.github.janhurn9400.liquidy.glass.LocalPageShown provides shown) {
         Box(modifier.fillMaxSize().layout { m, constraints ->
             val p = m.measure(constraints)
-            layout(p.width, p.height) { if (shown()) p.place(0, 0) }
+            layout(p.width, p.height) { if (current()) p.place(0, 0) }
         }) { content() }
     }
 }

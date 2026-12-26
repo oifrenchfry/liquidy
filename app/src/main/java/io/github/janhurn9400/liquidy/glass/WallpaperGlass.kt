@@ -93,6 +93,7 @@ fun WallpaperGlass(
     val grey = DesignTokens.glassTintedGrey.value
     val glass = remember { FastGlassState() }
     val slide = LocalGlassSlide.current
+    val shown = LocalPageShown.current
 
     // Frosted ("Tinted" slider): blurred wallpaper, computed once per radius and shared by all tiles
     val density = androidx.compose.ui.platform.LocalDensity.current.density
@@ -126,6 +127,8 @@ fun WallpaperGlass(
                     val outline = shape.createOutline(size, layoutDirection, this)
                     onDrawBehind {
                     GlassMoved.value // a list may move this glass with a layer, which no layout callback reports
+                    // a page out of view draws nothing, and so doesn't follow swipes or new wallpaper frames
+                    if (!shown()) return@onDrawBehind
                     slide() // same for a parent's layer: read here, redrawn in the frame that moves it
                     val c = glass.coords ?: return@onDrawBehind
                     if (!c.isAttached) return@onDrawBehind
@@ -147,6 +150,9 @@ fun WallpaperGlass(
         if (refraction) GlassRim(shape, Modifier.matchParentSize(), lightAlpha = 0f)
     }
 }
+
+/** false on a page that is kept composed while out of view (read it where the reader should wake up again). */
+val LocalPageShown = androidx.compose.runtime.staticCompositionLocalOf<() -> Boolean> { { true } }
 
 /**
  * Reads the states that move glass (pages, scrolling columns), provided around it and called while the glass draws: it is
