@@ -70,6 +70,44 @@ object DesignTokens {
     const val TWEAK_SHEET_DIM = 0.35f
     /** Folder inside a folder (Tweaks): drawn size in px, white plate alpha (0…255), size the content grows in from. */
     const val SUBFOLDER_TILE_PX = 192
+
+    // ── Live Clock and Calendar icons (T-ICON-LIVE) ──────────────────────────
+    // Shares of the icon's side. Clock face [MEASURED] on the "iOS 18 icons" pack's clock art (not on a real device);
+    // calendar sizes [ESTIMATED]. Dark / minor-tick colours [ESTIMATED].
+    const val LIVE_PLATE_TOP = -0x1            // 0xFFFFFFFF
+    const val LIVE_PLATE_BOTTOM = -0x131314    // 0xFFECECEC
+    const val LIVE_INK = -0x1000000            // black
+    const val LIVE_MINOR = -0x3b3b3c           // 0xFFC4C4C4
+    const val LIVE_DARK_MINOR = -0x9a9a9b      // 0xFF656565
+    const val LIVE_SECOND = -0x6f00            // 0xFFFF9100
+    const val LIVE_WEEKDAY = -0xc5d0           // 0xFFFF3A30
+    const val LIVE_HUB = -0x1
+    const val LIVE_MINOR_ALPHA = 0.45f         // minor ticks of the one-colour styles
+    const val LIVE_TICK_EDGE = 0.443f          // ticks end here on the axes …
+    const val LIVE_TICK_SQUARENESS = 4f        // … on a rounded square (superellipse exponent)
+    const val LIVE_TICK_CARDINAL_LENGTH = 0.089f
+    const val LIVE_TICK_HOUR_LENGTH = 0.155f
+    const val LIVE_TICK_MINOR_LENGTH = 0.06f
+    const val LIVE_TICK_WIDTH = 0.017f
+    const val LIVE_TICK_MINOR_WIDTH = 0.013f
+    const val LIVE_NUMBER_RADIUS = 0.272f
+    const val LIVE_NUMBER_SIZE = 0.129f
+    const val LIVE_CAP_HEIGHT = 0.727f         // Inter
+    const val LIVE_HAND_NECK = 0.076f
+    const val LIVE_HAND_NECK_WIDTH = 0.018f
+    const val LIVE_HAND_WIDTH = 0.042f
+    const val LIVE_HOUR_LENGTH = 0.237f
+    const val LIVE_MINUTE_LENGTH = 0.376f
+    const val LIVE_SECOND_LENGTH = 0.388f
+    const val LIVE_SECOND_TAIL = 0.065f
+    const val LIVE_SECOND_WIDTH = 0.018f
+    const val LIVE_HUB_OUTER = 0.031f
+    const val LIVE_HUB_MIDDLE = 0.02f
+    const val LIVE_HUB_INNER = 0.009f
+    const val LIVE_CAL_WEEKDAY_Y = 0.23f       // centre of the capitals
+    const val LIVE_CAL_WEEKDAY_SIZE = 0.17f
+    const val LIVE_CAL_DAY_Y = 0.61f
+    const val LIVE_CAL_DAY_SIZE = 0.5f
     const val SUBFOLDER_PLATE = 90
     const val SUBFOLDER_FROM = 0.9f
 
