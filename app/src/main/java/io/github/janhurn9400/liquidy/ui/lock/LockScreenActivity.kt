@@ -4,6 +4,7 @@ import io.github.janhurn9400.liquidy.plugins.CcPlugin
 import io.github.janhurn9400.liquidy.plugins.CcModel
 import io.github.janhurn9400.liquidy.design.StatusOverlayLayout
 import io.github.janhurn9400.liquidy.design.DesignTokens
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.pointerInput
@@ -127,11 +128,23 @@ class LockScreenActivity : ComponentActivity() {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val w = constraints.maxWidth; val h = constraints.maxHeight
                 val d = LocalDensity.current.density
-                val wall = remember(w, h) {
+                // one of our space wallpapers: locked, it shows the whole scene, not the view unlocking flies to
+                val context = this@LockScreenActivity
+                val sky = remember {
+                    io.github.janhurn9400.liquidy.data.SpaceWallpaperService.skyOf(
+                        android.app.WallpaperManager.getInstance(context).wallpaperInfo?.serviceName)
+                }
+                val skyWall by androidx.compose.runtime.produceState<ImageBitmap?>(null, sky, w, h) {
+                    value = sky?.let { s -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        io.github.janhurn9400.liquidy.glass.SpaceScene.still(context, s, w, h, zoomed = 0f)?.asImageBitmap()
+                    } }
+                }
+                val stillWall = remember(w, h) {
                     StatusOverlay.homeWallpaper?.let {
                         if (it.width == w && it.height == h) it else Bitmap.createScaledBitmap(it.asAndroidBitmap(), w, h, true).asImageBitmap()
                     } ?: io.github.janhurn9400.liquidy.glass.Wallpaper.generate(w, h)
                 }
+                val wall = skyWall ?: stillWall
                 val scope = rememberCoroutineScope()
                 val m = remember { plugin.createModel(scope, {}, {}).also { model = it } }
                 val c = remember { cc?.createModel(scope).also { control = it } }

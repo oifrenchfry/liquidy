@@ -319,16 +319,16 @@ object SpaceScene {
     fun picture(context: Context, sky: Sky, width: Int, height: Int) = Picture(context, sky, width, height)
 
     /**
-     * The picture as the screen shows it after unlocking, for what needs a plain bitmap.
+     * The picture as the screen shows it, after unlocking or ([zoomed] 0) on the Lock Screen, for what needs a plain bitmap.
      * A RuntimeShader only draws on the GPU, hence the offscreen renderer.
      */
-    fun still(context: Context, sky: Sky, width: Int, height: Int): Bitmap? = runCatching {
+    fun still(context: Context, sky: Sky, width: Int, height: Int, zoomed: Float = 1f): Bitmap? = runCatching {
         val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 1,
             HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
         val renderer = HardwareRenderer()
         try {
             val node = RenderNode("sky").apply { setPosition(0, 0, width, height) }
-            val shader = picture(context, sky, width, height).update(zoomed = 1f)
+            val shader = picture(context, sky, width, height).update(zoomed)
             node.beginRecording().drawPaint(Paint().apply { this.shader = shader })
             node.endRecording()
             renderer.setSurface(reader.surface)

@@ -1383,6 +1383,9 @@ private fun Modifier.tuck(state: androidx.compose.foundation.lazy.LazyListState,
         }
     }
     graphicsLayer {
+        // the two layer moves of a card: tell its glass to draw again where it now is
+        io.github.janhurn9400.liquidy.glass.GlassMoved.at(lag.value, drop())
+    }.graphicsLayer {
         val info = state.layoutInfo
         val items = info.visibleItemsInfo
         val me = items.firstOrNull { it.key == key } ?: return@graphicsLayer

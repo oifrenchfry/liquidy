@@ -105,8 +105,10 @@ fun WallpaperGlass(
         // 1 · shadow outside the shape: a blurred ROUNDED RECT — Skia draws that analytically on the GPU. A blurred free
         // path was rasterised on the CPU and uploaded again whenever the size changed (folder panel: every frame)
         // (not under clear glass: there the real wallpaper shows through and the shadow would be visible inside)
-        // live wallpaper: it moves, so glass stays clear over it unless the user lined up a still picture by hand
-        val clear = SystemWallpaper.isLive && !GlassAlign.isAligned && !MovingWallpaper.editing
+        // Live wallpaper: the home screen has no picture of its own and hands in a 1 × 1 stand-in → clear glass or the
+        // moving copy. Whoever draws an opaque picture (Lock Screen, Notification Center, the editor's draft) hands that
+        // in, and the glass bends it: the moving copy would not line up with it.
+        val clear = SystemWallpaper.isLive && !GlassAlign.isAligned && wallpaper.width <= 1
         // our video wallpaper hands the glass small copies of its frames to bend
         if (!clear || MovingWallpaper.available) Spacer(Modifier.matchParentSize().drawBehind { drawGlassShadow(shape, thickness) })
         // 2 · glass fill: the only part that follows the position (reads [FastGlassState.coords] while drawing)
@@ -122,6 +124,7 @@ fun WallpaperGlass(
                     // the outline is a path: built per size, not on every frame a page or list moves
                     val outline = shape.createOutline(size, layoutDirection, this)
                     onDrawBehind {
+                    GlassMoved.value // a list may move this glass with a layer, which no layout callback reports
                     val c = glass.coords ?: return@onDrawBehind
                     if (!c.isAttached) return@onDrawBehind
                     val moving = if (clear) MovingWallpaper.frame else null // read here: a new frame redraws only this
@@ -141,6 +144,17 @@ fun WallpaperGlass(
         // 4 · dark side rim (iOS 27, measured) — same as LiquidGlass
         if (refraction) GlassRim(shape, Modifier.matchParentSize(), lightAlpha = 0f)
     }
+}
+
+/**
+ * Set by whoever moves glass with a graphics layer (the notification list): the glass then draws again and samples at
+ * where it is now.
+ */
+object GlassMoved {
+    var value by mutableStateOf(0L)
+        private set
+
+    fun at(a: Float, b: Float) { value = (a.toRawBits().toLong() shl 32) or (b.toRawBits().toLong() and 0xFFFFFFFFL) }
 }
 
 /**
