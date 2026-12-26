@@ -1,140 +1,237 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.Shader
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.sqrt
 
 /**
- * The built-in "Silk" wallpaper: soft folds with thin light edges, in one colour. Our own drawing, in the manner of the
- * stock wallpaper in a filmed video of iOS 27 (RESEARCH "Silk wallpaper"): its styles (fixed, changing with the time of
- * day, any colour with a brightness slider) and the clock standing behind the middle fold. No Apple artwork.
+ * The built-in "Silk" wallpaper: translucent folds gathered beyond the right edge and fanning out to the left, with thin
+ * lit edges. Our own drawing with the qualities of the stock wallpaper in a filmed video of iOS 27 (RESEARCH "Silk
+ * wallpaper"): its styles (fixed, changing with the time of day, any colour with a brightness slider) and the clock
+ * standing behind the middle fold. No Apple artwork.
+ *
+ * The folds are worked out once per size into a map of light, hue and cover; a colour is then only a table lookup, so
+ * the slider and the styles redraw quickly.
  */
 object SilkWallpaper {
-    /** A colour ramp from the fold's shadow over its body to the light on it; [wash] tints the top (dawn, afternoon). */
-    data class Ramp(val shadow: Color, val mid: Color, val high: Color, val wash: Color = Color.Transparent)
+    /** A fold's shadow, body and the light on it. */
+    data class Ramp(val shadow: Color, val mid: Color, val high: Color)
+    /** Two hues: [top] flows into [bottom] down the picture. */
+    data class Look(val top: Ramp, val bottom: Ramp)
 
     const val ID = "silk"
     val styles = listOf("Silk", "Dynamic", "Colour")
 
-    private val night = Ramp(Color(0xFF060523), Color(0xFF342C92), Color(0xFF969CFA))
-    private val dawn = Ramp(Color(0xFF4A2E3E), Color(0xFFB98A9C), Color(0xFFFFEDE8), Color(0xFFE59A7C))
-    private val day = Ramp(Color(0xFF4A3E46), Color(0xFFB0A6BC), Color(0xFFF0F4FF), Color(0xFFC48C74))
-    private val evening = Ramp(Color(0xFF2E1B3A), Color(0xFF87558C), Color(0xFFFFC9B4), Color(0xFFD9704F))
-    private val neutral = Ramp(Color(0xFF32343A), Color(0xFF9EA1AC), Color(0xFFF2F6FF))
+    private fun ramp(shadow: Long, mid: Long, high: Long) = Ramp(Color(shadow), Color(mid), Color(high))
+    private val night = Look(ramp(0xFF080520, 0xFF342678, 0xFFAA96F5), ramp(0xFF030622, 0xFF1C3082, 0xFF82AAFA))
+    private val dawn = Look(ramp(0xFF4A2E40, 0xFFBE869A, 0xFFFFE6DC), ramp(0xFF3E3656, 0xFF9A88B8, 0xFFF6EAFF))
+    private val day = Look(ramp(0xFF4E383E, 0xFFB292A0, 0xFFFFECE8), ramp(0xFF343652, 0xFF929AC0, 0xFFEAF2FF))
+    private val evening = Look(ramp(0xFF3A1C2E, 0xFF9C5874, 0xFFFFCCB0), ramp(0xFF1E1A48, 0xFF5A4C98, 0xFFD6C4FF))
+    private val neutral = Look(ramp(0xFF2E2B2D, 0xFF928D92, 0xFFFAF6F6), ramp(0xFF22262E, 0xFF848EA0, 0xFFECF4FF))
+
+    private fun lerp(a: Ramp, b: Ramp, t: Float) = Ramp(lerp(a.shadow, b.shadow, t), lerp(a.mid, b.mid, t), lerp(a.high, b.high, t))
 
     /** The sky's colours at [minute] of the day; only the afternoon is seen in the video, the rest is [ESTIMATED]. */
-    fun dynamic(minute: Int): Ramp {
+    fun dynamic(minute: Int): Look {
         val keys = listOf(0 to night, 300 to night, 420 to dawn, 600 to day, 960 to day, 1140 to evening, 1290 to night, 1440 to night)
         val i = keys.indexOfLast { it.first <= minute }.coerceIn(0, keys.size - 2)
         val (a, from) = keys[i]
         val (b, to) = keys[i + 1]
         val t = ((minute - a).toFloat() / (b - a)).coerceIn(0f, 1f)
-        return Ramp(lerp(from.shadow, to.shadow, t), lerp(from.mid, to.mid, t), lerp(from.high, to.high, t), lerp(from.wash, to.wash, t))
+        return Look(lerp(from.top, to.top, t), lerp(from.bottom, to.bottom, t))
     }
 
     /** "Colour": [argb] 0 = the neutral grey it starts with; [level] the slider, 0 light … 1 dark. */
-    fun tinted(argb: Int, level: Float): Ramp {
-        val base = if (argb == 0) neutral.mid else Color(argb)
+    fun tinted(argb: Int, level: Float): Look {
         val t = level.coerceIn(0f, 1f) * 2f - 1f
-        val mid = if (t < 0) lerp(base, Color.White, -t * 0.6f) else lerp(base, Color.Black, t * 0.7f)
-        return Ramp(lerp(mid, Color.Black, 0.7f), mid, lerp(mid, Color.White, 0.72f))
+        fun shade(c: Color) = if (t < 0) lerp(c, Color.White, -t * 0.5f) else lerp(c, Color.Black, t * 0.65f)
+        fun leveled(r: Ramp) = Ramp(shade(r.shadow), shade(r.mid), shade(r.high))
+        if (argb == 0) return Look(leveled(neutral.top), leveled(neutral.bottom))
+        val r = (argb shr 16 and 255) / 255f
+        val g = (argb shr 8 and 255) / 255f
+        val b = (argb and 255) / 255f
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        val light = (max + min) / 2
+        val span = max - min
+        val sat = if (span == 0f) 0f else span / (1f - abs(2 * light - 1f))
+        val hue = when {
+            span == 0f -> 0f
+            max == r -> 60f * (((g - b) / span) % 6f)
+            max == g -> 60f * ((b - r) / span + 2f)
+            else -> 60f * ((r - g) / span + 4f)
+        }
+        // softer than the swatch, and two neighbouring hues
+        val s = sat.coerceIn(0f, 0.5f)
+        fun hsl(turn: Float, l: Float, k: Float) = Color.hsl((hue + turn + 720f) % 360f, s * k, l.coerceIn(0f, 1f))
+        fun one(turn: Float, lift: Float) = leveled(Ramp(hsl(turn, light * 0.14f, 0.7f),
+            hsl(turn, (light * 0.82f).coerceIn(0.3f, 0.72f) + lift, 0.75f + 0.25f * (sat - s)), hsl(turn, light.coerceAtMost(0.6f) * 0.6f + 0.57f, 1f)))
+        return Look(one(16f, 0f), one(-20f, -0.03f))
     }
 
-    fun ramp(style: Int, argb: Int, level: Float, minute: Int): Ramp = when (style) {
+    fun look(style: Int, argb: Int, level: Float, minute: Int): Look = when (style) {
         0 -> night
         1 -> dynamic(minute)
         else -> tinted(argb, level)
     }
 
-    // The folds on a 880 x 1912 canvas, back to front: the lit edge, then the corners that close the shape below it,
-    // then the gradient across it (from, to) and its brightness at three places.
-    private class Fold(val edge: FloatArray, val close: FloatArray, val from: FloatArray, val to: FloatArray, val at: FloatArray, val light: FloatArray)
-
-    private fun f(vararg v: Int) = FloatArray(v.size) { v[it].toFloat() }
-    private fun l(vararg v: Float) = v
+    /**
+     * One fold: its edge as a curve from where they gather (beyond the right side) to the left side (four heights, shares
+     * of the screen), the light on the edge and deep in the body, how far the light reaches down, how much it hides, where
+     * along it the edge is brightest, and its place between the two hues.
+     */
+    private class Fold(val y0: Float, val y1: Float, val y2: Float, val y3: Float, val lit: Float, val deep: Float,
+                       val reach: Float, val opacity: Float, val peak: Float, val hue: Float)
 
     private val folds = listOf(
-        Fold(f(262, -10, 300, 120, 396, 236, 548, 330, 700, 420, 812, 540, 890, 690), f(920, 1960, -40, 1960, -40, -40),
-            f(880, 80), f(360, 660), l(0f, 0.45f, 1f), l(0.58f, 0.22f, 0.05f)),
-        Fold(f(-10, 250, 110, 320, 250, 430, 420, 500, 600, 540, 750, 645, 890, 850), f(920, 1960, -40, 1960),
-            f(120, 280), f(600, 900), l(0f, 0.4f, 1f), l(0.62f, 0.30f, 0.04f)),
-        // the front folds: the clock stands behind this one
-        Fold(f(-10, 660, 120, 738, 290, 798, 470, 778, 630, 712, 770, 698, 890, 736), f(920, 1960, -40, 1960),
-            f(640, 720), f(200, 1180), l(0f, 0.45f, 1f), l(0.12f, 0.40f, 0.04f)),
-        Fold(f(-10, 1110, 170, 1056, 360, 1080, 530, 1184, 660, 1335, 760, 1480, 890, 1565), f(920, 1960, -40, 1960),
-            f(240, 1080), f(600, 1600), l(0f, 0.5f, 1f), l(0.34f, 0.08f, 0.03f)),
-        Fold(f(-10, 1330, 130, 1424, 270, 1560, 368, 1710, 414, 1840, 424, 1930), f(-40, 1960),
-            f(0, 1340), f(300, 1840), l(0f, 0.45f, 1f), l(0.62f, 0.24f, 0.03f)),
+        Fold(0.36f, 0.20f, 0.10f, -0.06f, 0.50f, 0.14f, 0.18f, 0.75f, 0.75f, 0.05f),
+        Fold(0.47f, 0.40f, 0.11f, -0.03f, 0.66f, 0.09f, 0.16f, 1.00f, 0.55f, 0.10f),
+        Fold(0.49f, 0.45f, 0.23f, 0.14f, 0.56f, 0.09f, 0.13f, 0.78f, 0.35f, 0.20f),
+        Fold(0.52f, 0.46f, 0.29f, 0.30f, 0.66f, 0.07f, 0.11f, 0.85f, 0.70f, 0.30f),
+        // the front fold: the clock stands behind this one
+        Fold(0.50f, 0.37f, 0.475f, 0.385f, 0.76f, 0.13f, 0.22f, 1.00f, 0.50f, 0.55f),
+        Fold(0.53f, 0.57f, 0.53f, 0.67f, 0.46f, 0.05f, 0.12f, 0.80f, 0.70f, 0.75f),
+        Fold(0.55f, 0.62f, 0.76f, 0.79f, 0.52f, 0.04f, 0.14f, 0.92f, 0.42f, 0.90f),
+        Fold(0.60f, 0.70f, 0.95f, 1.04f, 0.36f, 0.02f, 0.13f, 1.00f, 0.30f, 1.00f),
     )
-    private const val FRONT = 2
-    private val SHADE = floatArrayOf(46f, 34f, 24f, 15f, 7f)
-    private val GLOW = floatArrayOf(44f, 28f, 16f, 8f)
+    private const val FRONT = 4
 
-    private fun colour(r: Ramp, v: Float, alpha: Float = 1f): Int =
-        (if (v < 0.4f) lerp(r.shadow, r.mid, v / 0.4f) else lerp(r.mid, r.high, ((v - 0.4f) / 0.6f).coerceAtMost(1f))).copy(alpha = alpha).toArgb()
+    private const val LIGHTS = 512
+    private const val HUES = 32
+    private const val MAP_WIDTH = 720
+    private const val STEPS = 512
+    /** Curves of the light by distance, as tables: the body below an edge, its second glow, and the fade of a sheer fold. */
+    private val body = FloatArray(STEPS) { val t = it / 128f; exp(-t * t * 1.6f - t * 0.5f) }
+    private val second = FloatArray(STEPS) { val t = it / 128f; exp(-((t - 1.9f) / 0.8f).let { d -> d * d }) }
+    private val sheer = FloatArray(STEPS) { exp(-it / 128f * 3f) }
+    private val fall = FloatArray(STEPS) { exp(-it / 64f) } // exp(-x), x in 0…8
 
-    /** A smooth line through [p] (x, y pairs). */
-    private fun line(p: FloatArray): Path = Path().apply {
-        moveTo(p[0], p[1])
-        val n = p.size / 2
-        fun x(i: Int) = p[i.coerceIn(0, n - 1) * 2]
-        fun y(i: Int) = p[i.coerceIn(0, n - 1) * 2 + 1]
-        for (i in 0 until n - 1) cubicTo(x(i) + (x(i + 1) - x(i - 1)) / 6, y(i) + (y(i + 1) - y(i - 1)) / 6,
-            x(i + 1) - (x(i + 2) - x(i)) / 6, y(i + 1) - (y(i + 2) - y(i)) / 6, x(i + 1), y(i + 1))
+    private fun step(a: Float, b: Float, x: Float): Float {
+        val t = ((x - a) / (b - a)).coerceIn(0f, 1f)
+        return t * t * (3 - 2 * t)
     }
 
-    private fun draw(canvas: Canvas, r: Ramp, first: Int) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        fun gradient(ax: Float, ay: Float, bx: Float, by: Float, at: FloatArray, light: FloatArray) {
-            paint.shader = LinearGradient(ax, ay, bx, by, IntArray(light.size) { colour(r, light[it]) }, at, Shader.TileMode.CLAMP)
-        }
-        if (first == 0) {
-            gradient(0f, 0f, 880f, 840f, l(0f, 0.45f, 1f), l(0.42f, 0.10f, 0.20f))
-            canvas.drawPaint(paint)
-        }
-        // soft shadow and light along each edge as a few wide faint strokes: no blur, so the slider can redraw it live
-        val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x16000000 }
-        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = colour(r, 1f, 0.07f) }
-        val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.6f; color = colour(r, 1f, 0.75f) }
-        for (i in first until folds.size) {
-            val fold = folds[i]
-            val edge = line(fold.edge)
-            val shape = Path(edge).apply {
-                var c = 0
-                while (c < fold.close.size) { lineTo(fold.close[c], fold.close[c + 1]); c += 2 }
-                close()
+    /** Light (9 bits), hue (5 bits) and how much of a pixel the front folds cover (8 bits), for every pixel. */
+    private fun map(w: Int, h: Int): IntArray {
+        val n = folds.size
+        val edge = Array(n) { FloatArray(w) }
+        val norm = Array(n) { FloatArray(w) }
+        val lit = Array(n) { FloatArray(w) }
+        val glow = Array(n) { FloatArray(w) }
+        val perReach = Array(n) { FloatArray(w) }
+        val rim = Array(n) { FloatArray(w) }
+        for (i in 0 until n) {
+            val f = folds[i]
+            for (x in 0 until w) {
+                val s = (1.13f - (x + 0.5f) / w) / 1.13f
+                val m = 1 - s
+                edge[i][x] = h * (m * m * m * f.y0 + 3 * m * m * s * f.y1 + 3 * m * s * s * f.y2 + s * s * s * f.y3)
+                // the light on an edge comes and goes along it
+                val along = exp(-((s - f.peak) / 0.42f).let { it * it })
+                val bright = along * sqrt(along)
+                lit[i][x] = f.deep + (f.lit - f.deep) * (0.25f + 0.75f * along)
+                glow[i][x] = 0.10f * along
+                perReach[i][x] = 128f / (f.reach * h * (0.55f + 0.45f * step(0f, 0.6f, s)))
+                rim[i][x] = (if (i == FRONT) 0.45f + 0.55f * bright else 0.10f + 0.90f * bright) * step(0.02f, 0.22f, s)
             }
-            for (width in SHADE) { shade.strokeWidth = width; canvas.drawPath(edge, shade) }
-            gradient(fold.from[0], fold.from[1], fold.to[0], fold.to[1], fold.at, fold.light)
-            canvas.drawPath(shape, paint)
-            canvas.save()
-            canvas.clipPath(shape)
-            for (width in GLOW) { glow.strokeWidth = width; canvas.drawPath(edge, glow) }
-            canvas.restore()
-            canvas.drawPath(edge, rim)
+            for (x in 0 until w) {
+                val slope = edge[i][minOf(x + 1, w - 1)] - edge[i][maxOf(x - 1, 0)]
+                val dx = (minOf(x + 1, w - 1) - maxOf(x - 1, 0)).coerceAtLeast(1)
+                norm[i][x] = 1f / sqrt(1f + (slope / dx) * (slope / dx))
+            }
         }
-        if (first == 0 && r.wash.alpha > 0f) {
-            paint.shader = LinearGradient(0f, 0f, 0f, 1040f, r.wash.copy(alpha = 0.43f * r.wash.alpha).toArgb(), r.wash.copy(alpha = 0f).toArgb(), Shader.TileMode.CLAMP)
-            canvas.drawPaint(paint)
+        // an edge is about a point wide at 440 points across
+        val unit = w / 440f
+        val out = IntArray(w * h)
+        val perShadow = FloatArray(n) { 64f / ((if (it == FRONT) 0.034f else 0.022f) * h) }
+        val perGlow = 64f / (0.006f * h)
+        for (y in 0 until h) {
+            val v = (y + 0.5f) / h
+            val calm = 1f - 0.55f * step(0.66f, 1f, v)
+            for (x in 0 until w) {
+                val u = (x + 0.5f) / w
+                var light = 0.17f + 0.22f * step(1f, 0f, v * 1.4f + u * 0.8f) - 0.05f * step(0f, 1f, u) * step(0.5f, 0f, v)
+                var hue = step(0f, 0.75f, v + 0.15f * u - 0.08f)
+                var front = 0f
+                for (i in 0 until n) {
+                    val d = (y + 0.5f - edge[i][x]) * norm[i][x]
+                    val cover = (d / unit + 0.5f).coerceIn(0f, 1f)
+                    if (cover < 1f) {
+                        // a soft shade on what lies behind, no hard shadow
+                        val at = (maxOf(-d, 0f) * perShadow[i]).toInt()
+                        if (at < STEPS) light *= 1f - (if (i == FRONT) 0.55f else 0.30f) * fall[at] * (1f - cover)
+                    }
+                    if (cover > 0f) {
+                        val f = folds[i]
+                        val t = (maxOf(d, 0f) * perReach[i][x]).toInt().coerceAtMost(STEPS - 1)
+                        val own = f.deep + (lit[i][x] - f.deep) * body[t] + glow[i][x] * second[t]
+                        val a = cover * (f.opacity + (1f - f.opacity) * sheer[t])
+                        light = light * (1f - a) + own * a
+                        hue += (f.hue - hue) * cover * 0.6f
+                        val g = (maxOf(d, 0f) * perGlow).toInt()
+                        if (g < STEPS) light += fall[g] * cover * glow[i][x] * 1.6f
+                        if (i >= FRONT) front += (1f - front) * cover
+                    }
+                    val line = 1.15f - abs(d / unit - 0.5f) / 0.9f
+                    if (line > 0f) light += (1f - light) * minOf(line, 1f) * rim[i][x] * 0.85f
+                }
+                out[y * w + x] = ((light * calm).coerceIn(0f, 1f) * (LIGHTS - 1) + 0.5f).toInt() or
+                    ((hue.coerceIn(0f, 1f) * (HUES - 1) + 0.5f).toInt() shl 9) or ((front * 255 + 0.5f).toInt() shl 14)
+            }
         }
+        return out
     }
 
-    private val cache = object : android.util.LruCache<String, Bitmap>(4) {}
+    /** Every light and hue as a colour, four times with a different rounding: neighbours mix them, so nothing bands. */
+    private fun table(look: Look): IntArray {
+        val out = IntArray(LIGHTS * HUES * 4)
+        fun at(r: Ramp, v: Float) = if (v < 0.42f) lerp(r.shadow, r.mid, v / 0.42f) else lerp(r.mid, r.high, (v - 0.42f) / 0.58f)
+        val offsets = floatArrayOf(-0.375f, 0.125f, 0.375f, -0.125f) // a 2 x 2 ordered dither
+        for (l in 0 until LIGHTS) {
+            val v = l / (LIGHTS - 1f)
+            val a = at(look.top, v)
+            val b = at(look.bottom, v)
+            for (m in 0 until HUES) {
+                val t = m / (HUES - 1f)
+                val r = (a.red + (b.red - a.red) * t) * 255
+                val g = (a.green + (b.green - a.green) * t) * 255
+                val bl = (a.blue + (b.blue - a.blue) * t) * 255
+                for (k in 0 until 4) {
+                    val o = offsets[k] + 0.5f
+                    out[((l or (m shl 9)) shl 2) or k] = (0xFF shl 24) or ((r + o).toInt().coerceIn(0, 255) shl 16) or
+                        ((g + o).toInt().coerceIn(0, 255) shl 8) or (bl + o).toInt().coerceIn(0, 255)
+                }
+            }
+        }
+        return out
+    }
+
+    private val maps = object : android.util.LruCache<Long, IntArray>(3) {}
+    private val cache = object : android.util.LruCache<String, Bitmap>(3) {}
 
     /** The whole wallpaper, or ([front]) only the folds the clock stands behind, on transparent. */
-    fun bitmap(r: Ramp, w: Int, h: Int, front: Boolean = false): Bitmap {
-        val key = "$r $w $h $front"
+    @Synchronized
+    fun bitmap(look: Look, w: Int, h: Int, front: Boolean = false): Bitmap {
+        val key = "$look $w $h $front"
         cache.get(key)?.let { return it }
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        canvas.scale(w / 880f, h / 1912f)
-        draw(canvas, r, if (front) FRONT else 0)
+        // large screens are filled from a smaller map: a third of the work, the soft folds lose nothing
+        val mw = minOf(w, MAP_WIDTH)
+        val mh = (h.toLong() * mw / w).toInt().coerceAtLeast(1)
+        val id = (mw.toLong() shl 32) or mh.toLong()
+        val map = maps.get(id) ?: map(mw, mh).also { maps.put(id, it) }
+        val table = table(look)
+        val pixels = IntArray(mw * mh)
+        for (y in 0 until mh) for (x in 0 until mw) {
+            val p = map[y * mw + x]
+            val c = table[((p and 0x3FFF) shl 2) or ((x and 1) or (y and 1 shl 1))]
+            pixels[y * mw + x] = if (front) (c and 0xFFFFFF) or ((p ushr 14) shl 24) else c
+        }
+        var out = Bitmap.createBitmap(pixels, mw, mh, Bitmap.Config.ARGB_8888)
+        if (mw != w || mh != h) out = Bitmap.createScaledBitmap(out, w, h, true)
         cache.put(key, out)
         return out
     }

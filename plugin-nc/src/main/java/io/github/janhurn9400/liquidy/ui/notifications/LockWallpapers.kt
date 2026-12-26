@@ -207,7 +207,7 @@ object LockWallpapers {
     /** Screen-sized bitmap of [id] / [variant]; null = use the home's wallpaper. */
     fun bitmap(context: Context, id: String, variant: Int, w: Int, h: Int, extend: Boolean = false, crop: Crop = Crop()): ImageBitmap? {
         if (id == "home" || w <= 0 || h <= 0) return null
-        if (id == SilkWallpaper.ID) return SilkWallpaper.bitmap(SilkWallpaper.ramp(variant, crop.silkColour, crop.silkLevel, minuteOfDay()), w, h).asImageBitmap()
+        if (id == SilkWallpaper.ID) return SilkWallpaper.bitmap(SilkWallpaper.look(variant, crop.silkColour, crop.silkLevel, minuteOfDay()), w, h).asImageBitmap()
         if (id.startsWith(SHUFFLE)) {
             val file = shuffleFiles(id).getOrNull(shuffleKey(id, variant)) ?: return null
             return loadPhoto(context, file, w, h, extend, crop)?.asImageBitmap()
