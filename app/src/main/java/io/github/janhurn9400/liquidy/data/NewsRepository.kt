@@ -23,7 +23,7 @@ import javax.xml.parsers.DocumentBuilderFactory
  * device's language where it has an edition; a widget can also show any RSS or Atom feed the user enters.
  */
 object NewsRepository {
-    data class Story(val title: String, val source: String, val link: String, val published: Long, val image: String = "")
+    data class Story(val title: String, val source: String, val link: String, val published: Long, val image: String = "", val topic: String = "")
 
     const val DEFAULT_SITE = "https://globalvoices.org/"
     const val DEFAULT_NAME = "Global Voices"
@@ -156,9 +156,16 @@ object NewsRepository {
                 if (date.isNotEmpty()) ZonedDateTime.parse(date, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
                 else ZonedDateTime.parse(text("updated"), DateTimeFormatter.ISO_OFFSET_DATE_TIME).toInstant().toEpochMilli()
             }.getOrDefault(0L)
-            if (title.isBlank() || !link.startsWith("https://")) null else Story(title, source, link, time, pictureLink(item))
+            if (title.isBlank() || !link.startsWith("https://")) null else Story(title, source, link, time, pictureLink(item), topicOf(item))
         }
     }.getOrDefault(emptyList())
+
+    /** The first category a feed files a story under: text in RSS, the "label" or "term" attribute in Atom. */
+    private fun topicOf(item: Element): String {
+        val e = item.getElementsByTagName("category").item(0) as? Element ?: return ""
+        return e.textContent.trim().ifEmpty { e.getAttribute("label").ifEmpty { e.getAttribute("term") } }
+            .takeUnless { it.equals("Uncategorized", true) || "://" in it }.orEmpty()
+    }
 
     /** The picture a feed gives for a story: Media RSS or an image enclosure. */
     private fun pictureLink(item: Element): String {

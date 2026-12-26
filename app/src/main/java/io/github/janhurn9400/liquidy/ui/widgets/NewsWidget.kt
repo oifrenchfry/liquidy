@@ -112,7 +112,8 @@ private fun TopStories(size: Float) = Row(Modifier.fillMaxWidth(), verticalAlign
 /**
  * Extra large: three stories in equal blocks, each with a large picture, a line between them. Measured off the extra
  * large News widget on iOS 27 (video "How To Get Full Screen Widgets"). The original heads the second and third block
- * with topics of its own ("Emmy Awards", "Today's Podcast"); a feed has none, so only "Top Stories" is shown.
+ * with a topic ("Emmy Awards", "Today's Podcast"); here that is the category the feed files the story under, and a
+ * story without one gets no heading.
  */
 @Composable
 private fun NewsFull(stories: List<NewsRepository.Story>, modifier: Modifier) {
@@ -122,10 +123,13 @@ private fun NewsFull(stories: List<NewsRepository.Story>, modifier: Modifier) {
         repeat(L.listXl) { i ->
             val story = stories.getOrNull(i)
             if (i > 0) Box(Modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = L.lineAlpha)))
-            // without a topic over them, the second and third sit in the middle of their blocks
+            val topic = if (i > 0) story?.topic.orEmpty() else ""
+            // without a heading a story sits in the middle of its block
             Column(Modifier.weight(1f).fillMaxWidth().then(if (story == null) Modifier else Modifier.widgetTap { openLink(context, story.link) }),
-                verticalArrangement = if (i == 0) Arrangement.Top else Arrangement.Center) {
+                verticalArrangement = if (i == 0 || topic.isNotEmpty()) Arrangement.Top else Arrangement.Center) {
                 if (i == 0) TopStories(L.fullHead)
+                else if (topic.isNotEmpty()) BasicText(topic, Modifier.padding(top = L.fullTopicTop.dp),
+                    style = style(L.fullHead, L.topic, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (story != null) Row(Modifier.fillMaxWidth().padding(top = L.gap.dp)) {
                     Column(Modifier.weight(1f)) {
                         BasicText(story.source, style = style(L.source, L.grey, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)

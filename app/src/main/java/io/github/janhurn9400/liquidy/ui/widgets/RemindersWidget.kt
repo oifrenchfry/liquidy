@@ -168,8 +168,8 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
                                 // the circle sits beside the first line
                                 Circle((22 * s).dp, r.done)
                                 Spacer(Modifier.width((10 * s).dp))
-                                // the tall sizes let a long reminder run onto a second line
-                                BasicText(r.text, Modifier.padding(top = (2 * s).dp), maxLines = if (rows >= 4) 2 else 1, overflow = TextOverflow.Ellipsis, style = rowStyle(s).copy(color = ink))
+                                // a long reminder runs onto a second line (seen on extra large; the smaller sizes are assumed to do the same)
+                                BasicText(r.text, Modifier.padding(top = (2 * s).dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = rowStyle(s).copy(color = ink))
                             }
                         }
                     }

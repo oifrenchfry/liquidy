@@ -307,6 +307,11 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                     drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.68f), Offset(s * 0.46f, s * 0.26f), s * 0.06f)
                     drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.28f), Offset(s * 0.66f, s * 0.38f), s * 0.09f)
                 }
+                IosWidgetTypes.REMINDERS -> listOf(Color(0xFF007AFF), Color(0xFFFF3B30), Color(0xFFFF9F0A)).forEachIndexed { i, dot ->
+                    val y = s * (0.28f + 0.22f * i) // three coloured dots, each with its line
+                    drawCircle(dot, s * 0.075f, Offset(s * 0.27f, y))
+                    drawLine(Color(0xFFC7C7CC), Offset(s * 0.44f, y), Offset(s * 0.8f, y), s * 0.05f, StrokeCap.Round)
+                }
                 else -> { // calendar: red header bar + day number
                     drawRect(Color(0xFFFF3B30), Offset.Zero, Size(s, s * 0.28f))
                     drawCircle(Color(0xFF1C1C1E), s * 0.05f, Offset(s * 0.35f, s * 0.6f))
