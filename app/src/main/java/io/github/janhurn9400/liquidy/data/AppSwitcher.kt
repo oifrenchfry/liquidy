@@ -2,6 +2,7 @@ package io.github.janhurn9400.liquidy.data
 
 import android.accessibilityservice.AccessibilityService
 import android.app.ActivityManager
+import android.app.KeyguardManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.ComponentName
@@ -9,11 +10,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
-import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.os.UserHandle
+import android.view.Display
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -30,7 +32,12 @@ import java.util.concurrent.Executors
  * Liquidy's own app switcher (Settings › Home Screen, off by default).
  *
  * Android shows a launcher no other app's tasks or pictures. So Liquidy keeps its own list: its accessibility service
- * reports which app comes to the front, and with Android 14+ it takes a picture of an app's window as that app is left.
+ * reports which app comes to the front, and takes a picture of the screen shortly after. Not as the app is left: by
+ * then the screen shows something else, and a picture of one window needs the right to read screen content, which
+ * the service does not ask for.
+ *
+ * Android keeps the swipe up and pause from the bottom edge. When it opens Android's switcher, the service brings up
+ * Liquidy's instead ([replaceSystem]), which also works from inside an app.
  * Usage access, if it is on, fills the list after a restart. Both list and pictures live in memory only. Tapping a card
  * starts the app again; swiping it away only takes the card out, as no launcher may quit another app.
  *
@@ -44,11 +51,19 @@ object AppSwitcher {
     private const val PREFS = "app_switcher"
     private const val MAX = 16
     private const val MAX_PICTURES = 8
+    /** Time for an app to draw its first screen, past its opening animation and splash. Not an animation value. */
+    private const val PICTURE_DELAY = 900L
+    /** The class of Android's switcher (Launcher3's quickstep, also in the Pixel Launcher). */
+    private const val SYSTEM_SWITCHER = ".RecentsActivity"
+    const val EXTRA_OPEN = "open_switcher"
     private const val USAGE_WINDOW = 24 * 60 * 60 * 1000L
 
     var enabled by mutableStateOf(false)
         private set
     var open by mutableStateOf(false)
+        private set
+    /** Android's switcher gesture opens Liquidy's. On with the feature unless turned off. */
+    var replaceSystem by mutableStateOf(true)
         private set
     /** null = still loading; newest first. */
     var tasks by mutableStateOf<List<Task>?>(null)
@@ -61,7 +76,16 @@ object AppSwitcher {
     /** Raised on every open and close, so pictures arriving late are dropped. */
     @Volatile private var generation = 0
 
-    fun load(c: Context) { enabled = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", false) }
+    fun load(c: Context) {
+        val prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        enabled = prefs.getBoolean("on", false)
+        replaceSystem = prefs.getBoolean("replace", true)
+    }
+
+    fun setReplace(c: Context, on: Boolean) {
+        replaceSystem = on
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("replace", on).apply()
+    }
 
     fun set(c: Context, on: Boolean) {
         enabled = on
@@ -80,8 +104,9 @@ object AppSwitcher {
     /** Cards swiped away, with the time, so that usage access does not bring them back. */
     private val dismissed = HashMap<Key, Long>()
     private var nextId = 1
-    /** The app in front and its window, to take its picture when it is left. */
-    private var front: Pair<Key, Int>? = null
+    /** The app in front, to take its picture. */
+    private var front: Key? = null
+    private val PICTURE = Any()
     /** Whether [tasks] is Android's list (Shizuku) or ours. */
     private var real = false
 
@@ -91,14 +116,30 @@ object AppSwitcher {
      * A window came to the front (from the accessibility service). Only activities count: keyboards, dialogs and
      * Liquidy's own overlays are no apps.
      */
-    fun onWindow(service: AccessibilityService, pkg: String, className: String, windowId: Int) {
+    fun onWindow(service: AccessibilityService, pkg: String, className: String) {
         if (!enabled) return
+        if (replaceSystem && className.endsWith(SYSTEM_SWITCHER) && takeOver(service)) return
         val pm = service.packageManager
         if (runCatching { pm.getActivityInfo(ComponentName(pkg, className), 0) }.isFailure) return
         val user = android.os.Process.myUserHandle()
         val next = if (keep(pkg, service.packageName, home(service))) Key(pkg, user) else null
-        front?.let { (left, window) -> if (left != next) takePicture(service, left, window) }
-        front = next?.takeIf { note(service, it) }?.let { it to windowId }
+        main.removeCallbacksAndMessages(PICTURE)
+        front = next?.takeIf { note(service, it) }
+        front?.let { key -> main.postAtTime({ takePicture(service, key) }, PICTURE, SystemClock.uptimeMillis() + PICTURE_DELAY) }
+    }
+
+    /**
+     * Brings Liquidy's switcher over Android's. Only while Liquidy is the home app: another launcher's users did not
+     * ask for this. An accessibility service may start an activity from the background.
+     */
+    private fun takeOver(service: AccessibilityService): Boolean {
+        if (home(service) != service.packageName) return false
+        main.removeCallbacksAndMessages(PICTURE)
+        front = null
+        return runCatching {
+            service.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(service.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA_OPEN, true))
+        }.onFailure { android.util.Log.w("AppSwitcher", "take over", it) }.isSuccess
     }
 
     /** Puts the app at the newest place. False for what has no card: no launcher icon, or a hidden app. */
@@ -119,29 +160,37 @@ object AppSwitcher {
         .addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
 
     /**
-     * The window of the app that was just left is still there while Android animates it away. Android refuses windows
-     * that block screenshots; then the card keeps no picture. Locked apps are never pictured.
+     * The screen while [key] is still in front. Windows that block screenshots come out black, and such a picture is
+     * not kept. Locked apps are never pictured.
      */
-    private fun takePicture(service: AccessibilityService, key: Key, window: Int) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+    private fun takePicture(service: AccessibilityService, key: Key) {
+        if (front != key) return
         if (AppLocks.of(service, key.pkg, key.user) != AppLocks.State.Open) { seen[key]?.picture = null; return }
+        if (service.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
         runCatching {
-            service.takeScreenshotOfWindow(window, exec, object : AccessibilityService.TakeScreenshotCallback {
+            service.takeScreenshot(Display.DEFAULT_DISPLAY, exec, object : AccessibilityService.TakeScreenshotCallback {
                 override fun onSuccess(r: AccessibilityService.ScreenshotResult) {
                     // half size: a card is smaller than the screen, and several pictures stay in memory
                     val small = runCatching {
                         val full = Bitmap.wrapHardwareBuffer(r.hardwareBuffer, r.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
                         r.hardwareBuffer.close()
                         full?.let { Bitmap.createScaledBitmap(it, maxOf(1, it.width / 2), maxOf(1, it.height / 2), true) }
-                    }.getOrNull() ?: return
-                    main.post { store(key, small) }
+                    }.onFailure { android.util.Log.w("AppSwitcher", "picture", it) }.getOrNull() ?: return
+                    val black = isBlack(small)
+                    main.post { if (front == key) { if (black) seen[key]?.picture = null else store(key, small) } }
                 }
-                override fun onFailure(errorCode: Int) {
-                    android.util.Log.i("AppSwitcher", "no picture of ${key.pkg}: $errorCode")
-                    if (errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW) main.post { seen[key]?.picture = null }
-                }
+                override fun onFailure(errorCode: Int) { android.util.Log.i("AppSwitcher", "no picture of ${key.pkg}: $errorCode") }
             })
         }.onFailure { android.util.Log.w("AppSwitcher", "picture", it) }
+    }
+
+    /** Nothing but black between the status bar and the navigation bar. */
+    internal fun isBlack(b: Bitmap): Boolean {
+        for (y in b.height / 10 until b.height * 9 / 10 step 7) for (x in 0 until b.width step 7) {
+            val c = b.getPixel(x, y)
+            if (maxOf(c shr 16 and 0xFF, c shr 8 and 0xFF, c and 0xFF) > 8) return false
+        }
+        return true
     }
 
     private fun store(key: Key, picture: Bitmap) {
@@ -239,7 +288,7 @@ object AppSwitcher {
         if (!real) {
             val key = Key(t.component.packageName, t.user)
             seen.remove(key); dismissed[key] = System.currentTimeMillis()
-            if (front?.first == key) front = null
+            if (front == key) front = null
             return
         }
         exec.execute {

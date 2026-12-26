@@ -2,7 +2,7 @@
 <!-- Power menu + Duo status symbols over apps + the volume keys (only while the volume plugin is loaded, see
      PowerButtonService.updateKeyFilter): only window-change events (package name), no window content, no
      gestures; screenshots only for the glass behind
-     panels, the symbols' black or white, and (App Switcher on) a picture of an app as it is left. -->
+     panels, the symbols' black or white, and (App Switcher on) a picture of an app shortly after it opens. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/power_service_description"
     android:summary="@string/power_service_summary"

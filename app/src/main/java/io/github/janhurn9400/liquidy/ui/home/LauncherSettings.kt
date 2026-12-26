@@ -497,6 +497,10 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                             open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         }
                     }
+                    if (switcher.enabled) {
+                        Divider()
+                        ToggleRow(stringResource(R.string.switcher_replace), switcher.replaceSystem) { switcher.setReplace(context, it) }
+                    }
                     // Shizuku is an extra for those who already have it: never ask anyone to install it for this
                     if (switcher.enabled && !shizuku.ready && context.packageManager.getLaunchIntentForPackage(shizuku.PACKAGE) != null) {
                         Divider()
