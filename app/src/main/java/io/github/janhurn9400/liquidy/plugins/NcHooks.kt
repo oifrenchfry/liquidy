@@ -39,7 +39,7 @@ interface NcModel {
     fun showNow()
     /** The Lock Screen gallery, where faces are switched and customised. */
     fun openGallery() {}
-    /** Out of the gallery and the editors at once, unsaved changes dropped: the Lock Screen is locked again. */
+    /** The Lock Screen is locked again: out of the gallery and the editors at once (unsaved changes dropped), list as new. */
     fun leaveEditing(c: Context) {}
     fun hide(vp: Float = 0f, unlock: Boolean = true)
     /** Back: sheet → edit view → gallery → closed. */

@@ -201,8 +201,10 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
     override fun leaveEditing(c: android.content.Context) {
         if (editing || adding) before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }
         editing = false; adding = false; pairOpen = false; sheet = null; deleteStep = 0
+        // a freshly locked screen: an opened stack is a stack again, a list pushed out of view is back
+        actionsKey = null; replyKey = null; expanded = emptySet(); revealed = false; listHidden = false
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-            gallery.snapTo(0f); addNew.snapTo(0f); addNewBg.snapTo(0f); pair.snapTo(0f); editFade.snapTo(0f)
+            listDrop.snapTo(0f); gallery.snapTo(0f); addNew.snapTo(0f); addNewBg.snapTo(0f); pair.snapTo(0f); editFade.snapTo(0f)
         }
     }
 
