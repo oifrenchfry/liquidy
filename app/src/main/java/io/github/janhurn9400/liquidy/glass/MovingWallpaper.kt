@@ -6,6 +6,7 @@ import android.graphics.BitmapShader
 import android.graphics.Matrix
 import android.graphics.Shader
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.view.PixelCopy
 import androidx.compose.runtime.getValue
@@ -29,6 +30,7 @@ object MovingWallpaper {
     private const val VIDEO_FRAME_MS = 83L // 12 per second [ESTIMATED]
     private const val VIDEO_LONG_SIDE_PX = 480
     private const val FLIGHT_FRAME_MS = 16L // as the space wallpapers draw while their camera flies
+    private const val KEPT = 3
     private const val SPACE_DOWNSCALE = 2 // their picture is sharp and the glass over it clear [ESTIMATED]
 
     /** The newest copy, stretched over the screen like Android shows the video. Read while drawing only. */
@@ -54,37 +56,51 @@ object MovingWallpaper {
     private suspend fun copy(context: Context, screenW: Int, screenH: Int, longSide: Int,
                              frameSource: () -> VideoWallpaper.FrameSource?, pause: () -> Long) {
         val handler = Handler(Looper.getMainLooper())
-        // two, so the one on screen is never written to
-        val buffers = arrayOfNulls<Pair<Bitmap, BitmapShader>>(2)
-        var next = 0
+        // PixelCopy writes into [buffer]; the glass gets a HARDWARE copy of it, which goes to the GPU once. A mutable
+        // bitmap in a shader is uploaded again by every draw that uses it, and every glass element draws this one.
+        var buffer: Bitmap? = null
+        val shown = ArrayDeque<Bitmap>() // the copies still alive, oldest first
+        val thread = HandlerThread("glass-copy").apply { start() }
+        val copier = Handler(thread.looper)
+        val main = Handler(Looper.getMainLooper())
         var busy = false
         var wasPlaying = false
-        while (true) {
-            val source = frameSource()
-            // a paused wallpaper needs one copy only, plus the one it stopped on
-            if (!busy && source != null && (source.playing || wasPlaying || !available)) {
-                wasPlaying = source.playing
-                val scale = longSide.toFloat() / max(source.width, source.height)
-                val w = (source.width * scale).roundToInt().coerceAtLeast(1)
-                val h = (source.height * scale).roundToInt().coerceAtLeast(1)
-                val i = next
-                val buffer = buffers[i]?.takeIf { it.first.width == w && it.first.height == h }
-                    ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).let { b ->
-                        b to BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                            val s = max(screenW.toFloat() / w, screenH.toFloat() / h)
-                            setLocalMatrix(Matrix().apply { setScale(s, s); postTranslate((screenW - w * s) / 2, (screenH - h * s) / 2) })
-                            filterMode = BitmapShader.FILTER_MODE_LINEAR
-                        }
-                    }.also { buffers[i] = it }
-                busy = true
-                runCatching {
-                    PixelCopy.request(source.surface, buffer.first, { result ->
-                        busy = false
-                        if (result == PixelCopy.SUCCESS) { frame = buffer.second; available = true; next = 1 - i }
-                    }, handler)
-                }.onFailure { busy = false }
+        try {
+            while (true) {
+                val source = frameSource()
+                // a paused wallpaper needs one copy only, plus the one it stopped on
+                if (!busy && source != null && (source.playing || wasPlaying || !available)) {
+                    wasPlaying = source.playing
+                    val scale = longSide.toFloat() / max(source.width, source.height)
+                    val w = (source.width * scale).roundToInt().coerceAtLeast(1)
+                    val h = (source.height * scale).roundToInt().coerceAtLeast(1)
+                    val target = buffer?.takeIf { it.width == w && it.height == h }
+                        ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { buffer = it }
+                    busy = true
+                    runCatching {
+                        PixelCopy.request(source.surface, target, { result ->
+                            val copy = if (result == PixelCopy.SUCCESS) runCatching { target.copy(Bitmap.Config.HARDWARE, false) }.getOrNull() else null
+                            main.post {
+                                busy = false
+                                if (copy == null) return@post
+                                val shader = BitmapShader(copy, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                                    // cover, as Android places a live wallpaper; it doesn't zoom them
+                                    val s = max(screenW.toFloat() / w, screenH.toFloat() / h)
+                                    setLocalMatrix(Matrix().apply { setScale(s, s); postTranslate((screenW - w * s) / 2, (screenH - h * s) / 2) })
+                                    filterMode = BitmapShader.FILTER_MODE_LINEAR
+                                }
+                                frame = shader; available = true
+                                shown.addLast(copy)
+                                // what was drawn with an older one holds its own reference to the pixels
+                                while (shown.size > KEPT) shown.removeFirst().recycle()
+                            }
+                        }, copier)
+                    }.onFailure { busy = false }
+                }
+                delay(pause())
             }
-            delay(pause())
+        } finally {
+            thread.quitSafely()
         }
     }
 
