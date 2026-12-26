@@ -239,15 +239,22 @@ internal class LockToday(private val context: Context) : LockScreen.Pull {
             .then(if (spec.type in NOTHING_TO_OPEN) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, null) { open(spec.type) })) {
             WithWallpaperGlass(wallpaper) {
                 // locked without previews: personal widgets only say what they are, like the Lock Screen's own
-                if (LockScreen.redact && spec.type in PERSONAL) Box(Modifier.fillMaxSize().background(Color(0xFF1C1C1E)), Alignment.Center) {
-                    BasicText(widgetLabel(spec), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White))
-                } else IosWidget(spec.type, spec.cols, spec.rows, Modifier.fillMaxSize(), spec.config)
+                if (LockScreen.redact && spec.type in PERSONAL) RedactedWidget(widgetLabel(spec))
+                else IosWidget(spec.type, spec.cols, spec.rows, Modifier.fillMaxSize(), spec.config)
             }
         }
     }
 }
 
-private val PERSONAL = setOf(IosWidgetTypes.CALENDAR, IosWidgetTypes.MONTH, IosWidgetTypes.REMINDERS, IosWidgetTypes.NOTES,
+/** A personal widget while locked without previews. */
+@Composable
+internal fun RedactedWidget(label: String, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize().background(Color(0xFF1C1C1E)), Alignment.Center) {
+        BasicText(label, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White))
+    }
+}
+
+internal val PERSONAL = setOf(IosWidgetTypes.CALENDAR, IosWidgetTypes.MONTH, IosWidgetTypes.REMINDERS, IosWidgetTypes.NOTES,
     IosWidgetTypes.SCREEN_TIME, IosWidgetTypes.CONTACTS)
 
 /** Widgets that open nothing on the Home Screen either (see [openWidgetApp]): no passcode to ask for. */

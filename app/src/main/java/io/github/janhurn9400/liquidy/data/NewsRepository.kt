@@ -66,7 +66,7 @@ object NewsRepository {
         val key = key(config)
         val url = key.ifEmpty { defaultUrl() }
         val credit = if (key.isEmpty()) DEFAULT_CREDIT else null
-        if (key !in feeds) prefs.getString(url, null)?.let { feeds[key] = parse(it, credit) }
+        if (key !in feeds) prefs.getString(url, null)?.let { feeds[key] = withContext(Dispatchers.Default) { parse(it, credit) } }
         if (System.currentTimeMillis() - (fetched[url] ?: 0L) < maxAgeMs) return@withLock
         var body = withContext(Dispatchers.IO) { httpGet(url) }
         var new = body?.let { withContext(Dispatchers.Default) { parse(it, credit) } }.orEmpty()
@@ -133,6 +133,8 @@ object NewsRepository {
 
     /** RSS or Atom. [credit] names the source of every story; without it the story's own source or the feed's title. */
     fun parse(body: String, credit: String? = null, limit: Int = 12): List<Story> = runCatching {
+        // a feed has no use for its own entities, and nested ones expand until the memory is gone
+        if ("<!ENTITY" in body) return emptyList()
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(body.byteInputStream())
         var items = document.getElementsByTagName("item")
         if (items.length == 0) items = document.getElementsByTagName("entry")
