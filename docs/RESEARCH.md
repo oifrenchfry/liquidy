@@ -731,7 +731,7 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 ## Lock Screen and notifications
 
 - Display As (Count / Stack / List) and Scheduled Summary follow the original's Settings › Notifications [from memory, not measured]. Liquidy keeps List as its default (the layout it had); the original's default is Stack.
-- Lock Screen with Stack or Count: a swipe up opens the pile under the finger (the pull that brings a hidden list back); a
+- Stack or Count, on the Lock Screen and in Notification Center: a swipe up (not from the bottom edge, which closes) opens the pile under the finger (the pull that brings a hidden list back); a
   tap still opens it too. [ESTIMATED: from memory; Apple's guide page "View and respond to notifications" names the three
   layouts but not how a pile opens. Motion not measured]
 - The summary snoozes a chosen app's notifications with Android until the next delivery time (the same way "Mute" does), so Android may still play their sound when they are posted. Calls, alarms, reminders, directions and ongoing ones pass. The delivered ones share one stack. Default times 8:00 and 18:00 [ESTIMATED].

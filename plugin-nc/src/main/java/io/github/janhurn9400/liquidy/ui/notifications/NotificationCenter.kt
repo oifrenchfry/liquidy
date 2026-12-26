@@ -665,7 +665,7 @@ fun NotificationCenter(
                         if (!taking && ev.changes.count { it.pressed } > 1) break
                         if (!taking && (abs(d.y) > slop || abs(d.x) > slop)) {
                             val fromBottom = down.position.y > size.height - NcLayout.edgeZone.value * density
-                            if (d.y < 0 && abs(d.y) > abs(d.x) && model.replyKey == null && (fromBottom || (!LockScreen.restricted && !model.listHidden && !listState.canScrollForward))) {
+                            if (d.y < 0 && abs(d.y) > abs(d.x) && model.replyKey == null && (fromBottom || (!LockScreen.restricted && !model.listHidden && !closedPile(model) && !listState.canScrollForward))) {
                                 taking = true
                                 model.beginClose()
                             } else break // the list / a card handles it
@@ -1080,10 +1080,9 @@ private fun NotificationList(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 if (!model.open || model.editing || model.gallery.value > 0f || nothing) return@awaitEachGesture
-                // Display As Stack / Count: on the Lock Screen a swipe up opens the pile under the finger, like pulling a
-                // hidden list back; a closed pile has nothing to push down, and elsewhere a swipe up closes the sheet
-                val pile = piled(model)
-                if (pile && !LockScreen.restricted) return@awaitEachGesture
+                // Display As Stack / Count: a swipe up opens the pile under the finger, like pulling a hidden list back
+                // (from the bottom edge it closes the sheet); a closed pile has nothing to push down
+                val pile = closedPile(model)
                 val hidden = model.listHidden || pile
                 val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
                 // the bottom edge belongs to closing the sheet
@@ -1267,6 +1266,9 @@ private fun NotificationList(
 /** Display As Stack / Count, not yet tapped open. */
 private fun piled(model: NotificationCenterModel) = !model.revealed && io.github.janhurn9400.liquidy.data.NotificationOptions.displayAs !=
     io.github.janhurn9400.liquidy.data.NotificationOptions.DisplayAs.List
+
+/** A pile with something in it, still closed. */
+private fun closedPile(model: NotificationCenterModel) = piled(model) && NotificationStore.items.isNotEmpty()
 
 /** A Live Activity / Now Playing on the lock screen: the island's expanded contents on notification glass; tap = its app. */
 @Composable
