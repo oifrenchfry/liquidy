@@ -60,7 +60,7 @@ fun GlassSurface(
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) } // only a trigger for redrawing on position change
     val coords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
-    Box(modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
+    Box(modifier.onGloballyPositioned { origin = it.positionInRoot(); redrawThisFrame() }) {
         Box(Modifier.matchParentSize().clip(shape)) {
             val blurPx = blur
             Canvas(

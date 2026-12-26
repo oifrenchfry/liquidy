@@ -92,6 +92,7 @@ fun WallpaperGlass(
     val veil = DesignTokens.glassTintedVeil.value * tinted
     val grey = DesignTokens.glassTintedGrey.value
     val glass = remember { FastGlassState() }
+    val slide = LocalGlassSlide.current
 
     // Frosted ("Tinted" slider): blurred wallpaper, computed once per radius and shared by all tiles
     val density = androidx.compose.ui.platform.LocalDensity.current.density
@@ -115,7 +116,7 @@ fun WallpaperGlass(
         Spacer(
             Modifier
                 .matchParentSize()
-                .onGloballyPositioned { glass.coords = it }
+                .onGloballyPositioned { glass.coords = it; redrawThisFrame() }
                 // own render layer: the fill is redrawn every frame the element moves (new wallpaper position) — without
                 // this, that invalidation re-recorded the WHOLE parent layer (home page: all icons, labels, widgets) on
                 // the main thread every frame, e.g. while pulling down search
@@ -125,6 +126,7 @@ fun WallpaperGlass(
                     val outline = shape.createOutline(size, layoutDirection, this)
                     onDrawBehind {
                     GlassMoved.value // a list may move this glass with a layer, which no layout callback reports
+                    slide() // same for a parent's layer: read here, redrawn in the frame that moves it
                     val c = glass.coords ?: return@onDrawBehind
                     if (!c.isAttached) return@onDrawBehind
                     val moving = if (clear) MovingWallpaper.frame else null // read here: a new frame redraws only this
@@ -145,6 +147,16 @@ fun WallpaperGlass(
         if (refraction) GlassRim(shape, Modifier.matchParentSize(), lightAlpha = 0f)
     }
 }
+
+/** Provided around glass that parents slide with graphics layers: reads the states that drive those layers. */
+val LocalGlassSlide = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
+
+/**
+ * Call after writing a position that glass draws from, in onGloballyPositioned. That callback runs while the frame is
+ * being drawn (AndroidComposeView.dispatchDraw → measureAndLayout), and a state write only invalidates the draw once
+ * apply notifications are sent, which Compose does after the frame: the page moved now, its glass one frame later.
+ */
+internal fun redrawThisFrame() = androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
 
 /**
  * Set by whoever moves glass with a graphics layer (the notification list): the glass then draws again and samples at

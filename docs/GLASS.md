@@ -98,6 +98,11 @@ only while the home screen is visible) and `WallpaperGlass` elements (dock, widg
 Kyant `LiquidGlass` elements (menus, folders, fields) get the same picture from a backdrop layer of their own
 (HomeScreen `movingBackdrop`), so a new frame doesn't re-record the home content.
 The space wallpapers (glass/SpaceScene) are copied the same way, at half the screen's size and their own frame rate.
+**Same frame as the page:** glass learns its new position in `onGloballyPositioned`, which runs inside the frame's draw
+pass; it sends the snapshot apply notifications itself (`redrawThisFrame`), else its redraw comes one frame late and it
+trails the page in a swipe. Layer moves (the pages' own translation, scrolling columns) call no layout callback at all:
+`LocalGlassSlide` reads the states that drive them while the glass draws.
+
 The glass is given a HARDWARE copy of each frame: a mutable bitmap in a shader is uploaded again by every draw.
 Don't let the glass run their shader itself: every glass pixel then evaluates the whole scene again on every frame of a
 moving menu or the App Library (stutter, 2026-12-26).

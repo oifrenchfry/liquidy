@@ -213,8 +213,16 @@ fun HomeScreen(
     } })
     val liveBackdrop = if (io.github.janhurn9400.liquidy.glass.MovingWallpaper.available)
         com.kyant.backdrop.backdrops.rememberCombinedBackdrop(movingBackdrop, glassBackdrop) else glassBackdrop
+    // Pages, the Today column and the App Library slide and scroll as layers: glass on them reads what moves them while
+    // drawing, so it is redrawn in the same frame (no layout callback reports a layer move)
+    val glassSlide: () -> Unit = remember(model, pager) { {
+        pager.position.value; model.todayScroll.value; model.libraryScroll.value; model.libListPull.value
+        model.searchProgress.value; model.unlockT; model.openFolder?.progress?.value
+        Unit
+    } }
     CompositionLocalProvider(LocalGlassBackdrop provides liveBackdrop, LocalWallpaper provides wallpaper,
-        io.github.janhurn9400.liquidy.glass.LocalWallpaperBlur provides wallpaperBlur) {
+        io.github.janhurn9400.liquidy.glass.LocalWallpaperBlur provides wallpaperBlur,
+        io.github.janhurn9400.liquidy.glass.LocalGlassSlide provides glassSlide) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
