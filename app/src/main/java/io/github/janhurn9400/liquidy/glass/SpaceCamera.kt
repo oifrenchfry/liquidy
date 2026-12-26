@@ -27,7 +27,7 @@ object SpaceCamera {
 
     var mode by mutableIntStateOf(1)
         private set
-    private var turn = 0
+    private var turn by mutableIntStateOf(0)
     private var locked = false
     private var since = 0L // start of the flight, 0 = none
 

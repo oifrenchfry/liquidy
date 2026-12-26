@@ -49,9 +49,10 @@ object MovingWallpaper {
             if (SpaceCamera.flying) FLIGHT_FRAME_MS else (1000 / Motion.spaceFps.value).toLong()
         }
 
+    // Unlike the still-picture wallpaper, Android doesn't zoom a live wallpaper's surface: it only does for services that
+    // ask for it (WallpaperService.Engine.shouldZoomOutWallpaper, hidden, false by default), so the copy is drawn 1:1.
     private suspend fun copy(context: Context, screenW: Int, screenH: Int, longSide: Int,
                              frameSource: () -> VideoWallpaper.FrameSource?, pause: () -> Long) {
-        val zoom = WallpaperCropModel.liveZoom(context, screenW, screenH)
         val handler = Handler(Looper.getMainLooper())
         // two, so the one on screen is never written to
         val buffers = arrayOfNulls<Pair<Bitmap, BitmapShader>>(2)
@@ -70,7 +71,7 @@ object MovingWallpaper {
                 val buffer = buffers[i]?.takeIf { it.first.width == w && it.first.height == h }
                     ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).let { b ->
                         b to BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                            val s = max(screenW.toFloat() / w, screenH.toFloat() / h) * zoom
+                            val s = max(screenW.toFloat() / w, screenH.toFloat() / h)
                             setLocalMatrix(Matrix().apply { setScale(s, s); postTranslate((screenW - w * s) / 2, (screenH - h * s) / 2) })
                             filterMode = BitmapShader.FILTER_MODE_LINEAR
                         }

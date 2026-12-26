@@ -279,10 +279,11 @@ class MainActivity : ComponentActivity() {
                     if (!live) null else io.github.janhurn9400.liquidy.data.SpaceWallpaperService.skyOf(
                         android.app.WallpaperManager.getInstance(this@MainActivity).wallpaperInfo?.serviceName)
                 }
-                val skyStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sky, w, h, io.github.janhurn9400.liquidy.glass.SpaceCamera.mode) {
+                val skyStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sky, w, h,
+                    // the view itself: "Change Each Time" moves on with every unlock
+                    io.github.janhurn9400.liquidy.glass.SpaceCamera.view) {
                     value = sky?.let { s -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        io.github.janhurn9400.liquidy.glass.SpaceScene.still(this@MainActivity, s, w, h,
-                            io.github.janhurn9400.liquidy.glass.WallpaperCropModel.liveZoom(this@MainActivity, w, h))?.asImageBitmap()
+                        io.github.janhurn9400.liquidy.glass.SpaceScene.still(this@MainActivity, s, w, h)?.asImageBitmap()
                     } }
                 }
                 val videoStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null,

@@ -90,6 +90,9 @@ the real wallpaper moves behind the window, and Android's window blur still blur
 Center, Control Center backdrop, previews, blur while Android's window blur is off) use a still: for Liquidy's own video
 wallpaper (data/VideoWallpaper) the first frame. Aligning glass by hand (GlassAlign) opts back into refracting a still.
 Our own video is the exception: glass/MovingWallpaper copies the wallpaper surface (PixelCopy, small, 12 per second,
+Both copies are drawn 1:1: Android zooms only wallpaper services that ask for it (`shouldZoomOutWallpaper`, hidden,
+false by default in AOSP; the system's still-picture wallpaper does, ours cannot). Applying that 1.1× anyway put the glass
+out of line with the picture (2026-12-26).
 only while the home screen is visible) and `WallpaperGlass` elements (dock, widgets, icons, tiles) bend that copy.
 Kyant `LiquidGlass` elements (menus, folders, fields) get the same picture from a backdrop layer of their own
 (HomeScreen `movingBackdrop`), so a new frame doesn't re-record the home content.
