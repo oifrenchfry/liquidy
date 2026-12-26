@@ -1029,24 +1029,22 @@ object MusicWidgetLayout {
     const val artistSize = 13f          // sp
     const val artistAlpha = 0.6f
     const val refreshMs = 1000L
-    // large and extra large: a "Recently Played" list. Measured off a published iOS 27 screenshot of the extra large
-    // widget (9to5Mac, June 2026); how many rows large holds is a guess
-    val listTop = Color(0xFFF2637A)
+    // large and extra large: a header over a "Recently Played" list. Measured off the extra large widget in the MacStories
+    // iOS 27 review (September 2026); large is inferred from it
+    val listTop = Color(0xFFFF6A7C)
     val listBottom = Color(0xFFF5233F)
-    const val listStart = 15f
-    const val listEnd = 13f
-    const val listHead = 49f            // the first row starts this far down
-    const val rowArt = 72f
-    const val rowCorner = 5f
-    const val rowTextGap = 20f
+    const val headWash = 0.07f
+    const val headBand = 139f           // header height, its padding included
+    const val headAlpha = 0.8f
+    const val listHead = 32f            // "Recently Played" line
+    const val listEnd = 12f
+    const val listBottomPad = 11f
+    const val rowArt = 49f
+    const val rowTextGap = 12f
     const val rowsLarge = 3
     const val rowsXl = 6
-    const val headSize = 17f            // sp
-    const val headGlyph = 18f
-    const val rowTitleSize = 14f        // sp
-    const val rowArtistSize = 13f       // sp
-    const val playCircle = 23f
-    const val playAlpha = 0.25f
+    const val headGlyph = 20f
+    const val playCircle = 27f
     const val recentMax = 9
     const val recentArtPx = 216
     const val recentArtQuality = 85
@@ -1055,7 +1053,6 @@ object MusicWidgetLayout {
     const val caption = 11f             // sp
     const val capsuleGap = 8f
     const val capsuleAlpha = 0.18f
-    const val headArt = 112f
 }
 
 /** The Shortcuts widget; [ESTIMATED] except where noted. */

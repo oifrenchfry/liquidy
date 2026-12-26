@@ -146,25 +146,23 @@ internal fun MusicWidget(cols: Int, rows: Int, modifier: Modifier) {
             if (now.playing) now.controller.transportControls.pause() else now.controller.transportControls.play()
         } else playAgain(context, track)
     }
-    if (cols >= 4 && rows >= 6) {
-        RecentList(L.rowsXl, modifier, { it.title == m?.title && it.artist == m?.artist && playing }, play)
-        return
-    }
     // what is on, or else the last thing that was
     val playingNow = m?.takeIf { it.title.isNotBlank() }
     val last = RecentlyPlayed.items.firstOrNull()
     val shown = playingNow?.let { RecentlyPlayed.Track(it.title, it.artist, it.art) } ?: last
     val before = RecentlyPlayed.items.filterNot { it.title == shown?.title && it.artist == shown?.artist }
-    MusicPlayer(shown, playingNow != null, playing, if (rows >= 4) before else null, cols, modifier, play)
+    val listed = when { rows >= 6 -> L.rowsXl; rows >= 4 -> L.rowsLarge; else -> 0 }
+    MusicPlayer(shown, playingNow != null, playing, before, listed, cols, modifier, play)
 }
 
 /**
- * Small to large. Medium and large follow published pictures of the original's widget (MakeUseOf, iOS 17): the cover, "Now
- * Playing", title, artist and a Play / Pause capsule on a plate coloured after the cover; large adds three earlier tracks.
- * No iOS 27 picture was found, and the small size is a guess.
+ * Small and medium follow published pictures of the original's widget (MakeUseOf, iOS 17): the cover, "Now Playing", title,
+ * artist and a Play / Pause capsule on a plate coloured after the cover; the small size is a guess. Extra large follows an
+ * iOS 27 picture (MacStories review, September 2026): that header on red, then a "Recently Played" band of six. Large is the
+ * same with three, inferred; the cover-coloured plate while something plays is carried over from the older pictures.
  */
 @Composable
-internal fun MusicPlayer(shown: RecentlyPlayed.Track?, live: Boolean, playing: Boolean, before: List<RecentlyPlayed.Track>?, cols: Int,
+internal fun MusicPlayer(shown: RecentlyPlayed.Track?, live: Boolean, playing: Boolean, before: List<RecentlyPlayed.Track>, listed: Int, cols: Int,
                          modifier: Modifier, play: (RecentlyPlayed.Track) -> Unit) {
     val tinted = LocalWidgetTinted.current
     val plate = remember(shown?.art) {
@@ -181,13 +179,19 @@ internal fun MusicPlayer(shown: RecentlyPlayed.Track?, live: Boolean, playing: B
         }
     }
     val words: @Composable () -> Unit = {
-        if (shown != null) BasicText(stringResource(if (live) R.string.widget_music_now else R.string.widget_music_recent).uppercase(),
+        // the listing sizes name the last thing played with no line above it, as in the iOS 27 picture
+        if (shown != null && (live || listed == 0)) BasicText(stringResource(if (live) R.string.widget_music_now else R.string.widget_music_recent).uppercase(),
             style = style(L.caption, faded, FontWeight.SemiBold), maxLines = 1)
         BasicText(shown?.title ?: stringResource(R.string.widget_music_idle), style = style(L.titleSize, weight = FontWeight.SemiBold),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         BasicText(shown?.artist.orEmpty(), style = style(L.artistSize, faded), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    val box = modifier.then(if (tinted) Modifier else Modifier.background(plate)).padding(L.pad.dp)
+    val back = when {
+        tinted -> Modifier
+        listed > 0 && !live -> Modifier.background(Brush.verticalGradient(listOf(L.listTop, L.listBottom)))
+        else -> Modifier.background(plate)
+    }
+    val box = modifier.then(back).padding(L.pad.dp)
     val head: @Composable (Modifier) -> Unit = { frame ->
         Row(frame) {
             cover(shown, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
@@ -216,27 +220,36 @@ internal fun MusicPlayer(shown: RecentlyPlayed.Track?, live: Boolean, playing: B
             }
             Column { words() }
         }
-        before == null -> head(box)
-        else -> Column(box) {
-            head(Modifier.fillMaxWidth().height(L.headArt.dp))
-            Spacer(Modifier.height(L.pad.dp))
-            if (before.isNotEmpty()) BasicText(stringResource(R.string.widget_music_recent).uppercase(),
-                style = style(L.caption, faded, FontWeight.SemiBold), maxLines = 1)
-            before.take(L.rowsLarge).forEach { track ->
-                Row(Modifier.fillMaxWidth().weight(1f).widgetTap { play(track) }, verticalAlignment = Alignment.CenterVertically) {
-                    cover(track, Modifier.fillMaxHeight(0.84f).aspectRatio(1f, matchHeightConstraintsFirst = true))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        BasicText(track.title, style = style(L.titleSize), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        BasicText(track.artist, style = style(L.artistSize, faded), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Box(Modifier.size(L.playCircle.dp).clip(CircleShape).background(Color.White.copy(alpha = L.capsuleAlpha))
-                        .semantics { contentDescription = "Play" }, contentAlignment = Alignment.Center) {
-                        Canvas(Modifier.size((L.playCircle * 0.42f).dp)) { playGlyph(false) }
+        listed == 0 -> head(box)
+        else -> Column(modifier.then(back)) {
+            // the header sits a shade lighter than the list under it
+            head(Modifier.fillMaxWidth().then(if (tinted) Modifier else Modifier.background(Color.White.copy(alpha = L.headWash)))
+                .height(L.headBand.dp).padding(L.pad.dp))
+            Column(Modifier.fillMaxWidth().weight(1f).padding(start = L.pad.dp, end = L.listEnd.dp, bottom = L.listBottomPad.dp)) {
+                Box(Modifier.height(L.listHead.dp), contentAlignment = Alignment.CenterStart) {
+                    if (before.isNotEmpty()) BasicText(stringResource(R.string.widget_music_recent).uppercase(),
+                        style = style(L.caption, Color.White.copy(alpha = L.headAlpha), FontWeight.SemiBold), maxLines = 1)
+                }
+                val tracks = before.take(listed)
+                tracks.forEach { track ->
+                    Row(Modifier.fillMaxWidth().weight(1f).widgetTap { play(track) }, verticalAlignment = Alignment.CenterVertically) {
+                        cover(track, Modifier.heightIn(max = L.rowArt.dp).fillMaxHeight(0.82f).aspectRatio(1f, matchHeightConstraintsFirst = true))
+                        Spacer(Modifier.width(L.rowTextGap.dp))
+                        Column(Modifier.weight(1f)) {
+                            BasicText(track.title, style = style(L.titleSize, weight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (track.artist.isNotBlank()) BasicText(track.artist, style = style(L.titleSize, faded), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                        }
+                        Spacer(Modifier.width(L.rowTextGap.dp))
+                        Box(Modifier.size(L.playCircle.dp).clip(CircleShape).background(Color.White.copy(alpha = L.capsuleAlpha))
+                            .semantics { contentDescription = "Play" }, contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.size((L.playCircle * 0.42f).dp)) { playGlyph(false) }
+                        }
                     }
                 }
+                // rows keep their height when fewer tracks are known
+                repeat(listed - tracks.size) { Spacer(Modifier.weight(1f)) }
             }
-            repeat(L.rowsLarge - before.take(L.rowsLarge).size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -258,46 +271,6 @@ private fun playAgain(c: Context, track: RecentlyPlayed.Track) {
     // an app without that action is simply opened
     runCatching { c.startActivity(ask) }.onFailure {
         c.packageManager.getLaunchIntentForPackage(track.app)?.let { open -> runCatching { c.startActivity(open) } }
-    }
-}
-
-@Composable
-private fun RecentList(rows: Int, modifier: Modifier, isPlaying: (RecentlyPlayed.Track) -> Boolean, play: (RecentlyPlayed.Track) -> Unit) {
-    val tinted = LocalWidgetTinted.current
-    val back = if (tinted) Modifier else Modifier.background(Brush.verticalGradient(listOf(L.listTop, L.listBottom)))
-    val faded = Color.White.copy(alpha = L.artistAlpha)
-    Column(modifier.then(back).padding(start = L.listStart.dp, end = L.listEnd.dp, bottom = L.listEnd.dp)) {
-        Row(Modifier.fillMaxWidth().height(L.listHead.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText(stringResource(R.string.widget_music_recent), Modifier.weight(1f), style = TextStyle(fontFamily = Inter,
-                fontWeight = FontWeight.Bold, fontSize = L.headSize.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Canvas(Modifier.size(L.headGlyph.dp)) { note(size.width) }
-        }
-        val tracks = RecentlyPlayed.items.take(rows)
-        if (tracks.isEmpty()) BasicText(stringResource(R.string.widget_music_idle),
-            style = TextStyle(fontFamily = Inter, fontSize = L.rowTitleSize.sp, color = faded))
-        tracks.forEach { track ->
-            Row(Modifier.fillMaxWidth().weight(1f).widgetTap { play(track) }, verticalAlignment = Alignment.CenterVertically) {
-                // square, as large as the measured art or what the row leaves
-                Box(Modifier.heightIn(max = L.rowArt.dp).fillMaxHeight(0.82f).aspectRatio(1f, matchHeightConstraintsFirst = true)
-                    .clip(RoundedCornerShape(L.rowCorner.dp)).background(L.artEmpty)) {
-                    track.art?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                }
-                Spacer(Modifier.width(L.rowTextGap.dp))
-                Column(Modifier.weight(1f)) {
-                    BasicText(track.title, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold,
-                        fontSize = L.rowTitleSize.sp, color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText(track.artist, style = TextStyle(fontFamily = Inter, fontSize = L.rowArtistSize.sp, color = faded),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.width(L.listEnd.dp))
-                Box(Modifier.size(L.playCircle.dp).clip(CircleShape).background(Color.White.copy(alpha = L.playAlpha))
-                    .semantics { contentDescription = "Play" }, contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.size((L.playCircle * 0.42f).dp)) { playGlyph(isPlaying(track)) }
-                }
-            }
-        }
-        // rows keep their height when fewer tracks are known
-        repeat(rows - maxOf(tracks.size, 1)) { Spacer(Modifier.weight(1f)) }
     }
 }
 
