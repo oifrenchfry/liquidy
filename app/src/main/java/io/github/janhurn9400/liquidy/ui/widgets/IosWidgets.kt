@@ -83,6 +83,9 @@ object IosWidgetTypes {
     const val CONTACTS = "ios:contacts"
     val all = listOf(CLOCK, CALENDAR, MONTH, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS, CONTACTS, CALENDAR_LIST)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
+    /** The month is offered small only (one page in the gallery, same recordings). */
+    val smallOnly = setOf(MONTH)
+
     val extraLarge = setOf(CALENDAR, CALENDAR_LIST, WEATHER, PHOTOS, REMINDERS, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS)
 }
 
@@ -187,7 +190,8 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.REMINDERS -> RemindersWidget(cols, rows, modifier)
         IosWidgetTypes.CLOCK -> io.github.janhurn9400.liquidy.data.WorldClock.City.decode(config).let { if (cols >= 4) WorldClocks(modifier, it) else ClockWidget(modifier, it) }
         IosWidgetTypes.CALENDAR_LIST -> if (rows >= 4) CalendarList(modifier, config) else CalendarWidget(cols, modifier, config)
-        IosWidgetTypes.CALENDAR -> when { rows >= 6 -> CalendarDays(modifier, config); rows >= 4 -> CalendarList(modifier, config); else -> CalendarWidget(cols, modifier, config) }
+        // "Up Next": large and extra large show today's and tomorrow's hours (gallery recordings, youtube qXTbxf84IeY and d3r6kq6ia3I)
+        IosWidgetTypes.CALENDAR -> if (rows >= 4) CalendarDays(modifier, config) else CalendarWidget(cols, modifier, config)
         IosWidgetTypes.MONTH -> MonthWidget(cols, rows, modifier)
         IosWidgetTypes.BATTERY -> BatteryWidget(cols, rows, modifier)
         IosWidgetTypes.SCREEN_TIME -> ScreenTimeWidget(cols, rows, modifier)

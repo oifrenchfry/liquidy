@@ -406,6 +406,9 @@ class HomeModel(
             "android" -> androidWidgetOffersXl(w.appWidgetId)
             else -> w.type in io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.extraLarge
         }
+        // one already placed larger keeps its size as a step, so it can be taken down to small
+        widgets[key]?.takeIf { it.type in io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.smallOnly }
+            ?.let { return listOf(WIDGET_SIZES.first(), it.cols to it.rows).distinct() }
         return if (widgets[key]?.let(::xl) == true) WIDGET_SIZES + WIDGET_XL else WIDGET_SIZES
     }
 
@@ -484,6 +487,7 @@ class HomeModel(
         val r = resize ?: return
         val spec = widgets[r.key] ?: return
         val steps = widgetSizes(r.key).map { it to geo.widgetSize(it.first, it.second) }
+        if (steps.size < 2) return
         val min = steps.first().second; val max = steps.last().second; val large = geo.widgetSize(4, 4)
         fun rb(v: Float, lo: Float, hi: Float): Float = when {
             v < lo -> lo - (lo - v) * RESIZE_RUBBER
