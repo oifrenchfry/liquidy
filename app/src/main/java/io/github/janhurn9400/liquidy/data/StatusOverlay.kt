@@ -458,6 +458,7 @@ object StatusOverlay {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downX = ev.rawX; downY = ev.rawY; pulling = false
                     blockExpand(true)
+                    holdFocus(t, true)
                     tracker?.recycle(); tracker = android.view.VelocityTracker.obtain().also { it.addMovement(ev) }
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
@@ -467,6 +468,7 @@ object StatusOverlay {
                     if (pulling) { pullPt = (dy - slop).coerceAtLeast(0f) / d; ccModel?.pull(pullPt, screenPt) }
                 }
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    holdFocus(t, false)
                     tracker?.addMovement(ev)
                     if (!pulling) passTap(ev, downX, downY, slop)
                     // a fast pull may be taken over before our first move past the slop arrives
@@ -514,6 +516,7 @@ object StatusOverlay {
         t.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, v.width, v.height))
         }
+        keepShadeAway(t)
         if (ph) followStatusBar(t)
         runCatching { wm.addView(t, lp); touch = t }.onFailure { android.util.Log.w("StatusOverlay", "addView touch", it) }
     }
@@ -578,6 +581,46 @@ object StatusOverlay {
                 }
             }, ms)
         }
+    }
+
+    /**
+     * Android hands a swipe from the top edge to its shade, taking the touch away from us, unless the window that
+     * controls the system bars asks for them to be shown by swipe (AOSP DisplayPolicy.requestTransientBars, which
+     * otherwise calls transferTouch). That window is the focused one: a window of ours that asks for it and has focus
+     * keeps the whole pull, without root or Shizuku. [takeFocus]: a panel that wants focus anyway takes it only here,
+     * after asking, so it is never focused without the request (add it with FLAG_NOT_FOCUSABLE).
+     */
+    internal fun keepShadeAway(v: android.view.View, takeFocus: Boolean = false) {
+        v.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {
+                v.windowInsetsController?.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (takeFocus) relayout(v) { it and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() }
+            }
+            override fun onViewDetachedFromWindow(v: android.view.View) {}
+        })
+    }
+
+    /**
+     * A pull zone takes focus only while a finger is on it (see [keepShadeAway]); the app keeps its keyboard. On the
+     * home screen the launcher holds focus and asks for the same itself.
+     */
+    internal fun holdFocus(v: android.view.View, on: Boolean) {
+        if (on && (home || Privileged.via != Privileged.Via.None)) return
+        val notFocusable = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        val keepKeyboard = WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+        // focusable windows are touch-modal unless told otherwise: the app must keep its own touches
+        relayout(v) {
+            if (on) it and notFocusable.inv() or keepKeyboard or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+            else it and keepKeyboard.inv() or notFocusable
+        }
+    }
+
+    private fun relayout(v: android.view.View, flags: (Int) -> Int) {
+        val lp = v.layoutParams as? WindowManager.LayoutParams ?: return
+        val want = flags(lp.flags)
+        if (want == lp.flags || !v.isAttachedToWindow) return
+        lp.flags = want
+        runCatching { v.context.getSystemService(WindowManager::class.java).updateViewLayout(v, lp) }
     }
 
     /** Phone style: how wide a pull zone is — half the status bar without the Dynamic Island in the middle. */
@@ -652,7 +695,8 @@ object StatusOverlay {
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            (if (duo) WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE else 0) or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            // phone style: focusable once attached ([keepShadeAway])
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 (if (blurBehind) WindowManager.LayoutParams.FLAG_BLUR_BEHIND else 0),
             PixelFormat.TRANSLUCENT,
@@ -738,6 +782,7 @@ object StatusOverlay {
                 if (code == android.view.KeyEvent.KEYCODE_BACK) { if (ev.action == android.view.KeyEvent.ACTION_UP) ccModel?.back(); true } else false
             }
         }
+        if (!duo) keepShadeAway(v, takeFocus = true)
         runCatching { wm.addView(v, lp); ccView = v; if (!duo) v.requestFocus() }.onFailure { o.stop(); ccOwner = null; dropBlur(); return }
     }
 
@@ -786,6 +831,7 @@ object StatusOverlay {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downX = ev.rawX; downY = ev.rawY; pulling = false
                     blockExpand(true)
+                    holdFocus(t, true)
                     tracker?.recycle(); tracker = android.view.VelocityTracker.obtain().also { it.addMovement(ev) }
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
@@ -795,6 +841,7 @@ object StatusOverlay {
                     if (pulling) { ncPullPt = (ev.rawY - slop).coerceAtLeast(0f) / d; ncModel?.pull(ncPullPt, screenPt) }
                 }
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    holdFocus(t, false)
                     tracker?.addMovement(ev)
                     if (!pulling) passTap(ev, downX, downY, slop)
                     if (ph && !pulling && ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL && ev.rawY >= downY) {
@@ -830,6 +877,7 @@ object StatusOverlay {
         t.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             v.systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, v.width, v.height))
         }
+        keepShadeAway(t)
         if (ph) followStatusBar(t)
         runCatching { wm.addView(t, lp); ncTouch = t }.onFailure { android.util.Log.w("StatusOverlay", "addView ncTouch", it) }
     }
@@ -890,13 +938,15 @@ object StatusOverlay {
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             title = "Liquidy Notification Center"
         }
+        keepShadeAway(v, takeFocus = true)
         runCatching { wm.addView(v, lp); ncView = v; v.requestFocus() }.onFailure { o.stop(); ncOwner = null; blockExpand(false) }
         // released too little to show anything: nothing will ever appear → close again
         main.postDelayed({ if (ncModel?.let { !it.open && it.shown <= 0.001f } == true) closeNc() }, L.CLOSE_CHECK_MS)
