@@ -491,9 +491,16 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     val shizuku = io.github.janhurn9400.liquidy.data.ShizukuShell
                     remember(tick) { shizuku.refresh() }
                     ToggleRow(stringResource(R.string.settings_sec_switcher), switcher.enabled) { switcher.set(context, it) }
-                    if (switcher.enabled && !shizuku.ready) {
+                    if (switcher.enabled && !io.github.janhurn9400.liquidy.data.PowerButtonService.enabled(context)) {
                         Divider()
                         LinkRow(stringResource(R.string.switcher_allow)) {
+                            open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }
+                    }
+                    // Shizuku is an extra for those who already have it: never ask anyone to install it for this
+                    if (switcher.enabled && !shizuku.ready && context.packageManager.getLaunchIntentForPackage(shizuku.PACKAGE) != null) {
+                        Divider()
+                        LinkRow(stringResource(R.string.switcher_shizuku)) {
                             if (!shizuku.requestPermission()) context.packageManager.getLaunchIntentForPackage(shizuku.PACKAGE)
                                 ?.let { open(context, it) }
                         }

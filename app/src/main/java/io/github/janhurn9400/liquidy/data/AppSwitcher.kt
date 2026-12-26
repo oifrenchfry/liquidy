@@ -1,9 +1,15 @@
 package io.github.janhurn9400.liquidy.data
 
+import android.accessibilityservice.AccessibilityService
 import android.app.ActivityManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherApps
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -21,17 +27,24 @@ import rikka.shizuku.SystemServiceHelper
 import java.util.concurrent.Executors
 
 /**
- * Liquidy's own app switcher (Settings › Home Screen, off by default). Android shows an app no other app's tasks or
- * pictures; with Shizuku the calls below run with the shell user's rights, which may. Pictures live in [pictures] only
- * while the switcher is open: nothing is written to storage or sent anywhere. Without Shizuku the gesture opens
- * Android's own switcher.
+ * Liquidy's own app switcher (Settings › Home Screen, off by default).
+ *
+ * Android shows a launcher no other app's tasks or pictures. So Liquidy keeps its own list: its accessibility service
+ * reports which app comes to the front, and with Android 14+ it takes a picture of an app's window as that app is left.
+ * Usage access, if it is on, fills the list after a restart. Both list and pictures live in memory only. Tapping a card
+ * starts the app again; swiping it away only takes the card out, as no launcher may quit another app.
+ *
+ * With Shizuku (optional) the calls further below run with the shell user's rights instead: Android's real task list
+ * and pictures, and swiping a card away quits the app.
  */
 object AppSwitcher {
-    /** One open app. [picture] is filled in later, and stays empty for apps that block screenshots. */
+    /** One card. [id] is Android's task id with Shizuku, else a number of our own. */
     data class Task(val id: Int, val component: ComponentName, val user: UserHandle)
 
     private const val PREFS = "app_switcher"
     private const val MAX = 16
+    private const val MAX_PICTURES = 8
+    private const val USAGE_WINDOW = 24 * 60 * 60 * 1000L
 
     var enabled by mutableStateOf(false)
         private set
@@ -53,18 +66,135 @@ object AppSwitcher {
     fun set(c: Context, on: Boolean) {
         enabled = on
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
-        if (!on) close()
+        if (!on) { close(); forget() }
     }
 
-    /** Shows the switcher: with Shizuku ready it lists the open apps, otherwise the view explains what it needs. */
+    // ── Our own list, without Shizuku ───────────────────────────────────────────────────
+
+    private class Seen(val task: Task, var picture: Bitmap? = null)
+
+    private data class Key(val pkg: String, val user: UserHandle)
+
+    /** Newest last. Only touched on the main thread. */
+    private val seen = LinkedHashMap<Key, Seen>()
+    /** Cards swiped away, with the time, so that usage access does not bring them back. */
+    private val dismissed = HashMap<Key, Long>()
+    private var nextId = 1
+    /** The app in front and its window, to take its picture when it is left. */
+    private var front: Pair<Key, Int>? = null
+    /** Whether [tasks] is Android's list (Shizuku) or ours. */
+    private var real = false
+
+    internal fun forget() { seen.clear(); dismissed.clear(); front = null }
+
+    /**
+     * A window came to the front (from the accessibility service). Only activities count: keyboards, dialogs and
+     * Liquidy's own overlays are no apps.
+     */
+    fun onWindow(service: AccessibilityService, pkg: String, className: String, windowId: Int) {
+        if (!enabled) return
+        val pm = service.packageManager
+        if (runCatching { pm.getActivityInfo(ComponentName(pkg, className), 0) }.isFailure) return
+        val user = android.os.Process.myUserHandle()
+        val next = if (keep(pkg, service.packageName, home(service))) Key(pkg, user) else null
+        front?.let { (left, window) -> if (left != next) takePicture(service, left, window) }
+        front = next?.takeIf { note(service, it) }?.let { it to windowId }
+    }
+
+    /** Puts the app at the newest place. False for what has no card: no launcher icon, or a hidden app. */
+    private fun note(c: Context, key: Key): Boolean {
+        if (AppLocks.of(c, key.pkg, key.user) == AppLocks.State.Hidden) { seen.remove(key); return false }
+        val old = seen.remove(key)
+        seen[key] = old ?: Seen(Task(nextId++, launcherActivity(c, key) ?: return false, key.user))
+        dismissed.remove(key)
+        while (seen.size > MAX) seen.remove(seen.keys.first())
+        return true
+    }
+
+    private fun launcherActivity(c: Context, key: Key): ComponentName? = runCatching {
+        c.getSystemService(LauncherApps::class.java).getActivityList(key.pkg, key.user).firstOrNull()?.componentName
+    }.getOrNull()
+
+    private fun home(c: Context) = c.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN)
+        .addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
+
+    /**
+     * The window of the app that was just left is still there while Android animates it away. Android refuses windows
+     * that block screenshots; then the card keeps no picture. Locked apps are never pictured.
+     */
+    private fun takePicture(service: AccessibilityService, key: Key, window: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        if (AppLocks.of(service, key.pkg, key.user) != AppLocks.State.Open) { seen[key]?.picture = null; return }
+        runCatching {
+            service.takeScreenshotOfWindow(window, exec, object : AccessibilityService.TakeScreenshotCallback {
+                override fun onSuccess(r: AccessibilityService.ScreenshotResult) {
+                    // half size: a card is smaller than the screen, and several pictures stay in memory
+                    val small = runCatching {
+                        val full = Bitmap.wrapHardwareBuffer(r.hardwareBuffer, r.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
+                        r.hardwareBuffer.close()
+                        full?.let { Bitmap.createScaledBitmap(it, maxOf(1, it.width / 2), maxOf(1, it.height / 2), true) }
+                    }.getOrNull() ?: return
+                    main.post { store(key, small) }
+                }
+                override fun onFailure(errorCode: Int) {
+                    android.util.Log.i("AppSwitcher", "no picture of ${key.pkg}: $errorCode")
+                    if (errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW) main.post { seen[key]?.picture = null }
+                }
+            })
+        }.onFailure { android.util.Log.w("AppSwitcher", "picture", it) }
+    }
+
+    private fun store(key: Key, picture: Bitmap) {
+        if (!enabled) return
+        val s = seen[key] ?: return
+        s.picture = picture
+        seen.values.reversed().filter { it.picture != null }.drop(MAX_PICTURES).forEach { it.picture = null }
+        if (open && !real) pictures[s.task.id] = picture.asImageBitmap()
+    }
+
+    /** Apps opened before Liquidy started, from usage access if the user turned it on. Oldest go behind what we saw. */
+    private fun addFromUsage(c: Context) {
+        if (!ScreenTime.granted(c)) return
+        val own = c.packageName
+        val home = home(c)
+        val now = System.currentTimeMillis()
+        val events = runCatching { c.getSystemService(UsageStatsManager::class.java).queryEvents(now - USAGE_WINDOW, now) }
+            .getOrNull() ?: return
+        val last = HashMap<String, Long>()
+        val e = UsageEvents.Event()
+        while (events.getNextEvent(e)) if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) last[e.packageName] = e.timeStamp
+        val user = android.os.Process.myUserHandle()
+        val older = LinkedHashMap<Key, Seen>()
+        for ((pkg, time) in last.entries.sortedBy { it.value }) {
+            val key = Key(pkg, user)
+            if (!keep(pkg, own, home) || key in seen || time <= (dismissed[key] ?: 0L)) continue
+            if (AppLocks.of(c, pkg, user) == AppLocks.State.Hidden) continue
+            older[key] = Seen(Task(nextId++, launcherActivity(c, key) ?: continue, user))
+        }
+        if (older.isEmpty()) return
+        val newer = LinkedHashMap(seen)
+        seen.clear(); seen.putAll(older); seen.putAll(newer)
+        while (seen.size > MAX) seen.remove(seen.keys.first())
+    }
+
+    /** Is there any way to know which apps were opened? */
+    fun canList(c: Context) = ShizukuShell.ready || PowerButtonService.enabled(c) || ScreenTime.granted(c) || seen.isNotEmpty()
+
+    /** Shows the switcher: Android's list with Shizuku, else our own. */
     fun show(c: Context) {
         ShizukuShell.refresh()
-        val own = c.packageName
-        val home = c.packageManager.resolveActivity(android.content.Intent(android.content.Intent.ACTION_MAIN)
-            .addCategory(android.content.Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
         val mine = ++generation
         tasks = null; pictures.clear(); closing.clear(); open = true
-        if (!ShizukuShell.ready) return
+        real = ShizukuShell.ready
+        if (!real) {
+            addFromUsage(c)
+            val list = seen.values.reversed().filter { AppLocks.of(c, it.task.component.packageName, it.task.user) != AppLocks.State.Hidden }
+            list.forEach { s -> s.picture?.let { pictures[s.task.id] = it.asImageBitmap() } }
+            tasks = list.map { it.task }
+            return
+        }
+        val own = c.packageName
+        val home = home(c)
         exec.execute {
             val list = runCatching { recent() }.onFailure { android.util.Log.w("AppSwitcher", "tasks", it) }
                 .getOrDefault(emptyList()).filter { keep(it.component.packageName, own, home) }
@@ -86,20 +216,32 @@ object AppSwitcher {
         open = false; tasks = null; pictures.clear(); closing.clear()
     }
 
-    /** Back to the app where it was left. */
-    fun resume(t: Task) {
+    /** Back to the app. Without Shizuku it is started like from its icon, which returns to where it was left. */
+    fun resume(c: Context, t: Task) {
+        val fromAndroid = real
         close()
+        if (!fromAndroid) {
+            runCatching { c.getSystemService(LauncherApps::class.java).startMainActivity(t.component, t.user, null, null) }
+                .onFailure { android.util.Log.w("AppSwitcher", "resume", it) }
+            return
+        }
         exec.execute {
             runCatching { call("startActivityFromRecents") { if (it == Int::class.javaPrimitiveType) t.id else null } }
                 .onFailure { android.util.Log.w("AppSwitcher", "resume", it) }
         }
     }
 
-    /** Quit: the same as swiping the app away in Android's switcher. */
+    /** Swiped away. With Shizuku the app is quit like in Android's switcher; else only its card goes. */
     fun quit(t: Task) {
         closing.add(t.id)
         tasks = tasks?.filter { it.id != t.id }
         pictures.remove(t.id)
+        if (!real) {
+            val key = Key(t.component.packageName, t.user)
+            seen.remove(key); dismissed[key] = System.currentTimeMillis()
+            if (front?.first == key) front = null
+            return
+        }
         exec.execute {
             runCatching { call("removeTask") { if (it == Int::class.javaPrimitiveType) t.id else null } }
                 .onFailure { android.util.Log.w("AppSwitcher", "quit", it) }
