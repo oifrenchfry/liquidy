@@ -343,7 +343,7 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
             // where the original has it (332, 710 pt on 402 × 874); above the widgets when they sit at the bottom
             WallpaperOptions(bottomRowTop = if (LockStyle.widgetsLow) lowSlotPt else null)
         }
-        if (LockStyle.wallpaper == SilkWallpaper.ID && LockStyle.variant == 2 && !colouring) {
+        if (LockStyle.wallpaper == SilkWallpaper.ID && LockStyle.variant == SilkWallpaper.COLOUR && !colouring) {
             ColourButton(if (LockStyle.widgetsLow) lowSlotPt else null) { model.sheet = "silk" }
         }
         if (photo && !LockStyle.extend) CropHint(clockBottomPt)
@@ -641,7 +641,7 @@ private fun SilkSection(model: NotificationCenterModel) {
     BasicText("Folds of light and shadow that can change with the time of day, or take the colour of your choice.",
         Modifier.padding(start = 4.dp), style = text(13f, FontWeight.Normal).copy(textAlign = TextAlign.Start))
     val context = LocalContext.current
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         SilkWallpaper.styles.forEachIndexed { style, name ->
             var rect by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             val image = androidx.compose.runtime.remember {

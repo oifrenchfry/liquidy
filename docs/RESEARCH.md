@@ -1074,3 +1074,6 @@ Source: the same filmed walkthrough. Our own folds in that manner, no artwork fr
   their length, two neighbouring hues, dithered. Worked out once per size, then recoloured by table lookup.
 - [ESTIMATED] the fold shapes and shading, the colours at other times of day than the afternoon, spring timings.
 - Not built: the free colour picker behind the ringed well (the well goes back to grey).
+
+Added 2026-12-26 from two pictures the user sent: Silk has a Dark and a Light style in their colourways
+[MEASURED visually], and a second built-in "Dunes" (light and dark), our own drawing [ESTIMATED].

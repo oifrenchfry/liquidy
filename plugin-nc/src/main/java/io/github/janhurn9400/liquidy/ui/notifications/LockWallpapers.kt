@@ -70,7 +70,7 @@ object LockWallpapers {
         // the live ones are redrawn when what they show has moved on
         if (id == WEATHER) return weatherNow().let { (code, day) -> code * 2 + if (day) 1 else 0 }
         if (id == ASTRONOMY) return (System.currentTimeMillis() / HOUR_MS).toInt()
-        if (id == SilkWallpaper.ID) return if (variant == 1) minuteOfDay() / 10 else 0
+        if (id == SilkWallpaper.ID) return if (variant == SilkWallpaper.DYNAMIC) minuteOfDay() / 10 else 0
         val n = shuffleFiles(id).size
         if (n == 0) return 0
         val now = System.currentTimeMillis()
@@ -88,13 +88,15 @@ object LockWallpapers {
     }
 
     /** "Featured" in Add New: Home Screen, Stripes, then the gradients. */
-    val featured: List<Featured> = listOf(Featured("home", 0, "Home Screen"), Featured("stripes", 0, "Stripes")) +
+    val featured: List<Featured> = listOf(Featured(DuneWallpaper.ID, 0, "Dunes"), Featured(DuneWallpaper.ID, 1, "Dunes Dark"),
+        Featured("home", 0, "Home Screen"), Featured("stripes", 0, "Stripes")) +
         gradients.mapIndexed { i, g -> Featured("gradient", i, g.first) }
 
     fun variants(id: String): List<String> = when {
         id == "gradient" -> gradients.map { it.first }
         id == ASTRONOMY -> skies
         id == SilkWallpaper.ID -> SilkWallpaper.styles
+        id == DuneWallpaper.ID -> DuneWallpaper.styles
         id == "colour" -> colours.map { it.first }
         id == "stripes" -> filters
         id.startsWith("photo:") -> photoVariants
@@ -111,6 +113,7 @@ object LockWallpapers {
         id == WEATHER -> "WEATHER"
         id == ASTRONOMY -> "ASTRONOMY"
         id == SilkWallpaper.ID -> "SILK"
+        id == DuneWallpaper.ID -> "DUNES"
         id == "colour" -> "COLOUR"
         id.startsWith(EMOJI) -> "EMOJI"
         id.startsWith("photo:") -> "PHOTO"
@@ -137,6 +140,7 @@ object LockWallpapers {
             }
             "gradient" -> drawRect(Brush.verticalGradient(gradients[variant.coerceIn(0, gradients.lastIndex)].second))
             WEATHER -> weatherNow().let { (code, day) -> with(SkyWallpapers) { weather(code, day) } }
+            DuneWallpaper.ID -> with(DuneWallpaper) { drawDunes(variant) }
             ASTRONOMY -> with(SkyWallpapers) { astronomy(variant, System.currentTimeMillis()) }
             "colour" -> drawRect(colours[variant.coerceIn(0, colours.lastIndex)].second)
         }

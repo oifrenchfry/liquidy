@@ -24,10 +24,14 @@ object SilkWallpaper {
     data class Look(val top: Ramp, val bottom: Ramp)
 
     const val ID = "silk"
-    val styles = listOf("Silk", "Dynamic", "Colour")
+    val styles = listOf("Dark", "Light", "Dynamic", "Colour")
+    const val DYNAMIC = 2
+    const val COLOUR = 3
 
     private fun ramp(shadow: Long, mid: Long, high: Long) = Ramp(Color(shadow), Color(mid), Color(high))
-    private val night = Look(ramp(0xFF080520, 0xFF342678, 0xFFAA96F5), ramp(0xFF030622, 0xFF1C3082, 0xFF82AAFA))
+    // dark and light: [MEASURED visually] from the two colourways in a picture the user sent
+    private val night = Look(ramp(0xFF090A14, 0xFF343457, 0xFF9C9CCB), ramp(0xFF070914, 0xFF27304F, 0xFF8EA6D2))
+    private val daylight = Look(ramp(0xFF5A3E26, 0xFFC39A70, 0xFFFFF4E2), ramp(0xFF4C4658, 0xFFACA2B0, 0xFFF6F1EC))
     private val dawn = Look(ramp(0xFF4A2E40, 0xFFBE869A, 0xFFFFE6DC), ramp(0xFF3E3656, 0xFF9A88B8, 0xFFF6EAFF))
     private val day = Look(ramp(0xFF4E383E, 0xFFB292A0, 0xFFFFECE8), ramp(0xFF343652, 0xFF929AC0, 0xFFEAF2FF))
     private val evening = Look(ramp(0xFF3A1C2E, 0xFF9C5874, 0xFFFFCCB0), ramp(0xFF1E1A48, 0xFF5A4C98, 0xFFD6C4FF))
@@ -75,7 +79,8 @@ object SilkWallpaper {
 
     fun look(style: Int, argb: Int, level: Float, minute: Int): Look = when (style) {
         0 -> night
-        1 -> dynamic(minute)
+        1 -> daylight
+        DYNAMIC -> dynamic(minute)
         else -> tinted(argb, level)
     }
 
