@@ -8,6 +8,15 @@ import io.github.janhurn9400.liquidy.tuning.tunable
  */
 object Motion {
 
+    // M-NC-PINCH — pinch on the Lock Screen's notifications changes the layout once the fingers' distance has changed to
+    // this share (or its inverse when spreading). [ESTIMATED]
+    val ncPinch = tunable("M-NC-PINCH.ratio", "Pinch changes the layout from", "Motion", 0.75f, 0.4f, 0.95f, "×")
+
+    /** M-PAGE.clamp — back onto the last page after pages went away. [ESTIMATED] */
+    val pageClamp = androidx.compose.animation.core.spring<Float>(1f, 380f)
+    /** M-NOTES.sheet — the Notes sheet comes and goes. [ESTIMATED] */
+    val notesSheet = androidx.compose.animation.core.spring<Float>(0.85f, 500f)
+
     // M-PAGE — page settle. [MEASURED] 4 swipes: response 0.32–0.38 s, ζ 0.89–0.92
     val page = iosSpring("M-PAGE", "Page settle", response = 0.36f, dampingFraction = 0.90f)
 
@@ -110,6 +119,17 @@ object Motion {
     val unlockStaggerBase = tunable("M-UNLOCK.staggerBase", "Unlock zoom – response factor at the centre", "Motion", 0.79f, 0.3f, 2f, "×")
     val unlockStaggerSlope = tunable("M-UNLOCK.staggerSlope", "Unlock zoom – response factor per screen width", "Motion", 0.82f, 0f, 3f, "×")
     /** The spring already runs this long when the first frame is shown (first visible frame ≈ 4.4×) [MEASURED 2.5 frames]. */
+    /** Space live wallpapers, all [ESTIMATED]: one sway of the Earth and of the Moon, one turn of the other planets, how fast Mercury circles the
+     * Sun, and the frame rate (also the glass's). */
+    val earthSway = tunable("M-EARTH.sway", "Earth wallpaper – one sway", "Motion", 90f, 30f, 600f, "s")
+    val moonSway = tunable("M-MOON.sway", "Moon wallpaper – one sway", "Motion", 40f, 10f, 120f, "s")
+    val solarDrift = tunable("M-SOLAR.drift", "Solar system wallpaper – inner planet", "Motion", 6f, 1f, 30f, "°/s")
+    val planetTurn = tunable("M-PLANET.turn", "Planet wallpapers – one turn", "Motion", 240f, 60f, 900f, "s")
+    /** Zoom on unlock of the space wallpapers: the flight from the Lock Screen's picture to the close view [ESTIMATED]. */
+    val astronomyZoom = tunable("M-ASTRO.zoom", "Space wallpapers – zoom on unlock", "Motion", 1.8f, 0.4f, 3f, "s")
+    val solarPush = tunable("M-SOLAR.push", "Solar system wallpaper – one slow push in a shot", "Motion", 36f, 10f, 120f, "s")
+    val spaceFps = tunable("M-SPACE.fps", "Space wallpapers – frames per second", "Motion", 20f, 5f, 60f, "1/s")
+
     /**
      * Earliest start after the home screen is revealed: fingerprint unlock on Android plays its own circular reveal from
      * the sensor (LineageOS 23.2: 0.19–0.23 s, measured on the Mi 11 Lite) — the icons fly once it has (almost) uncovered
@@ -266,6 +286,9 @@ object Motion {
     val widgetResize = iosSpring("M-WIDGET-RESIZE", "Widget settle", response = 0.35f, dampingFraction = 0.86f)
     val widgetResizeBlurOut = tunable("M-WIDGET-RESIZE.blurOut", "Content sharp again", "Widgets", 220f, 0f, 800f, "ms")
 
+    val switcherOpen = iosSpring("M-SWITCHER", "App switcher: open", response = 0.35f, dampingFraction = 0.9f) // [ESTIMATED]
+    val switcherSnap = iosSpring("M-SWITCHER.snap", "App switcher: settle on a card", response = 0.35f, dampingFraction = 1.0f) // [ESTIMATED]
+    val switcherQuit = iosSpring("M-SWITCHER.quit", "App switcher: swipe an app away", response = 0.3f, dampingFraction = 1.0f) // [ESTIMATED]
     // M-HOME-RETURN — app close: home screen (Android wallpaper + icons) appears blurred and sharpens,
     // nothing moves (iOS, user observation). Strength like the open search, spring [ESTIMATED]
     val homeReturn = iosSpring("M-HOME-RETURN", "App close: sharpen", response = 0.45f, dampingFraction = 1.0f)
@@ -546,8 +569,11 @@ object Motion {
     val volTapLen = iosSpring("M-VOL.tapLen", "Tapped: length grows into the pill", response = 0.38f, dampingFraction = 0.85f)
     val volSnap = iosSpring("M-VOL.snap", "Volume setup: bar snaps to the nearest edge", response = 0.4f, dampingFraction = 0.78f) // [ESTIMATED]
 
-    // M-ISLAND — Dynamic Island: compact ↔ expanded, appearing, second activity splitting off [ESTIMATED]
-    val islandOpen = iosSpring("M-ISLAND.open", "Island – expand", response = 0.42f, dampingFraction = 0.76f)
+    // M-ISLAND — Dynamic Island: compact ↔ expanded, appearing, second activity splitting off [ESTIMATED] unless marked
+    // [MEASURED] a call card growing out of the island, filmed iOS 27 phone at 30 fps (youtube VAzZIJESxok 0:26.4–0:26.8, fit 1–2 %):
+    // the height arrives before the width
+    val islandOpen = iosSpring("M-ISLAND.open", "Island – expand, width", response = 0.485f, dampingFraction = 0.86f)
+    val islandOpenTall = iosSpring("M-ISLAND.openTall", "Island – expand, height", response = 0.375f, dampingFraction = 0.8f)
     val islandClose = iosSpring("M-ISLAND.close", "Island – collapse", response = 0.38f, dampingFraction = 0.86f)
     val islandShow = iosSpring("M-ISLAND.show", "Island – activity appears / leaves", response = 0.45f, dampingFraction = 0.78f)
     val islandPress = iosSpring("M-ISLAND.press", "Island – swells while held", response = 0.3f, dampingFraction = 0.8f)

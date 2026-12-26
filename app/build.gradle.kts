@@ -14,8 +14,8 @@ android {
         // 33: RenderEffect blur (31) + AGSL RuntimeShader (33), see docs/ARCHITECTURE.md
         minSdk = 33
         targetSdk = 36
-        versionCode = 26
-        versionName = "0.15.1"
+        versionCode = 27
+        versionName = "0.16.0"
     }
 
     // the phone test build only needs the phone's processor (≈ 9 MB smaller)

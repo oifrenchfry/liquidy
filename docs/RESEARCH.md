@@ -45,7 +45,7 @@ Measurement scripts: see `tools/measure/`.
 | Search | swipe down → search with "Siri Suggestions" at the top, search field above the keyboard at the bottom (IMG_3131) | [SOURCED] + screenshot | [Macworld](https://www.macworld.com/article/3236198/ios-27-is-driving-my-fingers-insane.html) |
 | Edit menu | Add Widget / Customise / Edit Wallpaper / Edit Pages — **no undo/redo** in the shipped version | [MEASURED] IMG_3125 | — |
 
-Basic structure (4×6, dock of 4, pages, folders, App Library) unchanged. We do **not** build tilt parallax.
+Basic structure (4×6, dock of 4, pages, folders, App Library) unchanged. Tilt parallax: see "Perspective Zoom".
 
 ---
 
@@ -612,6 +612,9 @@ Buttons on the iPhone's left edge; the bar sits beside them. Values in T-VOL / M
 - **Held button** [MEASURED]: a black crescent bulges ≈ 4 pt in from the screen edge at that button (up: 704–952 px,
   i.e. 0.32 × the bar's length above its centre, ≈ 83 pt long) and pushes the bar ≈ 6.3 pt inwards; in ≈ 3 frames,
   out again on release.
+- **Held button, repeat** [ANDROID]: one step on the press, then Android's key-repeat timing (by default after 400 ms,
+  every 50 ms). The recordings weren't fitted for the original's step rate. The plugin makes the repeats itself:
+  Android creates them after the accessibility key filter, so a filtered key arrives as one press and one release.
 - **Held at full / silent** [MEASURED 9.9–11.6 s]: the bar stretches that way while the button stays down — top
   758 → 672 px (+29 pt), bottom −5 pt, i.e. +24 pt longer, and thinner 22 → 12 px (4 pt); approaches over ≈ 1.2 s,
   springs back on release in ≈ 0.4 s.
@@ -731,6 +734,9 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 ## Lock Screen and notifications
 
 - Display As (Count / Stack / List) and Scheduled Summary follow the original's Settings › Notifications [from memory, not measured]. Liquidy keeps List as its default (the layout it had); the original's default is Stack.
+- Stack or Count, on the Lock Screen and in Notification Center: a swipe up (not from the bottom edge, which closes) opens the pile under the finger (the pull that brings a hidden list back); a
+  tap still opens it too. [ESTIMATED: from memory; Apple's guide page "View and respond to notifications" names the three
+  layouts but not how a pile opens. Motion not measured]
 - The summary snoozes a chosen app's notifications with Android until the next delivery time (the same way "Mute" does), so Android may still play their sound when they are posted. Calls, alarms, reminders, directions and ongoing ones pass. The delivered ones share one stack. Default times 8:00 and 18:00 [ESTIMATED].
 - Photo Shuffle: chosen photos; changes each opening, hourly or daily. The original also changes on tap; not built.
 - Focus link: one Lock Screen, shown while Do Not Disturb is on (Android's counterpart of a Focus); the earlier one comes back afterwards.
@@ -742,7 +748,7 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 
 ## Finishing
 
-- Holding Focus, Flashlight, Timer or Camera in the Control Center offers choices, as a card in the middle (the original grows the control itself). Focus: Do Not Disturb, one hour, until 19:00 (FocusTimer switches it off; Android may be a few minutes late). Android does not let an app list or switch other modes.
+- Holding Flashlight, Timer or Camera in the Control Center offers choices, as a card in the middle (the original grows the control itself). Focus has its own list, see "Focus modes".
 - The output button opens Android's output switcher (Android 14+), else the volume panel.
 - Screen Time widget: today's time from usage events. StandBy: an Android screen saver (Settings › Display › Screen saver) with widget, photo and clock pages side by side, faces above one another, red 22:00–6:00, a tap leaves; all sizes T-STANDBY [ESTIMATED].
 - A phone that reports more than 440 × 956 dp (small "Display size" setting, seen on a Pixel 9 Pro: 512 × 1142) is scaled up to the original's largest model (up to 125 %), so icons, dock and spacing keep their proportions.
@@ -764,8 +770,8 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 ## Stocks, News and Contacts widgets
 
 All dimensions and colours are [ESTIMATED] (design/DesignTokens.kt); nothing was measured against the original.
-Data: Stocks from Yahoo Finance's public chart and search endpoints (no key, unofficial, may change), News from the
-Google News RSS feed of the device's language and country, Contacts from the starred entries of the address book.
+Data: Stocks from Yahoo Finance's public chart and search endpoints (no key, unofficial, may change),
+News from Global Voices (CC BY; language edition where there is one) or an RSS/Atom feed the user enters (Google News was dropped: its feed is for personal, non-commercial readers only), Contacts from the starred entries of the address book.
 Own widgets sit under the home screen's gesture layer, so their tappable parts register in `ui/widgets/WidgetTaps`.
 - Removing a widget right after adding it (nothing moved since) restores the pages, so apps it pushed to the next page come back. A choice for this launcher; not measured on the original.
 
@@ -929,3 +935,101 @@ activities (User Guide, "Dynamic Island"). A third island bubble is not drawn: n
 - [DERIVED] The call banner no longer closes by itself after M-ISLAND.alert while the call rings (the guide has you answer or tap from that banner; it names no timeout).
 - [SOURCED] Changed text in a Live Activity blurs over into the new text (Apple, "Animating data updates in widgets and Live Activities"). Duration M-ISLAND.text and the blur radius are [ESTIMATED].
 - Searched and not found (still guesses): island spring values, how long an alert or a banner stays, the call card's layout, swiping an activity away, and how Control Center stays readable over a white app.
+
+## Focus modes (2026-12-24)
+- [SOURCED] Tapping the Control Center's Focus control lists the Focuses; tapping one turns it on and ends another; ⋯ picks an ending such as "For 1 hour" (iPhone User Guide, "Turn on or schedule a Focus on iPhone").
+- [SOURCED] The Lock Screen's Focus button offers Do Not Disturb, Personal, Sleep and Work. A linked Lock Screen appears when its Focus is on, and choosing that Lock Screen turns the Focus on (iPhone User Guide, "Link a Focus to your Lock Screen").
+- Android: Do Not Disturb is Android's own. Personal, Sleep and Work are modes Liquidy adds (AutomaticZenRule); they need "Do Not Disturb" access. An app can switch only the modes it added, so Android's Bedtime or Driving mode cannot be chosen and shows as Do Not Disturb. Each mode's people and apps are set in Android's mode settings.
+- Not built: custom Focuses, "Until I leave this location", schedules, a Home Screen page set per Focus. "Until this evening" (19:00) and the look of the lists are [ESTIMATED]; the glyphs are Material icons.
+
+## Lock Screen and Search checked against the iPhone User Guide (iOS 27), 2026-12-24
+Pages under support.apple.com/guide/iphone/ [SOURCED: behaviour only, looks and distances are ours]:
+- `access-features-from-the-lock-screen-iphcd5c65ccf`: swipe left on the Lock Screen opens the camera; swipe up from the
+  middle shows earlier notifications (so it no longer unlocks); Show Previews is Always / When Unlocked / Never.
+- `wake-unlock-and-lock-iph5a0b5b9c5`: swipe up from the bottom unlocks.
+- `create-a-custom-lock-screen-iph4d0e6c351`: swipe up on a Lock Screen in the gallery, trash, Delete This Wallpaper.
+- `search-on-iphone-iph3c511548`: × in the search field starts a new search; Search can be taken off the Home Screen.
+Camera swipe distance (T-NC.cameraSwipe) and the delete button's look are [ESTIMATED].
+
+Documented but not built: swipe right for widgets, Control Center and swipe-down Search on the Lock Screen, the Allow
+Access When Locked switches, pinching notifications to change the layout (the guide gives no direction), quick actions
+(timer, Focus) in Search.
+## App switcher (2026-12-24)
+- [SOURCED] It shows the open apps; you swipe right to browse, tap one to return to it, and swipe an app up to quit it (iPhone User Guide, "Switch between open apps on iPhone" and "Quit and reopen an app on iPhone").
+- [ESTIMATED] Card size, spacing, no overlap, icon and name above the card, dimmed blurred wallpaper, tap beside the cards to leave, and M-SWITCHER.
+- Android: the swipe up and pause from the bottom edge belongs to the system and cannot be taken over, so Liquidy's opens with a swipe up on the lower quarter of the Home Screen (or the "Recent apps" gesture action). Other apps' tasks and pictures need Shizuku (IActivityTaskManager as the shell user); without it Android's own switcher opens through the accessibility service.
+- Privacy: off by default; pictures are held in memory while the switcher is open and dropped when it closes or the home screen is left. Stand-in snapshots (apps that block screenshots) are not shown. Hidden apps are left out, locked apps get no picture and ask to be unlocked. This lock only covers Liquidy: Android's own switcher still shows them.
+
+
+## What the Lock Screen reaches, 2026-12-25
+
+iPhone User Guide (iOS 27), access-features-from-the-lock-screen-iphcd5c65ccf: swipe right for widgets, swipe down for
+Search, swipe down from the top-right corner for Control Center, and "Allow Access When Locked" decides which of them are
+reachable. [SOURCED]
+
+- Our choice, not Apple's: Today View, Search and Control Center start switched off.
+- Search on the Lock Screen offers apps and the calculator only, and opening an app asks to unlock. Contacts, files,
+  photos, settings and shortcuts stay behind the unlock (our caution).
+- Today View on the Lock Screen draws the launcher's own widgets with their content, to look at. Android's widgets belong
+  to the Home Screen's widget host and are left out (our limit).
+- With notifications in the list, a drag down on them still pushes the list down (measured earlier), so Search is pulled
+  from above the list, or anywhere when there is none. How the original splits these two is not documented. [ESTIMATED]
+- Android keeps pulls that start in its status bar.
+
+## Notification Center, Control Center and widgets against the iPhone User Guide (iOS 27), 2026-12-25
+
+- view-and-respond-to-notifications-iph6534c01bc and change-notification-settings-iph7c3d96bab: "Pinch the notifications
+  on the Lock Screen to change the layout" (count, stack, list). [SOURCED] Direction is not stated: fingers together for
+  more compact is a guess; the 0.75 threshold (M-NC-PINCH) is [ESTIMATED].
+- use-and-customize-control-center-iph59095ec58: the power button is touched and held until it vibrates. [SOURCED] A tap
+  no longer opens anything. The menu that follows is Android's (no slider).
+- add-edit-and-remove-widgets-iphb8f1bf206: a Smart Stack can be added from the widget gallery. [SOURCED] What a new one
+  holds (weather, calendar, reminders), its gallery glyph and its place in the list are our choice.
+- Not matched: muting an app keeps the original's notifications in Notification Center, ours are snoozed with Android and
+  come back afterwards (a listener cannot silence another app). Disconnecting Wi-Fi without turning it off is not open to apps.
+
+## Guesses replaced with footage (2026-12-25)
+- **Call card** [MEASURED] filmed iOS 27 phone, youtube VAzZIJESxok 0:27: picture left, the line above the name, decline then answer at the right, about 84 pt high. Buttons ≈ 48 pt (as before), 19 pt apart (was 12; T-ISLAND CALL_GAP), ±3 pt.
+- **Island expanding** [MEASURED] same video, 0:26.4–0:26.8, every frame: the height settles first (response 0.375 s, damping 0.8, M-ISLAND.openTall), the width after it (0.485 s / 0.86, M-ISLAND.open). Measured on the arrival of a call; used for a held island too [DERIVED]. Collapsing is still [ESTIMATED].
+- **Music card** (youtube h8GDsYHSJUw 2:26, iOS 27): art and title top, waveform right, progress, three controls with the output button right. Agrees with ours; no change.
+
+## App switcher (2026-12-25)
+[MEASURED] filmed iOS 27 phone, youtube noh8VsDBvSs, 7–14 s, phone width = 402 pt:
+- Card 0.685 of the screen both ways, about 10 pt above the middle, corner ≈ the screen's corner at that scale.
+- The cards overlap, newer on top. With one card in front, the next newer one starts 0.74 card widths to its right, the older ones peek out 0.25 and 0.33 widths to its left and are about 1 % smaller.
+- Icon (24 pt) and name (17 pt semibold) 23 pt above the card, 24 pt in from its left edge; a card behind shows only its icon.
+- Still [ESTIMATED]: opening, settling on a card, quitting, background blur and dim.
+
+## Delete dialog (2026-12-25)
+[MEASURED] filmed iOS 27 phone, youtube 0771BifTAt4, 36.7–41 s:
+- Order: "Remove from Home Screen", then "Delete App" (red), then Cancel. Liquidy had the first two the other way round.
+- Title and message are left aligned, 23 pt in from the edge.
+- Dialog ≈ 279 pt wide, corner ≈ 33 pt, buttons ≈ 253 × 43 pt, 7–10 pt apart: T-ALERT confirmed.
+- It fades and shrinks into place in about 0.2 s; too coarse to replace M-ALERT [ESTIMATED].
+
+## Icon menu (2026-12-25)
+[MEASURED] same video, 28–36 s: a menu above the icon reads, top down, "Remove App" (red), "Require Face ID", "Edit Home Screen", the app's own entries, then a row of the icon and widget sizes. Liquidy now keeps that order and puts its Android extras (app info, change icon) after it.
+
+## Timer in the island (2026-12-25)
+[MEASURED] youtube QdUH3XCnch4 0:31, iOS 27: an expanded running timer has orange pause, then a grey stop cross, "Timer" and the time on the right.
+Android limit: Liquidy can only press what the clock's notification offers. Google's clock has "Pause" and "Add 1 min" while running and "Resume" and "Reset" while paused (read on a Pixel), so the cross presses Pause and then Reset. Other clocks show a cross only if their notification has a stop action.
+
+## Control Center Focus list (2026-12-25)
+[MEASURED] filmed iOS 27 phone, youtube L-AsK8wivl8, 5:22 and 5:54:
+- Holding Focus clears the grid and shows a column of capsules, about 320 x 68 pt and 10 pt apart: icon left, name centred (a second line for "Silence all notifications"), three dots right; the Focus that is on is white. Liquidy had a titled dark card.
+- A held control's small menu (there: stop timer, stopwatch, alarm) has no heading. Its place beside the control and its glass are not copied yet.
+- The end times behind the three dots are still a [GUESS].
+## Perspective Zoom (2026-12-25)
+
+- Apple, "Reduce screen motion" (support.apple.com/en-us/111781, not tied to one iOS version): Reduce Motion stops "Parallax: Wallpaper, apps, and alerts that move or shift slightly as you tilt the device". [SOURCED]
+- Apple, "Change your wallpaper" (support.apple.com/en-us/102638): spatial scenes move on the Lock Screen only. [SOURCED]
+- Whether iOS 27 still offers Perspective Zoom for the Home Screen is unconfirmed. Built because the user asked for it; off by default (Settings › Appearance).
+- Still wallpapers only (we draw the enlarged picture ourselves). Zoom 1.05, shift 8 pt, direction and smoothing (data/TiltParallax) [ESTIMATED].
+- Off while Android's "Remove animations" is on (read when the sensor starts); the sensor runs only while the home screen is started.
+
+## Zoom on unlock for the space wallpapers (2026-12-25)
+
+- The original's Astronomy wallpaper shows the whole body on the Lock Screen and flies in on unlock (from memory, not measured). [ESTIMATED]
+- The five views follow the user's sketch: right edge, left edge, horizon, overhead, close-up, plus "Change Each Time". Positions and sizes (T-ASTRO) and the 1.8 s flight (M-ASTRO.zoom) are estimates; none are the original's.
+- Solar System: the five choices are composed film-style shots (AstronomyViews.shots: sunrise over Earth, Saturn's rings, Jupiter eclipse, Mars crescent, from Neptune) with backlight, rim light and sun glare. Asked for by the user; not the original's behaviour. All [ESTIMATED].
+- One camera (glass/SpaceCamera) for the wallpaper service, the glass and the stills. It runs at 60 fps only during the flight, then 20 fps as before. Off in battery saver and with animations removed (the close view is shown without flying).

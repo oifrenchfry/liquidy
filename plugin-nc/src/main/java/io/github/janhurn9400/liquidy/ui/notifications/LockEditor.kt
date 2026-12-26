@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import io.github.janhurn9400.liquidy.data.Focus
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -139,13 +140,32 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
         val title = LockStyle.faces.getOrNull(idx)?.let { LockWallpapers.title(it.wallpaper) } ?: "ADD NEW"
         BasicText(title, Modifier.fillMaxWidth().offset(y = (titleY - 9f).dp),
             style = text(13f, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f)))
+        val context = LocalContext.current
         val bottom = (NcLayout.customiseY.value - NcLayout.customiseH.value / 2).dp
         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom)
-            .size(NcLayout.customiseW.value.dp, NcLayout.customiseH.value.dp)
+            .size(NcLayout.customiseW.value.dp * (if (model.deleteStep == 2) 1.7f else 1f), NcLayout.customiseH.value.dp)
             // fades with the swipe towards the ADD NEW card (it popped off halfway through the swipe)
             .graphicsLayer { alpha = (LockStyle.faces.size - (LockStyle.current + model.galleryPage.value)).coerceIn(0f, 1f) }
-            .pullTap(CircleShape) { if (model.gallery.value > 0.5f && !model.onAddNewCard) model.customise() }.glassChip(CircleShape, rimTint),
-            contentAlignment = Alignment.Center) { BasicText("Customise", style = text(17f)) }
+            .pullTap(CircleShape) {
+                if (model.gallery.value <= 0.5f) return@pullTap
+                when (model.deleteStep) {
+                    0 -> if (!model.onAddNewCard) model.customise()
+                    1 -> model.deleteStep = 2
+                    else -> { model.deleteStep = 0; LockStyle.deleteCurrent(context) }
+                }
+            }.glassChip(CircleShape, rimTint),
+            contentAlignment = Alignment.Center) {
+            when (model.deleteStep) {
+                0 -> BasicText("Customise", style = text(17f))
+                1 -> Canvas(Modifier.size(20.dp).semantics { contentDescription = "Delete" }) { // trash can
+                    val w = size.width; val sw = w * 0.09f; val red = Color(0xFFFF453A)
+                    drawLine(red, Offset(w * 0.12f, w * 0.22f), Offset(w * 0.88f, w * 0.22f), sw, StrokeCap.Round)
+                    drawLine(red, Offset(w * 0.38f, w * 0.1f), Offset(w * 0.62f, w * 0.1f), sw, StrokeCap.Round)
+                    drawRoundRect(red, Offset(w * 0.22f, w * 0.22f), Size(w * 0.56f, w * 0.7f), CornerRadius(w * 0.1f), style = Stroke(sw))
+                }
+                else -> BasicText("Delete This Wallpaper", style = text(15f, c = Color(0xFFFF453A)), maxLines = 1, softWrap = false)
+            }
+        }
         // page dots: one per face + the ADD NEW card, the current one white (28.6 s)
         val count = LockStyle.faces.size + 1
         val cur = idx.coerceIn(0, count - 1)
@@ -161,14 +181,16 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
             for (i in 0 until count) drawCircle(if (i == cur) Color.White else Color.White.copy(alpha = GALLERY_DOT_DIM),
                 d / 2, Offset(x0 + i * pitch, size.height / 2))
         }
-        // "Focus" capsule on the card: links this Lock Screen to the Focus (Android's Do Not Disturb)
+        // "Focus" capsule on the card: shows the Focuses, one of which this Lock Screen can be linked to [iPhone User Guide]
+        var choosing by androidx.compose.runtime.remember(LockStyle.current) { androidx.compose.runtime.mutableStateOf(false) }
+        val cardBottom = maxHeightPt - cardTop
         if (!model.onAddNewCard) {
-            val context = LocalContext.current
-            val cardBottom = maxHeightPt - cardTop
+            val linked = Focus.of(LockStyle.focus)
             Box(Modifier.align(Alignment.TopCenter)
                 .offset(y = (cardBottom - NcLayout.focusAboveCard.value - NcLayout.focusH.value / 2).dp)
-                .size(NcLayout.focusW.value.dp, NcLayout.focusH.value.dp)
-                .pullTap(CircleShape) { if (model.gallery.value > 0.5f) LockStyle.toggleFocus(context) }.glassChip(CircleShape, rimTint),
+                .height(NcLayout.focusH.value.dp).widthIn(min = NcLayout.focusW.value.dp) // grows for "Do Not Disturb"
+                .pullTap(CircleShape) { if (model.gallery.value > 0.5f) choosing = !choosing }.glassChip(CircleShape, rimTint)
+                .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Canvas(Modifier.size(FOCUS_GLYPH.dp)) {
@@ -181,7 +203,21 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
                         }
                     }
                     Spacer(Modifier.width(6.dp))
-                    BasicText(if (LockStyle.focus) "Focus ✓" else "Focus", style = text(15f, FontWeight.SemiBold))
+                    BasicText(linked?.let { context.getString(it.label) } ?: "Focus", style = text(15f, FontWeight.SemiBold), maxLines = 1)
+                }
+            }
+        }
+        if (!model.onAddNewCard && choosing) {
+            Box(Modifier.fillMaxSize().tap { choosing = false })
+            io.github.janhurn9400.liquidy.glass.LiquidGlass(io.github.janhurn9400.liquidy.glass.glassRect(22.dp),
+                Modifier.align(Alignment.TopCenter)
+                    .offset(y = (cardBottom - NcLayout.focusAboveCard.value - NcLayout.focusH.value / 2 - FOCUS_LIST_H - 10f).dp)
+                    .width(OPTIONS_MENU_W.dp),
+                whiteTint = NcLayout.panelWhite.value, blackTint = NcLayout.panelBlack.value, onWallpaper = true) {
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    Focus.entries.forEach { f ->
+                        OptionRow(context.getString(f.label), LockStyle.focus == f.id) { LockStyle.linkFocus(f, context); choosing = false }
+                    }
                 }
             }
         }
@@ -202,7 +238,8 @@ fun GalleryChrome(model: NotificationCenterModel, screenWpt: Float, maxHeightPt:
 /** Edit view chrome on the sheet: Cancel / Done, the clock's box (→ Font & Colour), the widget box (→ Add Widgets). */
 @Composable
 fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopPt: Float, otherWidgetSlotPt: Float = widgetsTopPt,
-               /** the bottom slot's top: the clock handle may grow down to it */ lowSlotPt: Float = widgetsTopPt) {
+               /** the bottom slot's top: the clock handle may grow down to it */ lowSlotPt: Float = widgetsTopPt,
+               /** the bottom slot lies on the line of the flashlight / camera buttons */ lowBesideButtons: Boolean = false) {
     val context = LocalContext.current
     // Cancel / Done / boxes fade in where they are (M-NC-CHROME); a new face: a sideways swipe changes the variant
     val variants = LockWallpapers.variants(LockStyle.wallpaper)
@@ -250,7 +287,10 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
         }
         // widget box (when empty: "+ ADD WIDGETS"; with widgets the row itself shows − badges and taps open the sheet too)
         if (LockStyle.widgets.isEmpty()) {
-            Box(Modifier.padding(horizontal = side).offset { IntOffset(0, ((widgetsTopPt + model.widgetDrag.value) * density).roundToInt()) }
+            // on the buttons' line the empty box stays between them
+            val boxSide = if (lowBesideButtons && LockStyle.widgetsLow)
+                (NcLayout.buttonX.value + NcLayout.button.value / 2 + CLOCK_WIDGET_GAP).dp else side
+            Box(Modifier.padding(horizontal = boxSide).offset { IntOffset(0, ((widgetsTopPt + model.widgetDrag.value) * density).roundToInt()) }
                 .fillMaxWidth().height(NcLayout.widgetSmall.value.dp).widgetDrag(model, widgetsTopPt, otherWidgetSlotPt)
                 .clip(RoundedCornerShape(EDIT_BOX_CORNER.dp)).background(Color.White.copy(alpha = 0.08f))
                 .border(1.5.dp, Color.White.copy(alpha = BOX_LINE), RoundedCornerShape(EDIT_BOX_CORNER.dp))
@@ -743,6 +783,7 @@ private const val BOX_LINE = 0.55f
 private const val OPTIONS_D = 44f            // wallpaper options button [ESTIMATED size]
 private const val OPTIONS_END = 48f          // centre at x 332 of 402 [MEASURED 50.0 s]
 private const val OPTIONS_BOTTOM = 142f      // centre at y 710 of 874
+private const val FOCUS_LIST_H = 180f   // four OptionRows
 private const val OPTIONS_MENU_W = 210f
 private const val EDIT_BOX_PAD = 14f
 private const val EDIT_BOX_CORNER = 22f

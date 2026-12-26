@@ -63,8 +63,9 @@ object GlassAlign {
 
     private val current = mutableStateOf(Correction())
     private val aligned = mutableStateOf(false)
-    /** The user lined the copy up for the current wallpaper (then glass refracts it even on a live wallpaper). */
-    val isAligned: Boolean get() = aligned.value
+    /** The user lined the copy up for the current wallpaper. Never over a live one: Android only hands out the still
+     * picture lying under it, which is a different picture from what is on screen. */
+    val isAligned: Boolean get() = aligned.value && !SystemWallpaper.isLive
     /** Dock rect on screen (px) — the alignment pane lies exactly there (set by HomeScreen). */
     var dockRect: androidx.compose.ui.geometry.Rect? = null
     /** Correction for the current wallpaper (read by MainActivity when it reads the wallpaper pixels). */

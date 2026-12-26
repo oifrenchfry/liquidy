@@ -1,5 +1,11 @@
 package io.github.janhurn9400.liquidy.ui.control
 
+import androidx.compose.foundation.rememberScrollState
+import io.github.janhurn9400.liquidy.data.Focus
+import io.github.janhurn9400.liquidy.data.FocusState
+import io.github.janhurn9400.liquidy.data.FocusTimer
+import io.github.janhurn9400.liquidy.data.Focuses
+import io.github.janhurn9400.liquidy.ui.common.focusGlyph
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.graphics.Outline
 import io.github.janhurn9400.liquidy.glass.drawGlassRim
@@ -267,6 +273,8 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
 
     /** The options a held control offers ([CcMenu]). */
     var menu by mutableStateOf<CcMenu?>(null)
+    /** 0…1 while the Focus list stands in the grid's place (M-CC-EXPAND). */
+    val listShown = Animatable(0f)
 
     /** Back/home: the gallery closes first, then edit mode, a big module, then the Control Center. */
     override fun back() { when {
@@ -322,7 +330,8 @@ class ControlCenterModel(private val scope: CoroutineScope) : io.github.janhurn9
     val galleryAmount = Animatable(0f)
 
     fun enterEdit() {
-        if (editing) return
+        // nothing is rearranged or added while the phone is locked
+        if (editing || io.github.janhurn9400.liquidy.data.LockScreen.restricted) return
         if (expanded != null) collapse()
         editing = true
         scope.launch { edit.animateTo(1f, Motion.ccEdit.spec()) }
@@ -588,7 +597,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
     androidx.compose.runtime.CompositionLocalProvider(LocalCcStill provides still, LocalCcTouch provides remember { CcTouch() }) {
     // the finger drives the background and the chrome (status row, + / power) …
     Box(Modifier.fillMaxSize().graphicsLayer {
-        alpha = p() * (1f - e().coerceIn(0f, 1f)) * (1f - model.edit.value.coerceIn(0f, 1f))
+        alpha = p() * (1f - e().coerceIn(0f, 1f)) * (1f - model.edit.value.coerceIn(0f, 1f)) * (1f - model.listShown.value.coerceIn(0f, 1f))
         translationY = model.over.value * density
     }) { Chrome(grid, model) }
     // … the modules appear on their own clock (M-CC-REVEAL): fade in, sharpen, grow slightly and slide down
@@ -597,7 +606,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
             .fillMaxSize()
             .graphicsLayer {
                 val r = model.reveal.value
-                alpha = r.coerceIn(0f, 1f)
+                alpha = r.coerceIn(0f, 1f) * (1f - model.listShown.value.coerceIn(0f, 1f))
                 val sc = Motion.ccEnterScale.value + (1f - Motion.ccEnterScale.value) * r
                 // Duo: grows about the grid's own centre, so the tiles don't drift sideways [MEASURED simulator]
                 val ox = if (duo) (grid.left + grid.width / 2) * density / size.width else 0.5f
@@ -625,7 +634,7 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
         model.expanded?.let { m -> Expanded(context, model, m, grid, density) }
     }
     }
-    if (model.pageCount > 1 || model.editing) PageDots(model, grid, density) { model.reveal.value * (1f - e().coerceIn(0f, 1f)) }
+    if (model.pageCount > 1 || model.editing) PageDots(model, grid, density) { model.reveal.value * (1f - e().coerceIn(0f, 1f)) * (1f - model.listShown.value.coerceIn(0f, 1f)) }
     // Duo: the status column below the camera turns into the Control Center's (battery ring, Wi-Fi, carrier) and back
     if (duo) {
         val info by io.github.janhurn9400.liquidy.data.rememberStatusInfo()
@@ -650,13 +659,56 @@ fun ControlCenter(model: ControlCenterModel, density: Float, screenW: Float, scr
         launch(context, Intent(android.provider.AlarmClock.ACTION_SET_TIMER)
             .putExtra(android.provider.AlarmClock.EXTRA_LENGTH, minutes * 60).putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true))
     }
-    model.menu?.let { MenuCard(it) { model.menu = null } }
+    val listOpen = model.menu?.list == true
+    LaunchedEffect(listOpen) { model.listShown.animateTo(if (listOpen) 1f else 0f, Motion.ccExpand.spec()) }
+    model.menu?.let { m ->
+        if (m.list) androidx.compose.runtime.CompositionLocalProvider(LocalCcStill provides still) { MenuList(m, { model.listShown.value }) { model.menu = null } }
+        else MenuCard(m) { model.menu = null }
+    }
 }
 
 // ── options of a held control ───────────────────────────────────────────────────────
 
-class CcMenu(val title: String, val rows: List<CcMenuRow>)
-class CcMenuRow(val label: String, val checked: Boolean = false, val run: () -> Unit)
+/** [list] = a column of capsules in the grid's place (the original's Focus list), else a small card. */
+class CcMenu(val title: String, val rows: List<CcMenuRow>, val list: Boolean = false, val titled: Boolean = false)
+/** [more] is the ⋯ at the end of a row; it opens another menu in this one's place. */
+class CcMenuRow(val label: String, val checked: Boolean = false, val more: (() -> Unit)? = null,
+    val icon: Path? = null, val note: String? = null, val run: () -> Unit)
+
+/**
+ * [MEASURED] filmed iOS 27 phone (RESEARCH "Control Center Focus list"): the grid gives way to capsules, icon left,
+ * name in the middle, ⋯ right; the one that is on turns white.
+ */
+@Composable
+private fun MenuList(menu: CcMenu, shown: () -> Float, onClose: () -> Unit) {
+    val none = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown().coerceIn(0f, 1f) }.clickable(none, null, onClick = onClose),
+        contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.layout.Column(
+            Modifier.graphicsLayer { val k = CcLayout.LIST_FROM + (1f - CcLayout.LIST_FROM) * shown(); scaleX = k; scaleY = k }
+                .verticalScroll(rememberScrollState()).padding(vertical = CcLayout.LIST_GAP.dp),
+            verticalArrangement = Arrangement.spacedBy(CcLayout.LIST_GAP.dp)) {
+            menu.rows.forEach { row ->
+                val on = row.checked
+                val ink = if (on) Color.Black else Color.White
+                Box(Modifier.width(CcLayout.LIST_W.dp).height(CcLayout.LIST_H.dp)
+                    .ccGlass(RoundedCornerShape(50), if (on) Color.White.copy(alpha = 0.9f) else Color.White.copy(alpha = DesignTokens.ccFill.value))
+                    .clickable { onClose(); row.run() }) {
+                    row.icon?.let { Glyph(Modifier.align(Alignment.CenterStart).padding(start = CcLayout.LIST_END.dp - 12.dp).size(24.dp), it, if (on) PURPLE else Color.White, 1f) }
+                    androidx.compose.foundation.layout.Column(Modifier.align(Alignment.Center).padding(horizontal = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        BasicText(row.label, maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = ink))
+                        row.note?.let { BasicText(it, maxLines = 1, style = TextStyle(fontFamily = Inter, fontSize = 11.sp, color = ink.copy(alpha = 0.7f))) }
+                    }
+                    row.more?.let { more ->
+                        Box(Modifier.align(Alignment.CenterEnd).padding(end = CcLayout.LIST_END.dp - 18.dp).size(36.dp).clickable(onClick = more), contentAlignment = Alignment.Center) {
+                            BasicText("•••", style = TextStyle(fontFamily = Inter, fontSize = 11.sp, color = ink.copy(alpha = 0.8f)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** A glass card in the middle over a dimmed Control Center; a tap on a row or beside the card closes it. */
 @Composable
@@ -666,7 +718,8 @@ private fun MenuCard(menu: CcMenu, onClose: () -> Unit) {
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(DesignTokens.ccCorner.dp)
         androidx.compose.foundation.layout.Column(Modifier.width(MENU_W.dp).clip(shape).background(MENU_FILL).drawWithContent { drawContent(); drawGlassRim(shape) }) {
-            BasicText(menu.title, Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
+            // a held control's menu has no heading (RESEARCH "Control Center Focus list"); the Focus end times keep their name
+            if (menu.titled) BasicText(menu.title, Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
                 style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f)))
             menu.rows.forEach { row ->
                 Box(Modifier.fillMaxWidth().height(0.5.dp).background(Color.White.copy(alpha = 0.15f)))
@@ -674,6 +727,11 @@ private fun MenuCard(menu: CcMenu, onClose: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically) {
                     BasicText(row.label, Modifier.weight(1f), style = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color.White))
                     if (row.checked) BasicText("✓", style = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color.White))
+                    row.more?.let { more ->
+                        Box(Modifier.padding(start = 8.dp).size(36.dp).clickable(onClick = more), contentAlignment = Alignment.Center) {
+                            BasicText("⋯", style = TextStyle(fontFamily = Inter, fontSize = 19.sp, color = Color.White.copy(alpha = 0.7f)))
+                        }
+                    }
                 }
             }
         }
@@ -686,23 +744,10 @@ private val MENU_FILL = Color(0xF22C2C2E)
 /** What holding the control [id] offers; null = nothing to choose. */
 private fun menuFor(context: Context, model: ControlCenterModel, id: String): CcMenu? {
     val c = SystemControls
-    val timers = io.github.janhurn9400.liquidy.data.FocusTimer
     fun text(r: Int) = context.getString(r)
     fun open(i: Intent) { launch(context, i); model.hide() }
     return when (id) {
-        "focus" -> {
-            fun on(until: Long?) {
-                if (!c.dnd.value) c.toggleDnd(context)
-                timers.cancel(context)
-                if (until != null && c.dnd.value) timers.schedule(context, until)
-            }
-            CcMenu(text(R.string.cc_focus), listOfNotNull(
-                CcMenuRow(text(R.string.cc_dnd), c.dnd.value) { if (c.dnd.value) { timers.cancel(context); c.toggleDnd(context) } else on(null) },
-                CcMenuRow(text(R.string.cc_focus_hour)) { on(System.currentTimeMillis() + 3_600_000L) },
-                timers.evening()?.let { at -> CcMenuRow(text(R.string.cc_focus_evening)) { on(at) } },
-                CcMenuRow(text(R.string.cc_focus_settings)) { open(Intent(android.provider.Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)) },
-            ))
-        }
+        "focus" -> focusMenu(context, model)
         "torch" -> c.torchLevels(context).takeIf { it > 1 }?.let { max ->
             CcMenu(text(R.string.cc_torch), listOf(R.string.cc_torch_bright to max, R.string.cc_torch_medium to (max + 1) / 2, R.string.cc_torch_low to 1)
                 .map { (label, level) -> CcMenuRow(text(label)) { c.torchAt(context, level) } })
@@ -721,6 +766,31 @@ private fun menuFor(context: Context, model: ControlCenterModel, id: String): Cc
     }
 }
 
+/**
+ * The list behind the Focus control (iPhone User Guide, "Turn on or schedule a Focus"): tap one to turn it on or off,
+ * ⋯ picks when it ends. "Until I leave this location" is left out (no location watching).
+ */
+private fun focusMenu(context: Context, model: ControlCenterModel): CcMenu {
+    val active = Focuses.current(context)
+    fun ending(f: Focus) = CcMenu(context.getString(f.label), listOfNotNull(
+        CcMenuRow(context.getString(R.string.cc_focus_hour)) { focusUntil(context, f, System.currentTimeMillis() + 3_600_000L) },
+        FocusTimer.evening()?.let { at -> CcMenuRow(context.getString(R.string.cc_focus_evening)) { focusUntil(context, f, at) } },
+    ), titled = true)
+    return CcMenu(context.getString(R.string.cc_focus), list = true, rows = Focus.entries.map { f ->
+        CcMenuRow(context.getString(f.label), active == f, { model.menu = ending(f) }, focusGlyph(f),
+            if (f == Focus.Dnd) context.getString(R.string.cc_dnd_note) else null) {
+            if (active == f) Focuses.off(context) else Focuses.on(context, f)
+        }
+    } + CcMenuRow(context.getString(R.string.cc_focus_settings)) {
+        launch(context, Intent(android.provider.Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)); model.hide()
+    })
+}
+
+private fun focusUntil(context: Context, f: Focus, at: Long) {
+    Focuses.on(context, f)
+    if (Focuses.current(context) == f) FocusTimer.schedule(context, at)
+}
+
 // ── compact page ─────────────────────────────────────────────────────────────────────
 
 /** + and power at the top, status row — they follow the finger with the background. */
@@ -731,8 +801,9 @@ private fun Chrome(g: CcGrid, model: ControlCenterModel) {
     val by = g.buttonY - bs / 2
     val fill = Color.White.copy(alpha = DesignTokens.ccFill.value)
     Glyph(Modifier.at(PtRect(g.left - CcLayout.BUTTON_OUT, by, bs, bs)).ccGlassPress(CircleShape, fill, onTap = { model.enterEdit() }), Icons.plus, Color.White, 0.55f)
-    // power: Android's power menu (global actions)
-    Glyph(Modifier.at(PtRect(g.left + g.width - bs + CcLayout.BUTTON_OUT, by, bs, bs)).ccGlassPress(CircleShape, fill, onTap = { io.github.janhurn9400.liquidy.data.PowerMenu.show(context) }), Icons.power, Color.White, 0.6f)
+    // power: touch and hold until it vibrates [iPhone User Guide], then Android's power menu (global actions)
+    val view = androidx.compose.ui.platform.LocalView.current
+    Glyph(Modifier.at(PtRect(g.left + g.width - bs + CcLayout.BUTTON_OUT, by, bs, bs)).ccGlassPress(CircleShape, fill, onTap = {}, onLong = { io.github.janhurn9400.liquidy.data.Haptics.tick(view); io.github.janhurn9400.liquidy.data.PowerMenu.show(context) }), Icons.power, Color.White, 0.6f)
     if (!g.duo) StatusRow(Modifier.at(PtRect(g.left + 4f, DesignTokens.ccStatusY.value - 10f, g.width - 8f, 20f)))
 }
 
@@ -842,8 +913,13 @@ private fun Module(context: Context, model: ControlCenterModel, id: String, w: I
             onLong = { big(CcExpand.Volume) }) { v -> c.setVolume(context, v) }
         "brightness" -> Slider(full.then(vis(CcExpand.Brightness)), c.brightness.floatValue, Icons.sun, YELLOW,
             onLong = { big(CcExpand.Brightness) }) { v -> c.setBrightness(context, v) }
-        "focus" -> if (w == 2 && h == 1) FocusModule(full, c.dnd.value, held("focus")) { c.toggleDnd(context) }
-            else ControlModule(full, g, CcIcon.Vector(Icons.moon), stringResource(R.string.cc_focus), c.dnd.value, PURPLE, held("focus")) { c.toggleDnd(context) }
+        "focus" -> {
+            val f = FocusState.focus
+            val name = f?.let { stringResource(it.label) } ?: stringResource(R.string.cc_focus)
+            val open = { model.menu = focusMenu(context, model) }
+            if (w == 2 && h == 1) FocusModule(full, c.dnd.value, name, focusGlyph(f), held("focus"), open)
+            else ControlModule(full, g, CcIcon.Vector(focusGlyph(f)), name, c.dnd.value, PURPLE, held("focus"), open)
+        }
         else -> {
             val b = builtIn(id)
             if (b != null) ControlModule(full, g, CcIcon.Vector(b.icon()), stringResource(b.label), b.on(), b.active,
@@ -851,8 +927,11 @@ private fun Module(context: Context, model: ControlCenterModel, id: String, w: I
             else {
                 val t = remember(id) { io.github.janhurn9400.liquidy.data.QsTiles.find(context, id) }
                 if (t != null) ControlModule(full, g, CcIcon.Bitmap(t.icon), t.label, false, Color.Black) {
-                    if (!io.github.janhurn9400.liquidy.data.QsTiles.click(t))
-                        android.widget.Toast.makeText(context, R.string.cc_no_root, android.widget.Toast.LENGTH_SHORT).show()
+                    // another app's tile can do anything: unlock first
+                    io.github.janhurn9400.liquidy.data.LockScreen.unlockThen {
+                        if (!io.github.janhurn9400.liquidy.data.QsTiles.click(t))
+                            android.widget.Toast.makeText(context, R.string.cc_no_root, android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         }
@@ -1411,13 +1490,13 @@ private fun RoundToggle(m: Modifier, icon: Path, on: Boolean, activeGlyph: Color
 }
 
 @Composable
-private fun FocusModule(m: Modifier, on: Boolean, held: () -> Unit, tap: () -> Unit) {
+private fun FocusModule(m: Modifier, on: Boolean, name: String, glyph: Path, held: () -> Unit, tap: () -> Unit) {
     Box(m.ccGlassPress(CircleShape, if (on) Color.White else Color.White.copy(alpha = DesignTokens.ccFill.value), onTap = tap, onLong = held)) {
         Row(Modifier.fillMaxSize().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Glyph(Modifier.size(38.dp).clip(CircleShape).background(if (on) PURPLE else Color.White.copy(alpha = 0.9f)), Icons.moon, if (on) Color.White else PURPLE, 0.6f)
+            Glyph(Modifier.size(38.dp).clip(CircleShape).background(if (on) PURPLE else Color.White.copy(alpha = 0.9f)), glyph, if (on) Color.White else PURPLE, 0.6f)
             Spacer(Modifier.size(10.dp))
-            BasicText(stringResource(R.string.cc_focus), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
-                color = if (on) Color.Black else Color.White))
+            BasicText(name, Modifier.weight(1f, fill = false), maxLines = 1, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                color = if (on) Color.Black else Color.White), autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 15.sp))
             Spacer(Modifier.size(5.dp))
             ChevronUpDown(Modifier.size(8.dp, 12.dp), if (on) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.6f))
         }
@@ -1720,7 +1799,7 @@ private fun ChevronUpDown(m: Modifier, color: Color) = Canvas(m) {
 }
 
 private fun launch(context: Context, intent: Intent) {
-    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    io.github.janhurn9400.liquidy.data.LockScreen.unlockThen { runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 }
 
 /** Translucent module glass: light veil, hairline and the object light rim (the blurred home screen shows through). */

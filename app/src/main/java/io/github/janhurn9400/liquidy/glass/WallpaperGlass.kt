@@ -105,9 +105,12 @@ fun WallpaperGlass(
         // 1 · shadow outside the shape: a blurred ROUNDED RECT — Skia draws that analytically on the GPU. A blurred free
         // path was rasterised on the CPU and uploaded again whenever the size changed (folder panel: every frame)
         // (not under clear glass: there the real wallpaper shows through and the shadow would be visible inside)
-        // live wallpaper: it moves, so glass stays clear over it unless the user lined up a still picture by hand
-        val clear = SystemWallpaper.isLive && !GlassAlign.isAligned
-        if (!clear) Spacer(Modifier.matchParentSize().drawBehind { drawGlassShadow(shape, thickness) })
+        // Live wallpaper: the home screen has no picture of its own and hands in a 1 × 1 stand-in → clear glass or the
+        // moving copy. Whoever draws an opaque picture (Lock Screen, Notification Center, the editor's draft) hands that
+        // in, and the glass bends it: the moving copy would not line up with it.
+        val clear = SystemWallpaper.isLive && !GlassAlign.isAligned && wallpaper.width <= 1
+        // our video wallpaper hands the glass small copies of its frames to bend
+        if (!clear || MovingWallpaper.available) Spacer(Modifier.matchParentSize().drawBehind { drawGlassShadow(shape, thickness) })
         // 2 · glass fill: the only part that follows the position (reads [FastGlassState.coords] while drawing)
         Spacer(
             Modifier
@@ -121,12 +124,16 @@ fun WallpaperGlass(
                     // the outline is a path: built per size, not on every frame a page or list moves
                     val outline = shape.createOutline(size, layoutDirection, this)
                     onDrawBehind {
+                    GlassMoved.value // a list may move this glass with a layer, which no layout callback reports
                     val c = glass.coords ?: return@onDrawBehind
                     if (!c.isAttached) return@onDrawBehind
-                    val shader = glass.shader(wallpaper, frosted ?: wallpaper, soft, softAmount())
-                    glass.setUniforms(this, c, shape, thickness, tinted, refraction)
+                    val moving = if (clear) MovingWallpaper.frame else null // read here: a new frame redraws only this
+                    val shader = if (moving != null) glass.shader(moving) else glass.shader(wallpaper, frosted ?: wallpaper, soft, softAmount())
+                    // a still picture moves with Perspective Zoom; a moving one doesn't
+                    glass.setUniforms(this, c, shape, thickness, tinted, refraction,
+                        picture = if (moving == null) wallpaper else null)
                     // live wallpaper: no readable pixels → clear glass (real wallpaper shows through; tint + rim only)
-                    shader.setFloatUniform("clearGlass", if (clear) 1f else 0f)
+                    shader.setFloatUniform("clearGlass", if (clear && moving == null) 1f else 0f)
                     // tints and the light rim are computed in the same shader (one draw, no masks, no layers)
                     glass.setSurface(this, black, whiteTint, veil, grey, if (refraction) rimAlpha ?: DesignTokens.glassRimHighlight.value else 0f)
                     drawOutline(outline, ShaderBrush(shader))
@@ -137,6 +144,17 @@ fun WallpaperGlass(
         // 4 · dark side rim (iOS 27, measured) — same as LiquidGlass
         if (refraction) GlassRim(shape, Modifier.matchParentSize(), lightAlpha = 0f)
     }
+}
+
+/**
+ * Set by whoever moves glass with a graphics layer (the notification list): the glass then draws again and samples at
+ * where it is now.
+ */
+object GlassMoved {
+    var value by mutableStateOf(0L)
+        private set
+
+    fun at(a: Float, b: Float) { value = (a.toRawBits().toLong() shl 32) or (b.toRawBits().toLong() and 0xFFFFFFFFL) }
 }
 
 /**
@@ -217,20 +235,38 @@ private class FastGlassState {
         return fill
     }
 
+    fun shader(moving: Shader): RuntimeShader {
+        SharedGlassShaders.inputs = null // still pictures set theirs again
+        fill.setInputShader("wall", moving)
+        fill.setInputShader("soft", moving)
+        fill.setFloatUniform("softMix", 0f)
+        return fill
+    }
+
     /** Lens values exactly as in [LiquidGlass]; local → screen mapping of the wallpaper as in [WallpaperBackdrop]. */
-    fun setUniforms(scope: DrawScope, c: LayoutCoordinates, shape: RoundedRectangularShape, thickness: Float, tinted: Float, refraction: Boolean) = with(scope) {
+    fun setUniforms(scope: DrawScope, c: LayoutCoordinates, shape: RoundedRectangularShape, thickness: Float, tinted: Float, refraction: Boolean,
+                    picture: ImageBitmap? = null) = with(scope) {
         val k = shape.corners(size, layoutDirection, this)
-        setUniforms(scope, c, k.topLeft, k.topRight, k.bottomRight, k.bottomLeft, thickness, tinted, refraction)
+        setUniforms(scope, c, k.topLeft, k.topRight, k.bottomRight, k.bottomLeft, thickness, tinted, refraction, picture)
     }
 
     fun setUniforms(scope: DrawScope, c: LayoutCoordinates, topLeft: Float, topRight: Float, bottomRight: Float, bottomLeft: Float,
-                    thickness: Float, tinted: Float, refraction: Boolean) = with(scope) {
+                    thickness: Float, tinted: Float, refraction: Boolean, picture: ImageBitmap? = null) = with(scope) {
         m.reset()
         c.findRootCoordinates().transformFrom(c, m) // local → root (= wallpaper pixels)
         val v = m.values
         m3[0] = v[0]; m3[1] = v[1]; m3[2] = v[3]
         m3[3] = v[4]; m3[4] = v[5]; m3[5] = v[7]
         m3[6] = v[12]; m3[7] = v[13]; m3[8] = v[15]
+        if (picture != null && (WallpaperParallax.zoom != 1f || WallpaperParallax.offset != androidx.compose.ui.geometry.Offset.Zero)) {
+            // screen → picture: the inverse of WallpaperParallax.shifted
+            val z = WallpaperParallax.zoom
+            val o = WallpaperParallax.offset
+            val cx = picture.width / 2f
+            val cy = picture.height / 2f
+            m3[0] /= z; m3[3] /= z; m3[6] = (m3[6] - o.x - cx) / z + cx
+            m3[1] /= z; m3[4] /= z; m3[7] = (m3[7] - o.y - cy) / z + cy
+        }
         fill.setFloatUniform("toRoot", m3)
         fill.setFloatUniform("size", size.width, size.height)
         fill.setFloatUniform("cornerRadii", topLeft, topRight, bottomRight, bottomLeft)

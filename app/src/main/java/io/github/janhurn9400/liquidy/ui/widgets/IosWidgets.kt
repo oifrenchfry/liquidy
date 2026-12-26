@@ -16,13 +16,16 @@ import android.provider.CalendarContract
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -36,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.janhurn9400.liquidy.glass.widgetGlass
 import androidx.compose.ui.layout.onSizeChanged
@@ -78,7 +82,7 @@ object IosWidgetTypes {
     const val CONTACTS = "ios:contacts"
     val all = listOf(CLOCK, CALENDAR, MONTH, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS, CONTACTS)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
-    val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS)
+    val extraLarge = setOf(CALENDAR, WEATHER, PHOTOS, REMINDERS, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS)
 }
 
 /** Tapping an own widget opens the matching app (iOS: Calendar → Calendar, Clock → Clock, Batteries → nothing). */
@@ -100,7 +104,7 @@ fun openWidgetApp(context: Context, type: String, from: android.graphics.RectF? 
             ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)
         IosWidgetTypes.PHOTOS -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
         IosWidgetTypes.STOCKS -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://finance.yahoo.com/"))
-        IosWidgetTypes.NEWS -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://news.google.com/"))
+        IosWidgetTypes.NEWS -> Intent(Intent.ACTION_VIEW, android.net.Uri.parse(io.github.janhurn9400.liquidy.data.NewsRepository.DEFAULT_SITE))
         // without the permission the widget asks for it: straight to the app's permission page
         IosWidgetTypes.CONTACTS -> if (io.github.janhurn9400.liquidy.data.FavoriteContacts.allowed(context))
             Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS)
@@ -180,16 +184,16 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.WEATHER -> WeatherWidget(cols, rows, modifier, io.github.janhurn9400.liquidy.data.WeatherRepository.Place.decode(config))
         IosWidgetTypes.PHOTOS -> PhotoWidget(modifier, config)
         IosWidgetTypes.REMINDERS -> RemindersWidget(cols, rows, modifier)
-        IosWidgetTypes.CLOCK -> ClockWidget(modifier, io.github.janhurn9400.liquidy.data.WorldClock.City.decode(config))
-        IosWidgetTypes.CALENDAR -> if (rows >= 4) CalendarList(rows, modifier, config) else CalendarWidget(cols, modifier, config)
+        IosWidgetTypes.CLOCK -> io.github.janhurn9400.liquidy.data.WorldClock.City.decode(config).let { if (cols >= 4) WorldClocks(modifier, it) else ClockWidget(modifier, it) }
+        IosWidgetTypes.CALENDAR -> when { rows >= 6 -> CalendarDays(modifier, config); rows >= 4 -> CalendarList(modifier, config); else -> CalendarWidget(cols, modifier, config) }
         IosWidgetTypes.MONTH -> MonthWidget(cols, rows, modifier)
-        IosWidgetTypes.BATTERY -> BatteryWidget(modifier)
+        IosWidgetTypes.BATTERY -> BatteryWidget(cols, rows, modifier)
         IosWidgetTypes.SCREEN_TIME -> ScreenTimeWidget(cols, modifier)
-        IosWidgetTypes.MUSIC -> MusicWidget(cols, modifier)
+        IosWidgetTypes.MUSIC -> MusicWidget(cols, rows, modifier)
         IosWidgetTypes.SHORTCUTS -> ShortcutsWidget(cols, rows, modifier)
         IosWidgetTypes.NOTES -> NotesWidget(cols, rows, modifier)
         IosWidgetTypes.STOCKS -> StocksWidget(cols, rows, modifier, config)
-        IosWidgetTypes.NEWS -> NewsWidget(cols, rows, modifier)
+        IosWidgetTypes.NEWS -> NewsWidget(cols, rows, modifier, config)
         IosWidgetTypes.CONTACTS -> ContactsWidget(cols, rows, modifier)
         else -> Box(modifier.background(Color(0xFF1C1C1E)))
     }
@@ -200,7 +204,7 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
 // minute ticks, grey city abbreviation above and the hour offset ("-9") below the centre, white hands with a thin neck,
 // orange second hand, white ring with an orange dot in the centre. Day: the same layout, white dial, black ink.
 @Composable
-private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.data.WorldClock.City? = null) {
+private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.data.WorldClock.City? = null, bare: Boolean = false) {
     val zone = city?.zoneId ?: java.time.ZoneId.systemDefault()
     var now by remember(zone) { mutableStateOf(LocalTime.now(zone)) }
     LaunchedWhileStarted(zone) { while (true) { now = LocalTime.now(zone); delay(1000L - System.currentTimeMillis() % 1000) } }
@@ -218,12 +222,12 @@ private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.
         if (min == 0) null else (if (min > 0) "+" else "-") + kotlin.math.abs(min / 60) + (if (min % 60 != 0) ":%02d".format(kotlin.math.abs(min % 60)) else "")
     }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val plate = if (tinted) Modifier
+    val plate = if (tinted || bare) Modifier
         else if (night) Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(CLOCK_NIGHT_PLATE_TOP, CLOCK_NIGHT_PLATE_BOTTOM)))
         else Modifier.background(Color(0xFF1C1C1E))
     Box(modifier.then(plate), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val r = size.minDimension * CLOCK_DIAL_SHARE
+            val r = size.minDimension * if (bare) 0.5f else CLOCK_DIAL_SHARE
             val c = center
             if (!tinted) drawCircle(face, r, c) // tinted: the dial is part of the plate, ticks/hands light (iOS 27)
             fun text(t: String, size: Float, color: Color, at: Offset, weight: androidx.compose.ui.text.font.FontWeight) {
@@ -246,8 +250,8 @@ private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.
                 text(h.toString(), r * 0.22f, ink, Offset(c.x + (sin(a) * r * 0.72f).toFloat(), c.y - (cos(a) * r * 0.72f).toFloat()),
                     androidx.compose.ui.text.font.FontWeight.Bold)
             }
-            if (label != null) text(label, r * 0.2f, soft, Offset(c.x, c.y - r * 0.34f), androidx.compose.ui.text.font.FontWeight.SemiBold)
-            if (offset != null) text(offset, r * 0.18f, soft, Offset(c.x, c.y + r * 0.38f), androidx.compose.ui.text.font.FontWeight.SemiBold)
+            if (label != null && !bare) text(label, r * 0.2f, soft, Offset(c.x, c.y - r * 0.34f), androidx.compose.ui.text.font.FontWeight.SemiBold)
+            if (offset != null && !bare) text(offset, r * 0.18f, soft, Offset(c.x, c.y + r * 0.38f), androidx.compose.ui.text.font.FontWeight.SemiBold)
             // hour/minute hand: thin neck from the centre, then the wide rounded body (iOS)
             fun hand(deg: Float, len: Float) = rotate(deg, c) {
                 drawLine(ink, c, Offset(c.x, c.y - r * 0.17f), r * 0.025f)
@@ -263,96 +267,45 @@ private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.
     }
 }
 
-// ── Calendar (black, red weekday, large number, next events with colour bars — recording6 0.2 s) ─────────
-data class CalEvent(val title: String, val time: String, val color: Int, val date: LocalDate = LocalDate.now())
-
-@Composable
-private fun CalendarWidget(cols: Int, modifier: Modifier, config: String? = null) {
-    val context = LocalContext.current
-    val today = LocalDate.now()
-    val events by produceState(emptyList<CalEvent>(), today, config) { value = loadEvents(context, config) }
-    val locale = Locale.getDefault()
-    Row(modifier.background(widgetBackground(Color.Black)).padding(WIDGET_PAD.dp)) {
-        Column(Modifier.then(if (cols >= 4) Modifier.width(MEDIUM_DATE_W.dp) else Modifier.fillMaxWidth())) {
-            BasicText(today.dayOfWeek.getDisplayName(JTextStyle.FULL, locale).uppercase(locale),
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = RED))
-            BasicText(today.dayOfMonth.toString(),
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 32.sp, lineHeight = 34.sp, color = Color.White))
-            if (cols < 4) {
-                Spacer(Modifier.height(6.dp))
-                EventList(events, max = 2)
-            }
-        }
-        if (cols >= 4) EventList(events, max = 3, Modifier.fillMaxHeight())
-    }
-}
-
 /**
- * Large and extra large: today's date on top, below it the coming events grouped by day (iOS "Up Next" / "List"), as many as
- * fit [ESTIMATED: structure sourced, spacing not measured yet].
+ * Medium: four cities in a row with day and hour difference under each dial, as in the iOS 27 user guide's Today View
+ * picture (support.apple.com). The chosen city comes first; the other places are the defaults.
  */
 @Composable
-private fun CalendarList(rows: Int, modifier: Modifier, config: String?) {
-    val context = LocalContext.current
-    val today = LocalDate.now()
-    val xl = rows >= 6
-    val events by produceState(emptyList<CalEvent>(), today, config, xl) {
-        value = loadEvents(context, config, days = if (xl) LIST_DAYS_XL else LIST_DAYS_LARGE, max = if (xl) LIST_MAX_XL else LIST_MAX_LARGE)
+private fun WorldClocks(modifier: Modifier, chosen: io.github.janhurn9400.liquidy.data.WorldClock.City?) {
+    val here = java.time.ZoneId.systemDefault()
+    val cities = remember(chosen, here) {
+        val city = { z: String -> io.github.janhurn9400.liquidy.data.WorldClock.City(z, z.substringAfterLast('/').replace('_', ' ')) }
+        (listOf(chosen ?: city(here.id).takeIf { '/' in here.id } ?: city("America/Los_Angeles")) +
+            listOf("Asia/Tokyo", "Australia/Sydney", "Europe/Paris", "America/New_York").map(city)).distinctBy { it.zone }.take(4)
     }
-    val locale = Locale.getDefault()
-    val heading = remember(locale) { java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEdMMM"), locale) }
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.background(widgetBackground(Color.Black)).padding(WIDGET_PAD.dp)) {
-        // only whole rows: count what fits below the date
-        var room = maxHeight.value - LIST_DATE_H
-        val shown = ArrayList<Pair<LocalDate, List<CalEvent>>>()
-        for ((date, list) in events.groupBy { it.date }.toSortedMap()) {
-            if (date != today) room -= LIST_HEADING_H
-            val n = (room / LIST_ROW_H).toInt().coerceIn(0, list.size)
-            if (n == 0) break
-            shown += date to list.take(n)
-            room -= n * LIST_ROW_H
-            if (n < list.size) break
-        }
-        Column(Modifier.fillMaxWidth()) {
-            Column(Modifier.height(LIST_DATE_H.dp)) {
-                BasicText(today.dayOfWeek.getDisplayName(JTextStyle.FULL, locale).uppercase(locale),
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = RED))
-                BasicText(today.dayOfMonth.toString(),
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = 32.sp, lineHeight = 34.sp, color = Color.White))
-            }
-            if (shown.firstOrNull()?.first != today) Box(Modifier.height(LIST_ROW_H.dp)) { EventList(emptyList(), max = 0) } // "No more events today"
-            shown.forEach { (date, list) ->
-                if (date != today) Box(Modifier.height(LIST_HEADING_H.dp), contentAlignment = Alignment.CenterStart) {
-                    BasicText(date.format(heading).uppercase(locale), maxLines = 1,
-                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = Color(0x99FFFFFF)))
+    var now by remember { mutableStateOf(java.time.Instant.now()) }
+    LaunchedWhileStarted { while (true) { now = java.time.Instant.now(); delay(60_000L - System.currentTimeMillis() % 60_000L) } }
+    val faded = Color(0xFF8E8E93)
+    Row(modifier.background(widgetBackground(DARK_CARD)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        cities.forEach { c ->
+            val zone = c.zoneId ?: here
+            val days = now.atZone(zone).toLocalDate().toEpochDay() - now.atZone(here).toLocalDate().toEpochDay()
+            val hours = (zone.rules.getOffset(now).totalSeconds - here.rules.getOffset(now).totalSeconds) / 3600f
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                ClockWidget(Modifier.fillMaxWidth().aspectRatio(1f), c, bare = true)
+                Spacer(Modifier.height(6.dp))
+                val line: @Composable (String, Color) -> Unit = { t, colour ->
+                    BasicText(t, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(fontFamily = Inter, fontSize = 12.sp, lineHeight = 13.sp, color = colour, fontWeight = FontWeight.Medium))
                 }
-                list.forEach { e -> Box(Modifier.height(LIST_ROW_H.dp)) { EventList(listOf(e), max = 1) } }
+                line(c.name, Color.White)
+                line(stringResource(if (days < 0) R.string.widget_yesterday else if (days > 0) R.string.widget_tomorrow_short else R.string.widget_today), faded)
+                line(stringResource(R.string.widget_hours, (if (hours < 0) "" else "+") + (if (hours % 1f == 0f) "${hours.toInt()}" else "$hours")), faded)
             }
         }
     }
 }
 
-@Composable
-private fun EventList(events: List<CalEvent>, max: Int, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (events.isEmpty()) {
-            BasicText(androidx.compose.ui.res.stringResource(io.github.janhurn9400.liquidy.R.string.no_events),
-                style = TextStyle(fontFamily = Inter, fontSize = 12.sp, color = Color(0x99FFFFFF)))
-        }
-        events.take(max).forEach { e ->
-            Row(Modifier.fillMaxWidth().background(Color(e.color).copy(alpha = 0.22f), androidx.compose.foundation.shape.RoundedCornerShape(4.dp))) {
-                Box(Modifier.width(3.dp).height(30.dp).background(Color(e.color)))
-                Column(Modifier.padding(horizontal = 5.dp, vertical = 2.dp)) {
-                    BasicText(e.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = Color(e.color).lighten()))
-                    BasicText(e.time, maxLines = 1, style = TextStyle(fontFamily = Inter, fontSize = 10.sp, color = Color(e.color).lighten().copy(alpha = 0.8f)))
-                }
-            }
-        }
-    }
-}
-
-private fun Color.lighten() = Color(red + (1 - red) * 0.35f, green + (1 - green) * 0.35f, blue + (1 - blue) * 0.35f, alpha)
+// ── Calendar data (the widget itself: CalendarWidgets.kt) ─────────
+data class CalEvent(val title: String, val time: String, val color: Int, val date: LocalDate = LocalDate.now(),
+                    val start: Long = 0, val end: Long = 0, val allDay: Boolean = false)
 
 /** The device's calendars (id, name, colour) for the widget setting "Calendars". */
 internal fun deviceCalendars(context: Context): List<Triple<Long, String, Int>> {
@@ -391,7 +344,7 @@ suspend fun loadEvents(context: Context, config: String? = null, days: Int = 2, 
                 // all-day events are stored as midnight UTC; one that has already begun counts for today
                 val zone = if (c.getInt(4) == 1) java.time.ZoneOffset.UTC else java.time.ZoneId.systemDefault()
                 val date = java.time.Instant.ofEpochMilli(c.getLong(1)).atZone(zone).toLocalDate()
-                out += CalEvent(c.getString(0) ?: "", time, c.getInt(3) or (0xFF shl 24), maxOf(date, LocalDate.now()))
+                out += CalEvent(c.getString(0) ?: "", time, c.getInt(3) or (0xFF shl 24), maxOf(date, LocalDate.now()), c.getLong(1), end, c.getInt(4) == 1)
             }
         }
     }
@@ -406,24 +359,101 @@ private object ContentUrisCompat {
 
 // ── Batteries (ring + percent, iOS "Batteries") ────────────────────────────────────────────────
 @Composable
-private fun BatteryWidget(modifier: Modifier) {
+private fun BatteryWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
     var level by remember { mutableStateOf(batteryLevel(context)) }
     LaunchedWhileStarted { while (true) { level = batteryLevel(context); delay(60_000) } }
-    Box(modifier.background(widgetBackground(DARK_CARD)), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().padding(BATTERY_PAD.dp)) {
-            val sw = size.minDimension * 0.09f
-            val r = size.minDimension / 2 - sw / 2
-            drawCircle(Color(0xFF3A3A3C), r, style = Stroke(sw))
-            val color = if (level <= 20) Color(0xFFFF3B30) else Color(0xFF34C759)
-            drawArc(color, -90f, 360f * level / 100f, false, Offset(center.x - r, center.y - r),
-                androidx.compose.ui.geometry.Size(2 * r, 2 * r), style = Stroke(sw, cap = StrokeCap.Round))
+    // medium: four places in a row, the unused ones as empty rings; large: a line per device (published pictures of
+    // older releases). Android gives a launcher no other device's charge, so only the phone's is filled
+    if (rows >= 4) { BatteryList(level, modifier); return }
+    if (cols >= 4) { BatteryRow(level, modifier); return }
+    // small: ring with a phone glyph top left, percentage bottom left (iOS 27 user guide, Today View picture)
+    val tinted = LocalWidgetTinted.current
+    val ink = if (tinted) Color.White else Color.Black
+    BoxWithConstraints(modifier.background(widgetBackground(Color.White))) {
+        val side = minOf(maxWidth, maxHeight)
+        Box(Modifier.fillMaxSize().padding(side * 0.09f)) {
+            Box(Modifier.size(side * 0.39f), contentAlignment = Alignment.Center) {
+                BatteryRing(level, ink, Modifier.fillMaxSize())
+            }
+            BasicText("$level%", Modifier.align(Alignment.BottomStart), maxLines = 1,
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Light, fontSize = (side.value * 0.26f).sp, color = ink))
         }
-        BasicText("$level %", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = Color.White))
     }
 }
 
-/** Today's time in apps; the wide one names the three most used. Without "Usage access" it says so (tap opens it). */
+/** A charge ring around a phone glyph; [level] null is an unused place, the grey ring alone. */
+@Composable
+private fun BatteryRing(level: Int?, ink: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val sw = size.minDimension * 0.11f
+        val r = size.minDimension / 2 - sw / 2
+        drawCircle(ink.copy(alpha = 0.12f), r, style = Stroke(sw))
+        if (level == null) return@Canvas
+        drawArc(if (level <= 20) Color(0xFFFF3B30) else Color(0xFF34C759), -90f, 360f * level / 100f, false, Offset(center.x - r, center.y - r),
+            androidx.compose.ui.geometry.Size(2 * r, 2 * r), style = Stroke(sw, cap = StrokeCap.Round))
+        phoneGlyph(ink, size.width)
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.phoneGlyph(ink: Color, box: Float) {
+    val w = box * 0.22f; val h = box * 0.4f
+    drawRoundRect(ink, Offset(center.x - w / 2, center.y - h / 2), androidx.compose.ui.geometry.Size(w, h),
+        androidx.compose.ui.geometry.CornerRadius(w * 0.25f), style = Stroke(box * 0.035f))
+}
+
+@Composable
+private fun BatteryRow(level: Int, modifier: Modifier) {
+    val ink = if (LocalWidgetTinted.current) Color.White else Color.Black
+    Row(modifier.background(widgetBackground(Color.White)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        repeat(4) { i ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                BatteryRing(level.takeIf { i == 0 }, ink, Modifier.fillMaxWidth().aspectRatio(1f))
+                Spacer(Modifier.height(12.dp))
+                BasicText(if (i == 0) "$level%" else " ", maxLines = 1,
+                    style = TextStyle(fontFamily = Inter, fontSize = 22.sp, color = ink))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatteryList(level: Int, modifier: Modifier) {
+    val ink = if (LocalWidgetTinted.current) Color.White else Color.Black
+    Column(modifier.background(widgetBackground(Color.White)).padding(horizontal = 18.dp, vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(24.dp)) { phoneGlyph(ink, size.width * 1.8f) }
+            Spacer(Modifier.width(10.dp))
+            BasicText(android.os.Build.MODEL, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = ink))
+            BasicText("$level%", style = TextStyle(fontFamily = Inter, fontSize = 15.sp, color = ink))
+            Spacer(Modifier.width(8.dp))
+            Canvas(Modifier.size(28.dp, 13.dp)) {
+                val body = size.width - 3.dp.toPx()
+                drawRoundRect(ink.copy(alpha = 0.3f), size = androidx.compose.ui.geometry.Size(body, size.height),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()), style = Stroke(1.dp.toPx()))
+                drawRoundRect(if (level <= 20) Color(0xFFFF3B30) else Color(0xFF34C759), Offset(2.dp.toPx(), 2.dp.toPx()),
+                    androidx.compose.ui.geometry.Size((body - 4.dp.toPx()) * level / 100f, size.height - 4.dp.toPx()),
+                    androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                drawRoundRect(ink.copy(alpha = 0.3f), Offset(body + 1.dp.toPx(), size.height * 0.3f),
+                    androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height * 0.4f))
+            }
+        }
+        // the unused places keep their lines
+        repeat(6) {
+            Box(Modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = 0.12f)))
+            Spacer(Modifier.height(48.dp))
+        }
+    }
+}
+
+/**
+ * Today's time in apps: the total over a bar for each hour; the wide one lists the four most used apps with their icons on a
+ * shaded strip. After a published home screen picture of the medium widget (XDA, 2024, iOS 17/18); no iOS 27 picture was
+ * found and the small size is a guess. The original colours bars by app category, which Android does not hand out.
+ * Without "Usage access" it says so (tap opens it).
+ */
 @Composable
 private fun ScreenTimeWidget(cols: Int, modifier: Modifier) {
     val context = LocalContext.current
@@ -431,23 +461,81 @@ private fun ScreenTimeWidget(cols: Int, modifier: Modifier) {
     LaunchedWhileStarted {
         while (true) { day = withContext(Dispatchers.Default) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context) }; delay(60_000) }
     }
+    ScreenTimeContent(day, cols, modifier)
+}
+
+@Composable
+internal fun ScreenTimeContent(day: io.github.janhurn9400.liquidy.data.ScreenTime.Day?, cols: Int, modifier: Modifier) {
+    val context = LocalContext.current
     val tinted = LocalWidgetTinted.current
     val ink = if (tinted) Color.White else Color.Black
-    Row(modifier.background(widgetBackground(Color.White)).padding(WIDGET_PAD.dp)) {
-        Column(Modifier.weight(1f)) {
-            BasicText(stringResource(R.string.widget_screen_time), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp, color = ink.copy(alpha = 0.55f)), maxLines = 1)
-            BasicText(day?.let { io.github.janhurn9400.liquidy.data.ScreenTime.text(it.total) } ?: stringResource(R.string.widget_screen_time_access),
-                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = if (day == null) 14.sp else 30.sp, color = ink))
+    Row(modifier.background(widgetBackground(Color.White))) {
+        Column(Modifier.weight(if (cols >= 4) 2.4f else 1f).fillMaxHeight().padding(WIDGET_PAD.dp)) {
+            if (day == null) {
+                BasicText(stringResource(R.string.widget_screen_time), style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp, color = ink.copy(alpha = 0.55f)), maxLines = 1)
+                BasicText(stringResource(R.string.widget_screen_time_access),
+                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ink))
+            } else {
+                BasicText(io.github.janhurn9400.liquidy.data.ScreenTime.text(day.total), maxLines = 1,
+                    style = TextStyle(fontFamily = Inter, fontSize = 26.sp, color = ink))
+                Spacer(Modifier.height(8.dp))
+                HourChart(day.hours, ink, Modifier.fillMaxWidth().weight(1f))
+            }
         }
-        if (cols >= 4) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            day?.top?.forEach { (name, ms) ->
-                Row {
-                    BasicText(name, Modifier.weight(1f), style = TextStyle(fontFamily = Inter, fontSize = 14.sp, color = ink), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
-                    BasicText(io.github.janhurn9400.liquidy.data.ScreenTime.text(ms),
-                        style = TextStyle(fontFamily = Inter, fontSize = 14.sp, color = ink.copy(alpha = 0.55f)))
+        if (cols >= 4 && day != null) Column(Modifier.weight(1f).fillMaxHeight().background(ink.copy(alpha = 0.06f))
+            .padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            repeat(4) { i ->
+                val app = day.top.getOrNull(i)
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    if (app != null) {
+                        val icon = remember(day.apps.getOrNull(i)) { day.apps.getOrNull(i)?.let { appBitmap(context, it) } }
+                        if (icon != null) androidx.compose.foundation.Image(icon, app.first, Modifier.size(22.dp))
+                        Spacer(Modifier.width(10.dp))
+                        BasicText(io.github.janhurn9400.liquidy.data.ScreenTime.text(app.second), maxLines = 1,
+                            style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = ink.copy(alpha = 0.55f)))
+                    }
                 }
+            }
+        }
+    }
+}
+
+private fun appBitmap(context: Context, pkg: String): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
+    val d = context.packageManager.getApplicationIcon(pkg)
+    val b = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+    d.setBounds(0, 0, 96, 96); d.draw(android.graphics.Canvas(b)); b.asImageBitmap()
+}.getOrNull()
+
+/** 24 bars from midnight, lines at 0, 30 and 60 minutes, a dotted line every six hours. */
+@Composable
+private fun HourChart(hours: LongArray, ink: Color, modifier: Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val is24 = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+    Canvas(modifier) {
+        val label = TextStyle(fontFamily = Inter, fontSize = 9.sp, color = ink.copy(alpha = 0.45f))
+        val right = 24.dp.toPx()
+        val base = size.height - 12.dp.toPx()
+        val top = 5.dp.toPx()
+        val w = size.width - right
+        listOf("0" to base, "30m" to (base + top) / 2, "60m" to top).forEach { (t, y) ->
+            drawLine(ink.copy(alpha = 0.15f), Offset(0f, y), Offset(w, y), 0.6.dp.toPx())
+            val m = measurer.measure(t, label)
+            drawText(m, topLeft = Offset(w + 4.dp.toPx(), y - m.size.height / 2f))
+        }
+        val names = if (is24) listOf("0", "6", "12", "18") else listOf("12 AM", "6 AM", "12 PM", "6 PM")
+        names.forEachIndexed { i, t ->
+            val x = w * i / 4f
+            drawLine(ink.copy(alpha = 0.15f), Offset(x, top), Offset(x, size.height), 0.6.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx())))
+            drawText(measurer.measure(t, label), topLeft = Offset(x + 3.dp.toPx(), base + 1.dp.toPx()))
+        }
+        val slot = w / hours.size
+        hours.forEachIndexed { i, ms ->
+            if (ms > 0) {
+                val h = (base - top) * (ms / 3_600_000f).coerceAtMost(1f)
+                drawRoundRect(Color(0xFF007AFF), Offset(i * slot + slot * 0.15f, base - h),
+                    androidx.compose.ui.geometry.Size(slot * 0.7f, h), androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
             }
         }
     }
@@ -459,17 +547,7 @@ private fun batteryLevel(context: Context): Int {
     return (l * 100 / s.coerceAtLeast(1))
 }
 
-private val RED = Color(0xFFFF3B30)
 private const val WIDGET_PAD = 16f   // [ESTIMATED] padding of iOS widgets
-private const val MEDIUM_DATE_W = 110f
-// Calendar list (large / extra large) [ESTIMATED]
-private const val LIST_DATE_H = 60f     // weekday + day number
-private const val LIST_HEADING_H = 26f  // day heading above its events
-private const val LIST_ROW_H = 36f      // event 32 pt + gap
-private const val LIST_DAYS_LARGE = 7
-private const val LIST_DAYS_XL = 14
-private const val LIST_MAX_LARGE = 8
-private const val LIST_MAX_XL = 16
 private const val CLOCK_DIAL_SHARE = 0.434f // dial radius ÷ widget edge [MEASURED 10-18: 182 / 420 px, side by side]
 private val CLOCK_NIGHT_PLATE_TOP = Color(0xFF3A3A3C)    // [MEASURED] plate 58 at the top …
 private val CLOCK_NIGHT_PLATE_BOTTOM = Color(0xFF2A2A2C) // … 42 at the bottom
@@ -482,4 +560,3 @@ private val CLOCK_SECOND = Color(0xFFFF9F0A)
 private const val CLOCK_DAY_FROM = 6     // iOS: light dial from 6 h …
 private const val CLOCK_NIGHT_FROM = 18  // … dark from 18 h (local time of the city) [ESTIMATED]
 private val DARK_CARD = Color(0xFF1C1C1E)
-private const val BATTERY_PAD = 30f

@@ -88,4 +88,19 @@ A live wallpaper's pixels can't be read, and re-uploading video frames for every
 whole home screen. So over a live wallpaper glass and blur get an empty picture: glass keeps tint and rim and is clear,
 the real wallpaper moves behind the window, and Android's window blur still blurs it. Opaque surfaces (Notification
 Center, Control Center backdrop, previews, blur while Android's window blur is off) use a still: for Liquidy's own video
-wallpaper (data/VideoWallpaper) the first frame. Aligning glass by hand (GlassAlign) opts back into refracting a still.
+wallpaper (data/VideoWallpaper) the first frame. Align Glass (GlassAlign) is not offered over a live wallpaper: Android only hands
+out the still picture underneath it, not what is on screen.
+Our own video is the exception: glass/MovingWallpaper copies the wallpaper surface (PixelCopy, small, 12 per second,
+Both copies are drawn 1:1: Android zooms only wallpaper services that ask for it (`shouldZoomOutWallpaper`, hidden,
+false by default in AOSP; the system's still-picture wallpaper does, ours cannot). Applying that 1.1× anyway put the glass
+out of line with the picture (2026-12-26).
+only while the home screen is visible) and `WallpaperGlass` elements (dock, widgets, icons, tiles) bend that copy.
+Kyant `LiquidGlass` elements (menus, folders, fields) get the same picture from a backdrop layer of their own
+(HomeScreen `movingBackdrop`), so a new frame doesn't re-record the home content.
+The space wallpapers (glass/SpaceScene) are copied the same way, at half the screen's size and their own frame rate.
+The glass is given a HARDWARE copy of each frame: a mutable bitmap in a shader is uploaded again by every draw.
+The copying pauses while the launcher draws frame after frame (data/LauncherBusy), at most a second at a time.
+Don't let the glass run their shader itself: every glass pixel then evaluates the whole scene again on every frame of a
+moving menu or the App Library (stutter, 2026-12-26).
+Earth samples NASA's Blue Marble and Black Marble under a generated cloud layer, the Moon NASA's LRO colour map
+(assets/space, public domain). The planet wallpapers use NASA/JPL maps the same way.

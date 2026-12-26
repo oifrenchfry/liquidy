@@ -1697,6 +1697,7 @@ class HomeModel(
      * back gesture as well —, the icons stay blurred for the return (they sharpen on appearing).
      */
     fun onHomeHidden() {
+        io.github.janhurn9400.liquidy.data.AppSwitcher.close() // no pictures of other apps are kept
         if (openCategory?.category?.isHidden == true) closeCategoryNow() // the Hidden folder never stays open unattended
         scope.launch { launchBlur.snapTo(0f) }
         if (launchedApp) holdReturnBlur()
@@ -1854,8 +1855,8 @@ class HomeModel(
             val app = apps[key]
             // Folder: no "Remove App"/app info (would open a delete dialog without an app)
             if (app != null) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.remove_app_menu), MenuGlyph.Remove, destructive = true) { pendingRemoval = key })
-            // pick this app's icon from an installed icon pack
-            if (app != null && hasIconPack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.change_icon), MenuGlyph.ChangeIcon) { iconPickerFor = key })
+            // iOS 27 (RESEARCH "Icon menu"): Remove App, Require unlock, Edit Home Screen, then the app's own entries
+            if (app != null) add(lockItem(app))
             val isStack = widgets[key]?.type == STACK
             // Stack (recording 10-08 10:21, frame 262): Edit Stack · Edit Home Screen · Remove Stack (red, bottom)
             // Order like the other system entries: the outermost (red) first, ContextMenu flips depending on position
@@ -1876,10 +1877,6 @@ class HomeModel(
             if (isStack && showsSuggestion(key)) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.stack_keep_suggestion), MenuGlyph.Stack) { keepSuggestion(key) })
             if (isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.edit_stack), MenuGlyph.Stack) { openStackEditor(key) })
             if (app != null) {
-                add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.app_info), MenuGlyph.Info) {
-                    repository.showAppInfo(app, android.graphics.Rect())
-                })
-                add(lockItem(app))
                 // native app shortcuts (Android), in iOS style — preloaded; if they're still missing, the menu opens without them
                 val pre = shortcutPrefetch?.takeIf { it.first == key }?.second
                 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -1887,6 +1884,12 @@ class HomeModel(
                 list.forEach { sc ->
                     add(MenuItem(sc.label, MenuGlyph.Bitmap(sc.glyph)) { startShortcut(app, sc) })
                 }
+                // Android's extras, after everything the original has
+                add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.app_info), MenuGlyph.Info) {
+                    repository.showAppInfo(app, android.graphics.Rect())
+                })
+                // pick this app's icon from an installed icon pack
+                if (hasIconPack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.change_icon), MenuGlyph.ChangeIcon) { iconPickerFor = key })
             }
         }
         shortcutPrefetch = null
