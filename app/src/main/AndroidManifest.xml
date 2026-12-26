@@ -158,6 +158,11 @@
         </service>
         <!-- In-app update: PackageInstaller result (confirmation dialog / outcome), see data/AppUpdater -->
         <receiver android:name=".data.InstallResultReceiver" android:exported="false" />
+        <receiver android:name=".data.UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".data.FocusTimer$Receiver" android:exported="false" />
         <!-- StandBy: Android's screen saver -->
         <service
