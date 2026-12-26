@@ -1080,9 +1080,11 @@ private fun NotificationList(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 if (!model.open || model.editing || model.gallery.value > 0f || nothing) return@awaitEachGesture
-                // a closed pile has nothing to push down
-                if (piled(model)) return@awaitEachGesture
-                val hidden = model.listHidden
+                // Display As Stack / Count: on the Lock Screen a swipe up opens the pile under the finger, like pulling a
+                // hidden list back; a closed pile has nothing to push down, and elsewhere a swipe up closes the sheet
+                val pile = piled(model)
+                if (pile && !LockScreen.restricted) return@awaitEachGesture
+                val hidden = model.listHidden || pile
                 val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
                 // the bottom edge belongs to closing the sheet
                 if (hidden && down.position.y > size.height - NcLayout.edgeZone.value * density) return@awaitEachGesture
@@ -1100,6 +1102,11 @@ private fun NotificationList(
                     val d = c.position - down.position
                     if (!taking && (abs(d.y) > slop || abs(d.x) > slop)) {
                         if (abs(d.y) > abs(d.x) && ((!hidden && atTop && d.y > 0) || (hidden && d.y < 0))) taking = true else break
+                        if (pile) {
+                            // out of sight first, then listed: no frame with the whole list in place
+                            scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { model.listDrop.snapTo(hiddenDrop) }
+                            model.revealed = true
+                        }
                     }
                     if (taking) {
                         c.consume()
@@ -1114,8 +1121,12 @@ private fun NotificationList(
                 val drop = model.listDrop.value
                 val hide = if (!hidden) drop > Motion.ncListHideAt.value || v > Motion.ncListFling.value
                     else !(hiddenDrop - drop > Motion.ncListShowAt.value || v < -Motion.ncListFling.value)
-                model.listHidden = hide
-                scope.launch { model.listDrop.animateTo(if (hide) hiddenDrop else 0f, (if (hide) Motion.ncListHide else Motion.ncListShow).spec(), v) }
+                model.listHidden = hide && !pile
+                scope.launch {
+                    model.listDrop.animateTo(if (hide) hiddenDrop else 0f, (if (hide) Motion.ncListHide else Motion.ncListShow).spec(), v)
+                    // not pulled far enough: the pile is back
+                    if (hide && pile) { model.revealed = false; model.listDrop.snapTo(0f) }
+                }
             }
         }, contentAlignment = Alignment.TopCenter) {
         LazyColumn(
