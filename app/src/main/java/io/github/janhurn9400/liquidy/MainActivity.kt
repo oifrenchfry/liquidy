@@ -68,7 +68,6 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        io.github.janhurn9400.liquidy.data.LauncherBusy.watch(window)
         io.github.janhurn9400.liquidy.plugins.PluginInstaller.loadAll(this) // NC/CC plugins (docs/PLUGINS.md)
         io.github.janhurn9400.liquidy.plugins.PluginRepo.onAppStart(this) // app updated → fetch the matching plugins
         // CPU headroom hints before big animations (frame budget of the current refresh rate)
