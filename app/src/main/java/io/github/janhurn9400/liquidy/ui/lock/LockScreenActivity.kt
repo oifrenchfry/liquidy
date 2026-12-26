@@ -93,7 +93,6 @@ class LockScreenActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        io.github.janhurn9400.liquidy.data.LauncherBusy.watch(window)
         setShowWhenLocked(true)
         window.setDecorFitsSystemWindows(false)
         window.isNavigationBarContrastEnforced = false
