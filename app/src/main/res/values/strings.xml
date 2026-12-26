@@ -860,4 +860,6 @@
     <string name="widget_all_day_word">all-day</string>
     <string name="widget_calendar_list_desc">See a compact view of your upcoming events.</string>
     <string name="notes_no_more">No additional text</string>
+    <string name="widget_contacts_call">Call</string>
+    <string name="widget_contacts_message">Message</string>
 </resources>
