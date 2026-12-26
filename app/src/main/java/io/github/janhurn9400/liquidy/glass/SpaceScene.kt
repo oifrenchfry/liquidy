@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.HardwareRenderer
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RenderNode
@@ -320,17 +319,16 @@ object SpaceScene {
     fun picture(context: Context, sky: Sky, width: Int, height: Int) = Picture(context, sky, width, height)
 
     /**
-     * The picture as the screen shows it ([zoom] as Android scales wallpapers), for what needs a plain bitmap.
+     * The picture as the screen shows it after unlocking, for what needs a plain bitmap.
      * A RuntimeShader only draws on the GPU, hence the offscreen renderer.
      */
-    fun still(context: Context, sky: Sky, width: Int, height: Int, zoom: Float): Bitmap? = runCatching {
+    fun still(context: Context, sky: Sky, width: Int, height: Int): Bitmap? = runCatching {
         val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 1,
             HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
         val renderer = HardwareRenderer()
         try {
             val node = RenderNode("sky").apply { setPosition(0, 0, width, height) }
             val shader = picture(context, sky, width, height).update(zoomed = 1f)
-            shader.setLocalMatrix(Matrix().apply { setScale(zoom, zoom, width / 2f, height / 2f) })
             node.beginRecording().drawPaint(Paint().apply { this.shader = shader })
             node.endRecording()
             renderer.setSurface(reader.surface)
