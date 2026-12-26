@@ -172,8 +172,18 @@ object LiveIcons {
         hand(((t.hour % 12) + t.minute / 60f) * 30f, DesignTokens.LIVE_HOUR_LENGTH)
         hand((t.minute + seconds / 60f) * 6f, DesignTokens.LIVE_MINUTE_LENGTH)
         canvas.drawCircle(c, c, s * DesignTokens.LIVE_HUB_OUTER, paint(colors.ink))
-        if (!withSecond) return
-        ray(seconds * 6f, -DesignTokens.LIVE_SECOND_TAIL, DesignTokens.LIVE_SECOND_LENGTH, DesignTokens.LIVE_SECOND_WIDTH, colors.second)
+        if (withSecond) secondHand(canvas, s, seconds * 6f, colors)
+    }
+
+    /** The second hand with its hub, [deg] clockwise from 12: drawn alone where only it moves. */
+    fun secondHand(canvas: Canvas, s: Float, deg: Float, colors: Colors) {
+        val c = s / 2
+        val a = Math.toRadians(deg.toDouble())
+        val dx = sin(a).toFloat(); val dy = -cos(a).toFloat()
+        val tail = -DesignTokens.LIVE_SECOND_TAIL * s; val tip = DesignTokens.LIVE_SECOND_LENGTH * s
+        canvas.drawLine(c + dx * tail, c + dy * tail, c + dx * tip, c + dy * tip, paint(colors.second).apply {
+            strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE; strokeWidth = DesignTokens.LIVE_SECOND_WIDTH * s
+        })
         canvas.drawCircle(c, c, s * DesignTokens.LIVE_HUB_MIDDLE, paint(colors.second))
         canvas.drawCircle(c, c, s * DesignTokens.LIVE_HUB_INNER, paint(colors.hub))
     }
