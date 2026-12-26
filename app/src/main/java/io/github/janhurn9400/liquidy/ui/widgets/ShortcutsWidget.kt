@@ -78,32 +78,37 @@ internal fun isBlank(icon: android.graphics.Bitmap): Boolean {
 }
 
 /**
- * The tiles carry plain white symbols. A grey picture (ARGB pixels, [w] wide) is turned into one: a symbol on nothing is
+ * The tiles carry plain white symbols. A picture (ARGB pixels, [w] wide) is turned into one: a grey symbol on nothing is
  * painted white, a symbol on a disc or plate of its own (black, white or grey) loses the plate, and the symbol is cut to
- * size. null for a coloured picture, which stays as it is.
+ * size. [symbol] says the picture is an icon's symbol layer, which is painted white whatever its colour. null for a
+ * picture that stays as it is.
  */
-internal fun whiteGlyph(pixels: IntArray, w: Int): Pair<IntArray, Int>? {
+internal fun whiteGlyph(pixels: IntArray, w: Int, symbol: Boolean = false): Pair<IntArray, Int>? {
     val h = pixels.size / w
     val tones = IntArray(256)
-    var seen = 0; var coloured = 0
+    var seen = 0; var coloured = 0; var solid = 1
     for (p in pixels) {
-        if (p ushr 24 < 128) continue
+        solid = maxOf(solid, p ushr 24)
+        if (p ushr 24 < 40) continue
         val r = p shr 16 and 255; val g = p shr 8 and 255; val b = p and 255
         seen++
-        if (maxOf(r, g, b) - minOf(r, g, b) > 32) coloured++ else tones[(r + g + b) / 3]++
+        // nearly black or nearly white reads as such, whatever its hue
+        if (maxOf(r, g, b) - minOf(r, g, b) > 32 && maxOf(r, g, b) > 80 && minOf(r, g, b) < 210) coloured++ else tones[(r + g + b) / 3]++
     }
-    if (seen == 0 || coloured > seen / 50) return null
+    if (seen == 0) return null
     // a plate fills most of its square, a symbol alone does not; the plate's tone is the commonest one
-    val plate = if (seen > pixels.size * 0.65) tones.indices.maxBy { tones[it] } else null
+    val dense = seen > pixels.size * 0.5
+    if (coloured > seen / 50 && (dense || !symbol)) return null
+    val plate = if (dense) tones.indices.maxBy { tones[it] } else null
     fun lum(p: Int) = ((p shr 16 and 255) + (p shr 8 and 255) + (p and 255)) / 3
     var strongest = 1
     if (plate != null) for (p in pixels) if (p ushr 24 >= 128) strongest = maxOf(strongest, kotlin.math.abs(lum(p) - plate))
+    val full = maxOf(1, strongest * 3 / 5) // a symbol with softer parts still comes out solid
     val alpha = IntArray(pixels.size) {
         val a = pixels[it] ushr 24
-        if (plate == null) a else a * minOf(strongest, kotlin.math.abs(lum(pixels[it]) - plate)) / strongest
+        if (plate == null) a * 255 / solid else a * minOf(full, kotlin.math.abs(lum(pixels[it]) - plate)) / full
     }
     fun white(x: Int, y: Int) = if (x in 0 until w && y in 0 until h) (alpha[y * w + x] shl 24) or 0xFFFFFF else 0x00FFFFFF
-    if (plate == null) return IntArray(pixels.size) { white(it % w, it / w) } to w
     var left = w; var top = h; var right = -1; var bottom = -1
     for (y in 0 until h) for (x in 0 until w) if (alpha[y * w + x] > 64) {
         left = minOf(left, x); right = maxOf(right, x); top = minOf(top, y); bottom = maxOf(bottom, y)
@@ -114,10 +119,41 @@ internal fun whiteGlyph(pixels: IntArray, w: Int): Pair<IntArray, Int>? {
     return IntArray(side * side) { white(x0 + it % side, y0 + it / side) } to side
 }
 
-private fun whitened(icon: ImageBitmap): ImageBitmap {
-    val pixels = IntArray(icon.width * icon.height).also { icon.readPixels(it) }
-    val (out, side) = whiteGlyph(pixels, icon.width) ?: return icon
-    return android.graphics.Bitmap.createBitmap(out, side, out.size / side, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+private fun whitened(icon: android.graphics.Bitmap, symbol: Boolean): android.graphics.Bitmap? {
+    val pixels = IntArray(icon.width * icon.height).also { icon.getPixels(it, 0, icon.width, 0, 0, icon.width, icon.height) }
+    val (out, side) = whiteGlyph(pixels, icon.width, symbol) ?: return null
+    return android.graphics.Bitmap.createBitmap(out, side, side, android.graphics.Bitmap.Config.ARGB_8888)
+}
+
+private fun draw(px: Int, vararg layers: android.graphics.drawable.Drawable, spill: Int = 0): android.graphics.Bitmap {
+    val b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(b)
+    layers.forEach { it.setBounds(-spill, -spill, px + spill, px + spill); it.draw(canvas) }
+    return b
+}
+
+/**
+ * A shortcut's picture as a white symbol. Android builds most of them from a background and a symbol on top: the symbol
+ * layer alone is used then. A flat picture has its plate worked out from the pixels.
+ */
+internal fun shortcutSymbol(d: android.graphics.drawable.Drawable, px: Int): android.graphics.Bitmap {
+    val layer = when (d) {
+        // an adaptive layer is drawn larger than what shows of it, by a quarter on each side
+        is android.graphics.drawable.AdaptiveIconDrawable ->
+            ((if (android.os.Build.VERSION.SDK_INT >= 33) d.monochrome else null) ?: d.foreground)?.let { draw(px, it, spill = px / 4) }
+        is android.graphics.drawable.LayerDrawable ->
+            if (d.numberOfLayers < 2) null else {
+                d.setBounds(0, 0, px, px) // places the insets of the upper layers
+                val b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(b)
+                for (i in 1 until d.numberOfLayers) d.getDrawable(i)?.draw(canvas)
+                b
+            }
+        else -> null
+    }
+    layer?.let { whitened(it, symbol = true) }?.let { return it }
+    val flat = draw(px, d)
+    return whitened(flat, symbol = false) ?: flat
 }
 
 /** null = not the default home app, so Android does not hand out other apps' shortcuts. */
@@ -136,13 +172,11 @@ private fun loadTiles(context: Context, count: Int): List<ShortcutTile>? {
     return shortcutOrder(all.map { it.`package` to (if (it.isDeclaredInManifest) 0 else 100) + it.rank }, usage, count).map { i ->
         val s = all[i]
         val px = (L.icon * context.resources.displayMetrics.density).toInt()
-        fun picture(d: android.graphics.drawable.Drawable?) = d?.let {
-            val b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
-            it.setBounds(0, 0, px, px); it.draw(android.graphics.Canvas(b)); b
-        }
         // some shortcut icons come out as an empty disc: the app's own icon then
-        val icon = (runCatching { picture(launcher.getShortcutIconDrawable(s, context.resources.displayMetrics.densityDpi)) }.getOrNull()?.takeUnless { isBlank(it) }
-            ?: runCatching { picture(context.packageManager.getApplicationIcon(s.`package`)) }.getOrNull())?.asImageBitmap()
+        val icon = (runCatching { launcher.getShortcutIconDrawable(s, context.resources.displayMetrics.densityDpi)?.let { d ->
+                if (isBlank(draw(px, d))) null else shortcutSymbol(d, px)
+            } }.getOrNull()
+            ?: runCatching { draw(px, context.packageManager.getApplicationIcon(s.`package`)) }.getOrNull())?.asImageBitmap()
         ShortcutTile((s.shortLabel ?: s.longLabel ?: "").toString(), icon) {
             val start = { runCatching { launcher.startShortcut(s, null, null) }; Unit }
             io.github.janhurn9400.liquidy.data.LockScreen.unlockThen {
@@ -187,8 +221,7 @@ internal fun ShortcutGrid(tiles: List<ShortcutTile>?, columns: Int, lines: Int, 
                             Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(L.corner.dp))
                                 .background(Brush.verticalGradient(listOf(colours.first, colours.second))).widgetTap(tile.open).padding(L.tilePad.dp)) {
                                 tile.icon?.let { icon ->
-                                    val symbol = remember(icon) { whitened(icon) }
-                                    Image(symbol, null, Modifier.size(L.icon.dp).clip(CircleShape))
+                                    Image(icon, null, Modifier.size(L.icon.dp).clip(CircleShape))
                                 }
                                 BasicText(tile.label, Modifier.align(Alignment.BottomStart),
                                     style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = L.textSize.sp, color = Color.White),

@@ -15,8 +15,8 @@ class ShortcutGlyphTest {
     @Test fun aSymbolAloneTurnsWhite() {
         for (grey in listOf(0xFF000000.toInt(), 0xFF5F6368.toInt())) {
             val (out, side) = whiteGlyph(picture { x, y -> if (mark(x, y)) grey else 0 }, w)!!
-            assertEquals(w, side)
-            assertEquals(0xFFFFFFFF.toInt(), out[9 * w + 9])
+            assertTrue(side < w)
+            assertEquals(0xFFFFFFFF.toInt(), out[side / 2 * side + side / 2])
             assertEquals(0, out[0] ushr 24)
         }
     }
