@@ -99,6 +99,7 @@ Kyant `LiquidGlass` elements (menus, folders, fields) get the same picture from 
 (HomeScreen `movingBackdrop`), so a new frame doesn't re-record the home content.
 The space wallpapers (glass/SpaceScene) are copied the same way, at half the screen's size and their own frame rate.
 The glass is given a HARDWARE copy of each frame: a mutable bitmap in a shader is uploaded again by every draw.
+The copying pauses while the launcher draws frame after frame (data/LauncherBusy), at most a second at a time.
 Don't let the glass run their shader itself: every glass pixel then evaluates the whole scene again on every frame of a
 moving menu or the App Library (stutter, 2026-12-26).
 Earth samples NASA's Blue Marble and Black Marble under a generated cloud layer, the Moon NASA's LRO colour map

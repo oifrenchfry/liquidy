@@ -8,11 +8,13 @@ import android.graphics.Shader
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.view.PixelCopy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.setValue
+import io.github.janhurn9400.liquidy.data.LauncherBusy
 import io.github.janhurn9400.liquidy.data.SpaceWallpaperService
 import io.github.janhurn9400.liquidy.data.VideoWallpaper
 import io.github.janhurn9400.liquidy.motion.Motion
@@ -65,11 +67,15 @@ object MovingWallpaper {
         val main = Handler(Looper.getMainLooper())
         var busy = false
         var wasPlaying = false
+        var copied = 0L
         try {
             while (true) {
                 val source = frameSource()
                 // a paused wallpaper needs one copy only, plus the one it stopped on
-                if (!busy && source != null && (source.playing || wasPlaying || !available)) {
+                // not while the launcher animates (LauncherBusy), nor held back during the zoom on unlock
+                val waits = available && !SpaceCamera.flying && LauncherBusy.holds(SystemClock.uptimeMillis(), copied)
+                if (!busy && source != null && (source.playing || wasPlaying || !available) && !waits) {
+                    copied = SystemClock.uptimeMillis()
                     wasPlaying = source.playing
                     val scale = longSide.toFloat() / max(source.width, source.height)
                     val w = (source.width * scale).roundToInt().coerceAtLeast(1)
