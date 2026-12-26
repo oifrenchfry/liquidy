@@ -148,7 +148,7 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
         val s = maxHeight.value / (if (rows >= 6) 564f else if (rows >= 4) 363f else 163f)
         val entries: @Composable (Int, Int) -> Unit = { max, gap ->
                 if (open.isEmpty() && RemindersStore.lingering.isEmpty()) BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
-                Column(verticalArrangement = Arrangement.spacedBy((gap * s).dp)) {
+                WholeRows((gap * s).dp) {
                     RemindersStore.items.filter { !it.done || it.id in RemindersStore.lingering }.take(max).forEach { r ->
                         androidx.compose.runtime.key(r.id) {
                             val token = remember { Any() }
@@ -164,10 +164,12 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
                                 val pad = TICK_PAD * s * density.density * k
                                 ReminderTaps.set(token, r.id, if (b.isEmpty) b else
                                     androidx.compose.ui.geometry.Rect(b.left - 2 * pad, b.top - pad, b.left + (22 + 10) * s * density.density * k, b.bottom + pad))
-                            }, verticalAlignment = Alignment.CenterVertically) {
+                            }) {
+                                // the circle sits beside the first line
                                 Circle((22 * s).dp, r.done)
                                 Spacer(Modifier.width((10 * s).dp))
-                                BasicText(r.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowStyle(s).copy(color = ink))
+                                // the tall sizes let a long reminder run onto a second line
+                                BasicText(r.text, Modifier.padding(top = (2 * s).dp), maxLines = if (rows >= 4) 2 else 1, overflow = TextOverflow.Ellipsis, style = rowStyle(s).copy(color = ink))
                             }
                         }
                     }
@@ -220,7 +222,7 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
                 BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
             } else {
                 Spacer(Modifier.height((10 * s).dp))
-                entries(if (rows >= 6) 12 else if (rows >= 4) 7 else 3, if (rows >= 4) 12 else 16)
+                entries(if (rows >= 6) 12 else if (rows >= 4) 7 else 3, if (rows >= 4) 18 else 16)
             }
         }
     }
@@ -318,7 +320,27 @@ private fun ListGlyph(size: androidx.compose.ui.unit.Dp) = Box(Modifier.size(siz
     }
 }
 
+/**
+ * A column that shows only rows that fit whole. The rest are placed far off screen rather than left out, so that their
+ * tick targets move away with them.
+ */
+@Composable
+private fun WholeRows(gap: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) = androidx.compose.ui.layout.Layout(content) { measurables, constraints ->
+    val rows = measurables.map { it.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)) }
+    var y = 0
+    val at = rows.map { row ->
+        val fits = y + row.height <= constraints.maxHeight
+        val top = if (fits) y else OFF_SCREEN
+        y += row.height + gap.roundToPx()
+        top
+    }
+    layout(rows.maxOfOrNull { it.width } ?: 0, minOf(maxOf(y - gap.roundToPx(), 0), constraints.maxHeight)) {
+        rows.forEachIndexed { i, row -> row.place(0, at[i]) }
+    }
+}
+
 private fun rowStyle(s: Float) = TextStyle(fontFamily = Inter, fontSize = (14 * s).sp)
+private const val OFF_SCREEN = -100_000
 private const val TICK_PAD = 8f // about half the gap between two rows (pt at the medium widget's scale)
 private val ORANGE = Color(0xFFFF9F0A)
 private val GREY = Color(0xFF8E8E93)
