@@ -121,6 +121,8 @@ fun WidgetPicker(onAdd: (WidgetSpec) -> Unit, onClose: () -> Unit, /** false whi
         ).flatMap { (title, desc, type) ->
             (if (type in IosWidgetTypes.extraLarge) WIDGET_SIZES + WIDGET_XL else WIDGET_SIZES).map { (c, r) -> PickerEntry(context.getString(title), context.getString(desc), c, r, type) }
         }
+        // Calendar's second extra-large widget, "List", as one more page of its sizes
+        val list = PickerEntry(context.getString(R.string.widget_calendar), context.getString(R.string.widget_calendar_list_desc), WIDGET_XL.first, WIDGET_XL.second, IosWidgetTypes.CALENDAR_LIST)
         val android = withContext(Dispatchers.IO) {
             host?.providers().orEmpty().map { p ->
                 val app = runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(p.provider.packageName, 0)).toString() }.getOrDefault("")
@@ -129,7 +131,8 @@ fun WidgetPicker(onAdd: (WidgetSpec) -> Unit, onClose: () -> Unit, /** false whi
         }
         // "You can add a Smart Stack from the widget gallery" [iPhone User Guide]
         val stacks = WIDGET_SIZES.map { (c, r) -> PickerEntry(context.getString(R.string.widget_smart_stack), context.getString(R.string.widget_smart_stack_desc), c, r, io.github.janhurn9400.liquidy.ui.home.STACK) }
-        value = stacks + ios + android
+        val calendars = ios.indexOfLast { it.iosType == IosWidgetTypes.CALENDAR } + 1
+        value = stacks + ios.take(calendars) + list + ios.drop(calendars) + android
     }
     val q = query.trim().lowercase()
     val shown = entries.filter { allowStack || it.iosType != io.github.janhurn9400.liquidy.ui.home.STACK }.filter { q.isEmpty() || it.title.lowercase().contains(q) || it.subtitle.lowercase().contains(q) }

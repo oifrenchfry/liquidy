@@ -1225,11 +1225,22 @@ object CalendarWidgetLayout {
     const val textShade = 0.45f     // event text: the calendar colour moved this far towards the ink
     const val faded = 0.5f
     const val line = 0.1f
-    const val listDate = 58f
-    const val listHeading = 26f
-    const val listRow = 36f
+    // the List widget, measured on the iOS 27 extra-large picture (1 px ≈ 1 pt)
+    const val listPad = 18f
+    const val listBottom = 8f
+    const val listHead = 12.5f       // sp
+    const val listHeading = 22f
+    const val listDayGap = 9f
+    const val listTimed = 40f
+    const val listAllDay = 25f
+    const val listSpacing = 3f
+    const val listMore = 16f
+    const val listTitle = 12.5f      // sp
+    const val listHalf = 9.5f        // sp, "AM" / "PM"
+    const val listCorner = 6f
+    const val listAlpha = 0.09f
     const val listDays = 7
-    const val listMax = 8
+    const val listMax = 20
     const val loadSmall = 8
     // extra large: two columns of hours
     const val columnGap = 10f

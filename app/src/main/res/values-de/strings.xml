@@ -856,4 +856,7 @@
     <string name="space_zoom_close">Nahaufnahme</string>
     <string name="space_zoom_changing">Jedes Mal anders</string>
     <string name="space_zoom_footer">Für die Weltraum-Hintergründe unten. Beim Sonnensystem sind es fünf Einstellungen wie im Film. Damit es am Sperrbildschirm beginnt, das Hintergrundbild für Home- und Sperrbildschirm setzen.</string>
+    <string name="widget_all_day_word">ganztägig</string>
+    <string name="widget_calendar_list_desc">Kompakte Übersicht deiner nächsten Termine.</string>
+    <string name="notes_no_more">Kein weiterer Text</string>
 </resources>

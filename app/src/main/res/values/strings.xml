@@ -856,4 +856,7 @@
     <string name="space_zoom_close">Close-Up</string>
     <string name="space_zoom_changing">Change Each Time</string>
     <string name="space_zoom_footer">For the space wallpapers below. In Solar System the choices are five film-style shots. To start from the Lock Screen, set the wallpaper for both Home and Lock Screen.</string>
+    <string name="widget_all_day_word">all-day</string>
+    <string name="widget_calendar_list_desc">See a compact view of your upcoming events.</string>
+    <string name="notes_no_more">No additional text</string>
 </resources>

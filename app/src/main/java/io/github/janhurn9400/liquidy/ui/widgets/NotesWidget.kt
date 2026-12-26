@@ -136,10 +136,15 @@ private fun SmallNote(note: NotesStore.Note?, modifier: Modifier) {
                 Spacer(Modifier.width(6.dp))
                 BasicText(stringResource(R.string.widget_notes), style = style(L.head, onBand, FontWeight.SemiBold), maxLines = 1)
             }
+            // the dotted line under the band (iPadOS 27 and macOS user guide pictures)
+            Canvas(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(5.dp)) {
+                var x = 1.dp.toPx()
+                while (x < size.width) { drawCircle(L.grey.copy(alpha = 0.45f), 1.dp.toPx(), androidx.compose.ui.geometry.Offset(x, size.height / 2)); x += 6.dp.toPx() }
+            }
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = L.pad.dp, vertical = L.padV.dp)) {
                 BasicText(note?.title ?: stringResource(R.string.notes_none), style = style(L.title, ink, FontWeight.Medium),
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                BasicText(note?.preview.orEmpty(), Modifier.weight(1f), style = style(L.body, L.grey), overflow = TextOverflow.Ellipsis)
+                BasicText(note?.preview?.ifEmpty { stringResource(R.string.notes_no_more) }.orEmpty(), Modifier.weight(1f), style = style(L.body, L.grey), overflow = TextOverflow.Ellipsis)
                 if (note != null) BasicText(changed(note.changed),
                     style = style(L.body, L.grey), maxLines = 1)
             }

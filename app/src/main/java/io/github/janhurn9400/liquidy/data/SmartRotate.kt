@@ -43,7 +43,7 @@ object SmartRotate {
     private fun score(context: Context, w: WidgetSpec, ranked: List<String>): Float {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         return when (w.type) {
-            IosWidgetTypes.CALENDAR -> minutesToNextEvent(context)?.let { m -> if (m <= 60) 10f - m / 10f else 2f } ?: 0.5f
+            IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST -> minutesToNextEvent(context)?.let { m -> if (m <= 60) 10f - m / 10f else 2f } ?: 0.5f
             IosWidgetTypes.BATTERY -> battery(context).let { (level, charging) -> if (charging || level <= 20) 8f else 0.5f }
             IosWidgetTypes.WEATHER -> {
                 val code = (WeatherRepository.state.value as? WeatherRepository.State.Ready)?.w?.hours?.firstOrNull()?.code ?: 0

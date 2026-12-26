@@ -64,7 +64,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /** Does this widget have a settings sheet (tap in edit mode)? */
-fun hasWidgetConfig(spec: WidgetSpec?) = spec?.type in setOf(IosWidgetTypes.WEATHER, IosWidgetTypes.PHOTOS, IosWidgetTypes.CALENDAR, IosWidgetTypes.CLOCK, IosWidgetTypes.STOCKS, IosWidgetTypes.NEWS)
+fun hasWidgetConfig(spec: WidgetSpec?) = spec?.type in setOf(IosWidgetTypes.WEATHER, IosWidgetTypes.PHOTOS, IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST, IosWidgetTypes.CLOCK, IosWidgetTypes.STOCKS, IosWidgetTypes.NEWS)
 
 /**
  * Settings sheet of a widget (iPhone recording 10-11 16:40, docs/reference/widgets/widget_config_menu.mp4):
@@ -131,7 +131,7 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
             // Header + one option per widget kind (same look as the weather sheet from the recording)
             val (title, sub, desc) = when (spec.type) {
                 IosWidgetTypes.PHOTOS -> Triple(stringResource(R.string.wcfg_photos_title), stringResource(R.string.widget_photos), stringResource(R.string.widget_photos_long))
-                IosWidgetTypes.CALENDAR -> Triple(stringResource(R.string.wcfg_calendar_title), stringResource(R.string.widget_calendar), stringResource(R.string.widget_calendar_long))
+                IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST -> Triple(stringResource(R.string.wcfg_calendar_title), stringResource(R.string.widget_calendar), stringResource(R.string.widget_calendar_long))
                 IosWidgetTypes.CLOCK -> Triple(stringResource(R.string.widget_clock_desc), stringResource(R.string.widget_clock), stringResource(R.string.widget_clock_long))
                 IosWidgetTypes.STOCKS -> Triple(stringResource(R.string.wcfg_stocks_title), stringResource(R.string.widget_stocks), stringResource(R.string.widget_stocks_desc))
                 IosWidgetTypes.NEWS -> Triple(stringResource(R.string.wcfg_news_title), stringResource(R.string.widget_news), stringResource(R.string.wcfg_news_long))
@@ -140,14 +140,14 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).background(when (spec.type) {
                     IosWidgetTypes.PHOTOS -> Brush.linearGradient(listOf(Color(0xFFFFB300), Color(0xFFFF375F), Color(0xFF5E5CE6)))
-                    IosWidgetTypes.CALENDAR -> Brush.verticalGradient(listOf(Color.White, Color.White))
+                    IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST -> Brush.verticalGradient(listOf(Color.White, Color.White))
                     IosWidgetTypes.CLOCK -> Brush.verticalGradient(listOf(Color(0xFF1C1C1E), Color.Black))
                     IosWidgetTypes.STOCKS -> Brush.verticalGradient(listOf(Color(0xFF1C1C1E), Color.Black))
                     IosWidgetTypes.NEWS -> Brush.verticalGradient(listOf(Color(0xFFFF375F), Color(0xFFD70040)))
                     else -> Brush.verticalGradient(listOf(Color(0xFF2E7DD7), Color(0xFF7FB8EE)))
                 }), contentAlignment = Alignment.Center) {
                     when (spec.type) {
-                        IosWidgetTypes.CALENDAR -> BasicText("${java.time.LocalDate.now().dayOfMonth}", style = text(18f, FontWeight.SemiBold, Color.Black))
+                        IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST -> BasicText("${java.time.LocalDate.now().dayOfMonth}", style = text(18f, FontWeight.SemiBold, Color.Black))
                         IosWidgetTypes.PHOTOS -> {}
                         IosWidgetTypes.CLOCK -> Canvas(Modifier.size(24.dp)) {
                             val r = size.minDimension / 2; drawCircle(Color.White, r)
@@ -176,7 +176,7 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                 IosWidgetTypes.PHOTOS -> stringResource(R.string.wcfg_album) to (spec.config ?: stringResource(R.string.wcfg_all_photos))
                 IosWidgetTypes.CLOCK -> stringResource(R.string.wcfg_city) to
                     (io.github.janhurn9400.liquidy.data.WorldClock.City.decode(spec.config)?.name ?: stringResource(R.string.wcfg_local_time))
-                IosWidgetTypes.CALENDAR -> stringResource(R.string.wcfg_calendars) to (spec.config?.split(',')?.filter { it.isNotBlank() }?.size
+                IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST -> stringResource(R.string.wcfg_calendars) to (spec.config?.split(',')?.filter { it.isNotBlank() }?.size
                     ?.let { stringResource(R.string.wcfg_n_selected, it) } ?: stringResource(R.string.wcfg_all_calendars))
                 IosWidgetTypes.STOCKS -> stringResource(R.string.wcfg_symbols) to
                     io.github.janhurn9400.liquidy.data.StocksRepository.symbols(spec.config).joinToString(", ") { io.github.janhurn9400.liquidy.data.StocksRepository.label(it) }
@@ -201,7 +201,7 @@ fun WidgetConfigSheet(spec: WidgetSpec, from: androidx.compose.ui.geometry.Rect,
                 OptionRows(listOf(null to stringResource(R.string.wcfg_all_photos)) + albums.map { it.first to "${it.first}  ·  ${it.second}" },
                     selected = { it == spec.config }, onPick = { k -> list.close { onChange(k) } })
             }
-            IosWidgetTypes.CALENDAR -> GlassSheet(list, stringResource(R.string.wcfg_calendars)) {
+            IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST -> GlassSheet(list, stringResource(R.string.wcfg_calendars)) {
                 val cals = remember { deviceCalendars(context) }
                 val chosen = spec.config?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet()
                 OptionRows(cals.map { it.first.toString() to it.second },
