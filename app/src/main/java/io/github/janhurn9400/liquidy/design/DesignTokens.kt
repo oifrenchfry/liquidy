@@ -1272,6 +1272,8 @@ object NewsWidgetLayout {
     const val fullHead = 19f            // sp
     const val fullTitle = 16f           // sp
     const val fullPicture = 126f
+    const val fullTopicTop = 10f        // under a dividing line
+    val topic = Color(0xFF9F3BA8)
     const val lineAlpha = 0.12f
     const val checkMs = 5 * 60_000L
     const val mark = 18f
