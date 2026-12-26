@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.Contacts
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -12,7 +13,7 @@ import androidx.core.content.ContextCompat
 
 /** The starred contacts of the address book, for the Contacts widget. */
 object FavoriteContacts {
-    data class Person(val name: String, val photo: ImageBitmap?, val uri: Uri?) {
+    data class Person(val name: String, val photo: ImageBitmap?, val uri: Uri?, val phone: String? = null) {
         val first get() = name.trim().substringBefore(' ')
         val initials get() = name.split(' ').filter { it.firstOrNull()?.isLetterOrDigit() == true }
             .let { words -> listOfNotNull(words.firstOrNull(), words.drop(1).lastOrNull()) }
@@ -34,10 +35,17 @@ object FavoriteContacts {
                         val photo = c.getString(3)?.let { uri ->
                             runCatching { context.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
                         }
-                        add(Person(c.getString(2).orEmpty(), photo?.asImageBitmap(), Contacts.getLookupUri(c.getLong(0), c.getString(1))))
+                        // the small widget, one person, also offers to call and message them
+                        val number = if (limit == 1) number(context, c.getLong(0)) else null
+                        add(Person(c.getString(2).orEmpty(), photo?.asImageBitmap(), Contacts.getLookupUri(c.getLong(0), c.getString(1)), number))
                     }
                 }
             }
         }.getOrNull() ?: emptyList()
     }
+
+    /** The contact's main phone number, else any of theirs. */
+    private fun number(context: Context, id: Long): String? = context.contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.NUMBER),
+        "${Phone.CONTACT_ID} = ?", arrayOf(id.toString()), "${Phone.IS_SUPER_PRIMARY} DESC, ${Phone.IS_PRIMARY} DESC")
+        ?.use { if (it.moveToFirst()) it.getString(0)?.takeIf(String::isNotBlank) else null }
 }

@@ -859,4 +859,6 @@
     <string name="widget_all_day_word">ganztägig</string>
     <string name="widget_calendar_list_desc">Kompakte Übersicht deiner nächsten Termine.</string>
     <string name="notes_no_more">Kein weiterer Text</string>
+    <string name="widget_contacts_call">Anrufen</string>
+    <string name="widget_contacts_message">Nachricht</string>
 </resources>

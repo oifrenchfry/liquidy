@@ -1297,6 +1297,15 @@ object ContactsWidgetLayout {
     const val name = 12f
     const val hint = 13f
     const val columns = 4
-    const val rowsLarge = 3
+    const val columnsLarge = 3
+    const val rowsLarge = 2
+    const val faceBig = 86f             // the circle on small and large
+    const val initialsBig = 36f         // sp
+    const val nameBig = 14f             // sp
+    const val smallTop = 12f            // with call and message under the person
+    const val smallSide = 9f
+    const val smallBottom = 7f
+    const val button = 40f
+    const val buttonAlpha = 0.1f
     const val refreshMs = 60_000L
 }
