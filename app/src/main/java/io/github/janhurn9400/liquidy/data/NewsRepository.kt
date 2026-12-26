@@ -82,7 +82,7 @@ object NewsRepository {
 
     /**
      * A story's picture is only loaded from the site the feed itself comes from, so reading a feed never contacts another
-     * server. Redirects are not followed for the same reason.
+     * server. A redirect is followed only if it stays there.
      */
     fun sameSite(image: String, feed: String): Boolean {
         fun host(url: String) = runCatching { java.net.URI(url).host?.lowercase() }.getOrNull()
@@ -100,7 +100,7 @@ object NewsRepository {
         stories(config).take(count).filter { it.image !in pictures && sameSite(it.image, feed) }.forEach { story ->
             runCatching {
                 val file = File(folder, Integer.toHexString(story.image.hashCode()))
-                val bytes = if (file.exists()) file.readBytes() else download(story.image)?.also { file.writeBytes(it) } ?: return@runCatching
+                val bytes = if (file.exists()) file.readBytes() else download(story.image, feed)?.also { file.writeBytes(it) } ?: return@runCatching
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                 val options = BitmapFactory.Options().apply { inSampleSize = maxOf(1, minOf(bounds.outWidth, bounds.outHeight) / PICTURE_PX) }
@@ -110,13 +110,18 @@ object NewsRepository {
         folder.listFiles()?.sortedByDescending { it.lastModified() }?.drop(40)?.forEach { it.delete() }
     }
 
-    private fun download(url: String): ByteArray? {
+    /** Redirects are followed by hand, and only while they stay on the feed's site. */
+    private fun download(url: String, feed: String, hops: Int = 3): ByteArray? {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 8000; c.readTimeout = 8000
         c.instanceFollowRedirects = false
         c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) Liquidy")
         return try {
-            if (c.responseCode != 200) null
+            val code = c.responseCode
+            if (code in 300..399) {
+                val next = c.getHeaderField("Location")?.let { URL(URL(url), it).toString() }
+                if (hops > 0 && next != null && sameSite(next, feed)) download(next, feed, hops - 1) else null
+            } else if (code != 200) null
             else c.inputStream.use { input ->
                 val out = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(16_384)
