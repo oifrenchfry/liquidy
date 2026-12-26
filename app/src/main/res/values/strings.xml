@@ -278,7 +278,7 @@
     <string name="widget_reminders">Reminders</string>
     <string name="widget_reminders_desc">Your to-dos</string>
     <string name="widget_reminders_long">Keep track of your to-dos. Tap the widget to add or tick off reminders.</string>
-    <string name="reminders_none">No reminders</string>
+    <string name="reminders_none">No Reminders</string>
     <string name="reminders_new">New reminder</string>
     <string name="reminders_clear_done">Clear completed</string>
     <string name="wcfg_city">City</string>
