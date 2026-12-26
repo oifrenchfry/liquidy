@@ -102,3 +102,6 @@ Don't let the glass run their shader itself: every glass pixel then evaluates th
 moving menu or the App Library (stutter, 2026-12-26).
 Earth samples NASA's Blue Marble and Black Marble under a generated cloud layer, the Moon NASA's LRO colour map
 (assets/space, public domain). The planet wallpapers use NASA/JPL maps the same way.
+
+The space wallpapers draw in the launcher's process, sharing its render thread and GPU. They hold still while the
+launcher draws frame after frame (data/LauncherBusy), at most a second at a time, and so does the glass copy.
