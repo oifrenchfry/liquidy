@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.janhurn9400.liquidy.glass.widgetGlass
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -233,7 +235,7 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
                 io.github.janhurn9400.liquidy.design.DesignTokens.WIDGET_BUTTON_REACH * density)
         }
     }
-    BoxWithConstraints(modifier.widgetGlass(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val slotW = constraints.maxWidth / density
         val slotH = constraints.maxHeight / density
         val rh = info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
@@ -241,24 +243,25 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         val needW = (if (rh && info.minResizeWidth > 0) minOf(info.minResizeWidth, info.minWidth) else info.minWidth) / density
         val needH = (if (rv && info.minResizeHeight > 0) minOf(info.minResizeHeight, info.minHeight) else info.minHeight) / density
         val scale = minOf(1f, slotW / needW.coerceAtLeast(1f), slotH / needH.coerceAtLeast(1f)).coerceAtLeast(AndroidWidgetHost.MIN_FIT_SCALE)
-        // a card of fixed height (Claude's) is laid out smaller and drawn larger until it fills the frame (cardZoom)
-        var zoom by remember(slotW, slotH) { mutableStateOf(1f) }
-        val layoutW = slotW / (scale * zoom)
-        val layoutH = slotH / (scale * zoom)
+        val layoutW = slotW / scale
+        val layoutH = slotH / scale
         // Many widgets leave a margin around their area (android:id/background, Android 12 convention) for launcher cell gaps
         // — iOS widgets fill the frame. So measure the area and scale it up to the frame + centre it.
         var fit by remember { mutableStateOf(Triple(1f, 0f, 0f)) }
         var view by remember { mutableStateOf<android.appwidget.AppWidgetHostView?>(null) }
         // Default: the widget's card colour, to fill what its own card leaves of the frame
         var card by remember { mutableStateOf<Int?>(null) }
+        // a card shorter than the frame (Claude's has a fixed height): the glass shrinks to it (cardTrim), in view pixels
+        var trim by remember { mutableStateOf(0f) }
+        val frame = Modifier.matchParentSize().padding(vertical = (trim * scale * fit.first / density).dp)
+            .clip(io.github.janhurn9400.liquidy.glass.glassRect(io.github.janhurn9400.liquidy.design.DesignTokens.widgetCorner.dp))
         val wallpaper = io.github.janhurn9400.liquidy.ui.home.LocalWallpaper.current
         when (look) {
-            // Widgets fill their frame. Where the app draws its card smaller, the frame takes the card's colour, or the
-            // glass edge would stand out around it
-            WidgetLook.Original -> card?.let { Box(Modifier.matchParentSize().background(Color(it))) }
-            WidgetLook.Dark -> Box(Modifier.matchParentSize().background(Color(0xFF1C1C1E)))
-            else -> if (wallpaper == null) WidgetGlassPlate(look, Modifier.matchParentSize())
-                else io.github.janhurn9400.liquidy.ui.home.WithWallpaperGlass(wallpaper) { WidgetGlassPlate(look, Modifier.matchParentSize()) }
+            // Where the app draws its card smaller than the glass edge, the gap takes the card's colour
+            WidgetLook.Original -> card?.let { Box(frame.background(Color(it))) }
+            WidgetLook.Dark -> Box(frame.background(Color(0xFF1C1C1E)))
+            else -> if (wallpaper == null) WidgetGlassPlate(look, frame)
+                else io.github.janhurn9400.liquidy.ui.home.WithWallpaperGlass(wallpaper) { WidgetGlassPlate(look, frame) }
         }
         AndroidView(
             factory = { ctx ->
@@ -270,7 +273,7 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
                             .also { runCatching { offsetDescendantRectToMyCoords(bg, it) } }
                         val drawn = readCard(this)
                         card = drawn?.colour
-                        if (drawn != null && width > 0) zoom = cardZoom(zoom, width, height, drawn.bounds,
+                        trim = if (drawn == null) 0f else cardTrim(width, height, drawn.bounds,
                             CARD_GAP_TOLERANCE_DP * resources.displayMetrics.density)
                         fit = if (bg == null || bg === this || width == 0 || bg.width == 0 || drawsOutside(this, bg)) Triple(1f, 0f, 0f) else {
                             val r = android.graphics.Rect(0, 0, bg.width, bg.height)
@@ -289,12 +292,13 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
                 }
             },
             modifier = Modifier.requiredSize(layoutW.dp, layoutH.dp).graphicsLayer {
-                val k = scale * zoom * fit.first
+                val k = scale * fit.first
                 scaleX = k; scaleY = k
                 translationX = k * fit.second; translationY = k * fit.third
                 renderEffect = styleEffect
             }.onSizeChanged { viewSize = it }.onGloballyPositioned { c -> view?.let { AndroidWidgetTaps.register(spec.appWidgetId, it, c) } },
         )
+        Box(frame.widgetGlass()) // the glass edge lies over the widget
     }
 }
 
@@ -329,16 +333,13 @@ private fun readCard(v: android.view.View): Card? {
 }
 
 /**
- * The next zoom for a widget whose card ([bounds] in a [w] × [h] view laid out at [zoom]) spans the width but leaves a
- * much wider gap above and below than at the sides: the one that makes the gaps even. Otherwise [zoom] unchanged.
+ * How much (view px) to take off the top and bottom of the glass of a [w] × [h] widget whose card ([bounds]) spans the
+ * width but leaves a much wider gap above and below than at the sides, so that the gap is even all round. Else 0.
  */
-internal fun cardZoom(zoom: Float, w: Int, h: Int, bounds: IntArray, tolerance: Float): Float {
+internal fun cardTrim(w: Int, h: Int, bounds: IntArray, tolerance: Float): Float {
     val (l, t, r, b) = bounds
-    val side = (l + (w - r)) / 2f
-    val above = (t + (h - b)) / 2f
-    if (r - l < w * CARD_FULL_WIDTH || kotlin.math.abs(above - side) <= tolerance) return zoom
-    // only grow out of a gap; shrink only back from an earlier zoom
-    return (zoom * h / (b - t + 2 * side)).coerceIn(1f, MAX_FILL_SCALE)
+    val extra = (t + (h - b)) / 2f - (l + (w - r)) / 2f
+    return if (r - l >= w * CARD_FULL_WIDTH && extra > tolerance) extra else 0f
 }
 
 /** The opaque colour most of [samples] (ARGB) agree on, at least three of them; null otherwise. */

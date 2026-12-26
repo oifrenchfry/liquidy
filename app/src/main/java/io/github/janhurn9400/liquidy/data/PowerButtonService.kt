@@ -37,7 +37,7 @@ class PowerButtonService : AccessibilityService() {
             StatusOverlay.onForeground(event.packageName?.toString(), event.contentChangeTypes)
             val pkg = event.packageName?.toString()
             val name = event.className?.toString()
-            if (pkg != null && name != null) AppSwitcher.onWindow(this, pkg, name, event.windowId)
+            if (pkg != null && name != null) AppSwitcher.onWindow(this, pkg, name)
         }
     }
 
