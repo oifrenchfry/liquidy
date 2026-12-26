@@ -206,7 +206,10 @@ internal fun ShortcutsWidget(cols: Int, rows: Int, modifier: Modifier) {
 
 @Composable
 internal fun ShortcutGrid(tiles: List<ShortcutTile>?, columns: Int, lines: Int, modifier: Modifier) {
-    Box(modifier.background(widgetBackground(Color.White.copy(alpha = L.platterAlpha))).padding(L.pad.dp), contentAlignment = Alignment.Center) {
+    // small: the one tile is the widget, with no panel round it
+    val single = columns == 1 && lines == 1 && !tiles.isNullOrEmpty()
+    Box(modifier.background(widgetBackground(Color.White.copy(alpha = L.platterAlpha))).padding(if (single) 0.dp else L.pad.dp),
+        contentAlignment = Alignment.Center) {
         if (tiles.isNullOrEmpty()) {
             BasicText(stringResource(if (tiles == null) R.string.widget_shortcuts_default else R.string.widget_shortcuts_empty),
                 style = TextStyle(fontFamily = Inter, fontSize = L.textSize.sp, color = Color.White.copy(alpha = L.hintAlpha), textAlign = TextAlign.Center))
@@ -223,17 +226,16 @@ internal fun ShortcutGrid(tiles: List<ShortcutTile>?, columns: Int, lines: Int, 
                             // on glass (Clear, Tinted) coloured tiles turn near white under the style and swallow their white
                             // labels: a faint pane there instead
                             val colours = if (LocalWidgetTinted.current) L.glassTile to L.glassTile else L.tiles[i % L.tiles.size]
-                            Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(L.corner.dp))
-                                .background(Brush.verticalGradient(listOf(colours.first, colours.second))).widgetTap(tile.open).padding(L.tilePad.dp)) {
+                            Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(if (single) 0.dp else L.corner.dp))
+                                .background(Brush.verticalGradient(listOf(colours.first, colours.second))).widgetTap(tile.open).padding(if (single) L.singlePad.dp else L.tilePad.dp)) {
                                 tile.icon?.let { icon ->
-                                    Image(icon, null, Modifier.size(L.icon.dp).clip(CircleShape))
+                                    Image(icon, null, Modifier.size((if (single) L.singleIcon else L.icon).dp).clip(CircleShape))
                                 }
+                                // one line, cut short with an ellipsis, as the original does
                                 BasicText(tile.label, Modifier.align(Alignment.BottomStart),
-                                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Medium, fontSize = L.textSize.sp, color = Color.White),
-                                    overflow = TextOverflow.Ellipsis,
-                                    // a single word gets one line and shrinks to it, rather than breaking in the middle
-                                    maxLines = if (' ' in tile.label.trim()) 2 else 1,
-                                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = L.minTextSize.sp, maxFontSize = L.textSize.sp))
+                                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, color = Color.White,
+                                        fontSize = (if (single) L.singleText else L.tileText).sp),
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

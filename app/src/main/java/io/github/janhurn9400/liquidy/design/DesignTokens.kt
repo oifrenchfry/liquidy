@@ -1065,11 +1065,14 @@ object ShortcutsWidgetLayout {
     const val pad = 6f
     const val gap = 8f
     const val corner = 17f
-    const val tilePad = 11f
+    const val tilePad = 12f
     const val icon = 20f
+    const val tileText = 13f            // sp; off iOS 27 pictures of the medium and extra large widgets
+    const val singlePad = 16f           // the small widget, off its gallery preview in the same recording
+    const val singleIcon = 36f
+    const val singleText = 15f          // sp
     const val platterAlpha = 0.18f      // the see-through panel behind the tiles; the value is a guess
     const val textSize = 12f            // sp
-    const val minTextSize = 8f
     const val hintAlpha = 0.65f
     const val refreshMs = 60_000L
     const val usageWindowMs = 7L * 24 * 60 * 60 * 1000
