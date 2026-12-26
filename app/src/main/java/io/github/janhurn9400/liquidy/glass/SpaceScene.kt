@@ -241,6 +241,8 @@ object SpaceScene {
             // round paths, and no lines: stretched or tilted they read as one big oval
             val reach = min(width * 0.46f, height * 0.42f)
             val unit = min(width, height).toFloat()
+            // shot sizes are shares of a tall screen's width; a wide one would blow them past the screen [ESTIMATED]
+            val shotWidth = min(width.toFloat(), height * 0.5f)
             val days = (System.currentTimeMillis() - J2000_MS) / 86_400_000.0
             val drift = seconds() * Motion.solarDrift.value
             val shot = SpaceCamera.view?.let { AstronomyViews.shots.getValue(it) }
@@ -261,7 +263,7 @@ object SpaceScene {
                 if (end != null) {
                     x = mix(x, width * end.x)
                     y = mix(y, height * end.y)
-                    r = exp(mix(ln(r), ln(width * end.r))) * (1f + PUSH * push * rank)
+                    r = exp(mix(ln(r), ln(shotWidth * end.r))) * (1f + PUSH * push * rank)
                 }
                 bodies[slot * 4] = x
                 bodies[slot * 4 + 1] = y
@@ -281,7 +283,7 @@ object SpaceScene {
             if (shot == null || t <= 0f) orbits.indices.forEach { place(it, it, null, 0f) }
             else ends.forEachIndexed { slot, end -> place(end.index, slot, end, slot / 7f) }
             shader.setFloatUniform("sunAt", sunX, sunY)
-            shader.setFloatUniform("sunRadius", mix(unit * 0.055f, width * (shot?.sunR ?: 0f)))
+            shader.setFloatUniform("sunRadius", mix(unit * 0.055f, shotWidth * (shot?.sunR ?: 0f)))
             shader.setFloatUniform("behind", if (t > 0f) shot!!.far.size.toFloat() else 0f)
             shader.setFloatUniform("flare", (shot?.flare ?: 0f) * t)
             shader.setFloatUniform("body", bodies)
