@@ -319,7 +319,8 @@ class MainActivity : ComponentActivity() {
                     else -> systemPixels ?: wallpaper
                 }
                 // small frames of our video for the glass, only while the home screen is visible
-                val movingGlass = (video || sky != null) && !aligned && !stillOnly
+                val movingGlass = (video || sky != null) && !aligned && !stillOnly && !homeModel.wallpaperEditorOpen
+                androidx.compose.runtime.SideEffect { io.github.janhurn9400.liquidy.glass.MovingWallpaper.editing = homeModel.wallpaperEditorOpen }
                 io.github.janhurn9400.liquidy.data.LaunchedWhileStarted(movingGlass, sky, w, h, io.github.janhurn9400.liquidy.data.VideoWallpaper.version) {
                     io.github.janhurn9400.liquidy.glass.MovingWallpaper.clear()
                     if (movingGlass && sky != null) io.github.janhurn9400.liquidy.glass.MovingWallpaper.runSpace(this@MainActivity, sky, w, h)

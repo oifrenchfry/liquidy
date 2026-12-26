@@ -106,7 +106,7 @@ fun WallpaperGlass(
         // path was rasterised on the CPU and uploaded again whenever the size changed (folder panel: every frame)
         // (not under clear glass: there the real wallpaper shows through and the shadow would be visible inside)
         // live wallpaper: it moves, so glass stays clear over it unless the user lined up a still picture by hand
-        val clear = SystemWallpaper.isLive && !GlassAlign.isAligned
+        val clear = SystemWallpaper.isLive && !GlassAlign.isAligned && !MovingWallpaper.editing
         // our video wallpaper hands the glass small copies of its frames to bend
         if (!clear || MovingWallpaper.available) Spacer(Modifier.matchParentSize().drawBehind { drawGlassShadow(shape, thickness) })
         // 2 · glass fill: the only part that follows the position (reads [FastGlassState.coords] while drawing)

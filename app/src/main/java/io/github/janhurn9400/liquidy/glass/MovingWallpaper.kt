@@ -37,6 +37,9 @@ object MovingWallpaper {
     internal var frame: Shader? by mutableStateOf(null, neverEqualPolicy())
         private set
 
+    /** The wallpaper editor shows its own draft: the glass has to bend that, not what is moving behind the window. */
+    var editing by mutableStateOf(false)
+
     /** There is a copy to draw (changes rarely, unlike [frame]). */
     var available by mutableStateOf(false)
         private set
