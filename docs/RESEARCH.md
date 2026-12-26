@@ -1013,3 +1013,4 @@ Android limit: Liquidy can only press what the clock's notification offers. Goog
 - Holding Focus clears the grid and shows a column of capsules, about 320 x 68 pt and 10 pt apart: icon left, name centred (a second line for "Silence all notifications"), three dots right; the Focus that is on is white. Liquidy had a titled dark card.
 - A held control's small menu (there: stop timer, stopwatch, alarm) has no heading. Its place beside the control and its glass are not copied yet.
 - The end times behind the three dots are still a [GUESS].
+After Reset the timer stays in the clock app at its full length (seen on a Pixel). Android has no public way to delete another app's running or paused timer, so that is a limit.
