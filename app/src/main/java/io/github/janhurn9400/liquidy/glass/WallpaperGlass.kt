@@ -116,7 +116,7 @@ fun WallpaperGlass(
         Spacer(
             Modifier
                 .matchParentSize()
-                .onGloballyPositioned { glass.coords = it; redrawThisFrame() }
+                .onGloballyPositioned { glass.coords = it }
                 // own render layer: the fill is redrawn every frame the element moves (new wallpaper position) — without
                 // this, that invalidation re-recorded the WHOLE parent layer (home page: all icons, labels, widgets) on
                 // the main thread every frame, e.g. while pulling down search
@@ -148,15 +148,12 @@ fun WallpaperGlass(
     }
 }
 
-/** Provided around glass that parents slide with graphics layers: reads the states that drive those layers. */
-val LocalGlassSlide = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
-
 /**
- * Call after writing a position that glass draws from, in onGloballyPositioned. That callback runs while the frame is
- * being drawn (AndroidComposeView.dispatchDraw → measureAndLayout), and a state write only invalidates the draw once
- * apply notifications are sent, which Compose does after the frame: the page moved now, its glass one frame later.
+ * Reads the states that move glass (pages, scrolling columns), provided around it and called while the glass draws: it is
+ * then redrawn in the frame that moves it. onGloballyPositioned alone redraws one frame later (its state write is only
+ * applied after the frame), and a parent's layer move calls no layout callback at all.
  */
-internal fun redrawThisFrame() = androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+val LocalGlassSlide = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
 
 /**
  * Set by whoever moves glass with a graphics layer (the notification list): the glass then draws again and samples at
