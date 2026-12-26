@@ -191,28 +191,37 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
             }
             return@BoxWithConstraints
         }
-        Column(Modifier.fillMaxSize().padding(horizontal = (16 * s).dp, vertical = (14 * s).dp)) {
-            // large and extra large: count over the list name, the list's mark right, a line below (iPadOS 27 user guide,
-            // Home Screen picture). Small: name left, count right (iOS 27 user guide).
-            val tall = rows >= 4
-            val name: @Composable (Modifier) -> Unit = { m ->
-                BasicText(stringResource(R.string.widget_reminders), m, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = (15 * s).sp, color = ORANGE))
-            }
-            val count: @Composable () -> Unit = {
-                BasicText("${open.size}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold,
-                    fontSize = ((if (tall) 26 else 22) * s).sp, color = ink))
-            }
+        val tall = rows >= 4
+        val name: @Composable (Modifier) -> Unit = { m ->
+            BasicText(stringResource(R.string.widget_reminders), m, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = (15 * s).sp,
+                    lineHeight = (20 * s).sp, color = ORANGE))
+        }
+        val count: @Composable (Float) -> Unit = { size ->
+            BasicText("${open.size}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold,
+                fontSize = (size * s).sp, lineHeight = (size * 1.25f * s).sp, color = ink))
+        }
+        Column(Modifier.fillMaxSize().padding(horizontal = ((if (tall) 21 else 16) * s).dp)) {
+            // large and extra large: count over the list name, the list's mark right, a line below; measured off the
+            // extra large widget on iOS 27 (screen recording "How to Set Extra Large Widgets in iOS 27", Digit Wise).
+            // Large is assumed to share it. Small: name left, count right (iOS 27 user guide and the same recording).
             if (tall) {
-                Row(Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) { count(); name(Modifier) }
-                    ListGlyph((34 * s).dp)
+                Row(Modifier.fillMaxWidth().height((91 * s).dp)) {
+                    Column(Modifier.weight(1f).padding(top = (17 * s).dp)) { count(30f); name(Modifier) }
+                    Box(Modifier.padding(top = (29 * s).dp)) { ListGlyph((36 * s).dp) }
                 }
-                Spacer(Modifier.height((10 * s).dp))
                 Box(Modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = 0.15f)))
-            } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { name(Modifier.weight(1f)); count() }
-            Spacer(Modifier.height((10 * s).dp))
-            entries(if (rows >= 6) 12 else if (rows >= 4) 7 else 3, if (rows >= 4) 12 else 16)
+            } else Row(Modifier.fillMaxWidth().padding(top = (14 * s).dp), verticalAlignment = Alignment.CenterVertically) {
+                name(Modifier.weight(1f)); count(22f)
+            }
+            // nothing to show on the tall sizes: the words in the middle of the space under the line (same recording)
+            if (tall && open.isEmpty() && RemindersStore.lingering.isEmpty()) Box(Modifier.fillMaxWidth().weight(1f),
+                contentAlignment = Alignment.Center) {
+                BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
+            } else {
+                Spacer(Modifier.height((10 * s).dp))
+                entries(if (rows >= 6) 12 else if (rows >= 4) 7 else 3, if (rows >= 4) 12 else 16)
+            }
         }
     }
 }
