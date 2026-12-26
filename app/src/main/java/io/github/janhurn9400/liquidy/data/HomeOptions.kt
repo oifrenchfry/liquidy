@@ -17,7 +17,40 @@ object HomeOptions {
     var newAppsInLibraryOnly by mutableStateOf(false)
         private set
 
-    fun load(c: Context) { newAppsInLibraryOnly = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("newAppsLibrary", false) }
+    /** Notification badges on apps in the App Library too (the original's "Show in App Library", off by default). */
+    var badgesInLibrary by mutableStateOf(false)
+        private set
+
+    /** The Search button on the Home Screen (the original's "Show on Home Screen", on by default). */
+    var searchOnHome by mutableStateOf(true)
+        private set
+
+    /** The wallpaper shifts a little as the phone is tilted (the original's "Perspective Zoom"). Off by default. */
+    var perspectiveZoom by mutableStateOf(false)
+        private set
+
+    fun setPerspectiveZoom(c: Context, on: Boolean) {
+        perspectiveZoom = on
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("perspectiveZoom", on).apply()
+    }
+
+    fun setSearchOnHome(c: Context, on: Boolean) {
+        searchOnHome = on
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("searchOnHome", on).apply()
+    }
+
+    fun load(c: Context) {
+        val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        newAppsInLibraryOnly = p.getBoolean("newAppsLibrary", false)
+        badgesInLibrary = p.getBoolean("badgesLibrary", false)
+        searchOnHome = p.getBoolean("searchOnHome", true)
+        perspectiveZoom = p.getBoolean("perspectiveZoom", false)
+    }
+
+    fun setBadgesInLibrary(c: Context, on: Boolean) {
+        badgesInLibrary = on
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("badgesLibrary", on).apply()
+    }
 
     fun setNewAppsInLibraryOnly(c: Context, on: Boolean) {
         newAppsInLibraryOnly = on
@@ -29,12 +62,15 @@ object HomeOptions {
 object FocusState {
     var on by mutableStateOf(false)
         private set
+    /** Which Focus, null = none. */
+    var focus by mutableStateOf<Focus?>(null)
+        private set
 
     private val receiver = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = refresh(c) }
 
     fun refresh(c: Context) {
-        val f = c.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter ?: return
-        on = f != NotificationManager.INTERRUPTION_FILTER_ALL && f != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        focus = Focuses.current(c)
+        on = focus != null
     }
 
     fun start(c: Context) {

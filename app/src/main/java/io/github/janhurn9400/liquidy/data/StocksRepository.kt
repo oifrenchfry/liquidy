@@ -27,7 +27,7 @@ object StocksRepository {
     fun label(symbol: String) = INDICES[symbol] ?: symbol.removePrefix("^")
     private val INDICES = mapOf("^GSPC" to "S&P 500", "^DJI" to "Dow Jones", "^IXIC" to "Nasdaq")
 
-    val DEFAULT = listOf("^GSPC", "^DJI", "^IXIC", "MSFT", "GOOGL", "AMZN")
+    val DEFAULT = listOf("^GSPC", "^DJI", "^IXIC", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA", "^RUT")
 
     fun symbols(config: String?): List<String> = config?.split(',')?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() } ?: DEFAULT
 

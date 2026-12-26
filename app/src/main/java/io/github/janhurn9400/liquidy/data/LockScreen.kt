@@ -17,19 +17,61 @@ object LockScreen {
 
     var enabled by mutableStateOf(false)
         private set
-    /** Notification texts and personal widgets while locked; off like the original's "Show Previews: When Unlocked". */
-    var previews by mutableStateOf(false)
+    /** The original's "Show Previews" choices; [WhenUnlocked] is the default here. */
+    enum class Previews { Always, WhenUnlocked, Never }
+
+    /**
+     * The original's "Allow Access When Locked". What Liquidy already showed on the lock screen starts on; the two that
+     * would newly make things reachable while locked start off.
+     */
+    enum class Access(val onByDefault: Boolean) {
+        TodayAndSearch(false), NotificationCenter(true), ControlCenter(false), Widgets(true), LiveActivities(true)
+    }
+
+    private var allowed by mutableStateOf(Access.entries.filter { it.onByDefault }.toSet())
+
+    fun switchedOn(a: Access) = a in allowed
+
+    /** May [a] be reached right now? Always when not on the lock screen or without a screen lock. */
+    fun allows(a: Access) = !restricted || !secure || a in allowed
+
+    /** Wall-clock time the lock screen came up: what arrives from then on is new, everything older is "earlier". */
+    var lockedSince = 0L
+
+    fun setAccess(c: Context, a: Access, on: Boolean) {
+        allowed = if (on) allowed + a else allowed - a
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("access" + a.name, on).apply()
+    }
+
+    /** Whether notification texts and personal widgets show on the lock screen. */
+    var previews by mutableStateOf(Previews.WhenUnlocked)
         private set
 
     /** The lock screen is up and the phone still locked: nothing may open without unlocking first. */
     var restricted by mutableStateOf(false)
     /** The phone has a PIN, pattern, password or biometrics. */
     var secure by mutableStateOf(false)
-    /** Locked, secured and previews off: say that there is something, not what. */
-    val redact: Boolean get() = restricted && secure && !previews
+    /** Say that there is something, not what: on the lock screen unless Always, and without a screen lock only for Never. */
+    val redact: Boolean get() = restricted && (previews == Previews.Never || secure && previews == Previews.WhenUnlocked)
+
+    /** A page of the launcher pulled in by a swipe on the Lock Screen: distance from the start and speed (pt, pt/s). */
+    interface Pull { fun pull(pt: Float); fun release(velocity: Float) }
+    /** Set by the lock screen: swipe down for Search, swipe right for Today View. */
+    var search: Pull? = null
+    var widgets: Pull? = null
 
     /** Set by the lock screen: asks Android to unlock, then runs the action. */
     var unlocker: ((() -> Unit) -> Unit)? = null
+
+    /** Set by the lock screen: asks Android to unlock and then stays up with the gallery open. */
+    var customise: (() -> Unit)? = null
+
+    /**
+     * StandBy stands over the lock screen without being it, so it asks the keyguard itself: whether to keep photos and
+     * personal widgets back, by the same "Show Previews" choice as [redact].
+     */
+    fun hidesPersonal(locked: Boolean, secure: Boolean): Boolean =
+        locked && (previews == Previews.Never || secure && previews == Previews.WhenUnlocked)
 
     fun unlockThen(action: () -> Unit) {
         val u = unlocker
@@ -38,7 +80,10 @@ object LockScreen {
 
     fun load(c: Context) {
         val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        enabled = p.getBoolean("on", false); previews = p.getBoolean("previews", false)
+        enabled = p.getBoolean("on", false)
+        allowed = Access.entries.filter { p.getBoolean("access" + it.name, it.onByDefault) }.toSet(); // "previews" was an on / off switch before
+        previews = Previews.entries.firstOrNull { it.name == p.getString("showPreviews", null) }
+            ?: if (p.getBoolean("previews", false)) Previews.Always else Previews.WhenUnlocked
     }
 
     fun set(c: Context, on: Boolean) {
@@ -46,9 +91,9 @@ object LockScreen {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
     }
 
-    fun setPreviews(c: Context, on: Boolean) {
-        previews = on
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("previews", on).apply()
+    fun setPreviews(c: Context, choice: Previews) {
+        previews = choice
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("showPreviews", choice.name).remove("previews").apply()
     }
 
     /** The screen went off: put the lock screen up so it is there when the display wakes. Only from the accessibility

@@ -37,6 +37,10 @@ interface NcModel {
     fun show(vp: Float = 0f)
     /** Already down, without the pull: the lock screen is there when the display wakes. */
     fun showNow()
+    /** The Lock Screen gallery, where faces are switched and customised. */
+    fun openGallery() {}
+    /** The Lock Screen is locked again: out of the gallery and the editors at once (unsaved changes dropped), list as new. */
+    fun leaveEditing(c: Context) {}
     fun hide(vp: Float = 0f, unlock: Boolean = true)
     /** Back: sheet → edit view → gallery → closed. */
     fun back(c: Context)

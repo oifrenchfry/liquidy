@@ -40,14 +40,12 @@ internal fun widgetInk(look: WidgetLook): Color = when (look) {
 @Composable
 internal fun WidgetGlassPlate(look: WidgetLook, modifier: Modifier) {
     if (io.github.janhurn9400.liquidy.glass.LocalGlassBackdrop.current == null) return
-    // the folder's glass (same blur and tint); only the Dark style is darker
-    val black = if (look == WidgetLook.Dark) DesignTokens.GLASS_ICON_DARK else DesignTokens.glassTint.value
+    // the folder's glass (same blur and tint). Default and Dark widgets are solid and have no plate
     val shape = io.github.janhurn9400.liquidy.glass.glassRect(DesignTokens.widgetCorner.dp)
     Box(modifier) {
         io.github.janhurn9400.liquidy.glass.LiquidGlass(
             shape = shape, modifier = Modifier.fillMaxSize(), onWallpaper = true,
             rimAlpha = 0f, // the widget draws its own edge
-            blackTint = black,
         )
         val wash = when (look) {
             WidgetLook.TintedDark -> IconAppearance.tint(DesignTokens.TINT_DARK_BG_V, DesignTokens.TINT_DARK_BG_S).copy(alpha = DesignTokens.TINT_GLASS_BOTTOM)
@@ -82,7 +80,7 @@ internal fun widgetContentEffect(look: WidgetLook): androidx.compose.ui.graphics
  *  A dark symbol on a filled button stays dark in Clear / Tinted: cut out to the glass it would all but vanish over a
  *  bright wallpaper. [reach] (px) is how far to look around a pixel for the fill it sits in.
  * The widget's own rim is dropped (it does not follow our corners). A widget whose edges don't agree on one colour is a
- * picture and is left as it is: a wrong guess must not leave an empty box.
+ * picture: Default and Dark leave it as it is, Clear and Tinted desaturate it: a wrong guess must not leave an empty box.
  */
 internal fun widgetStyleEffect(look: WidgetLook, area: FloatArray, ink: Color, reach: Float): androidx.compose.ui.graphics.RenderEffect {
     val sh = android.graphics.RuntimeShader(WIDGET_STYLE_AGSL)
@@ -125,7 +123,10 @@ half4 main(float2 p) {
     // how many samples are near the plate brightness; fewer than three means a picture
     float4 w = step(abs(v - plateL), float4(0.12));
     float agreeing = w.x + w.y + w.z + w.w;
-    if (agreeing < 2.5) return c;
+    if (agreeing < 2.5) { // a picture: in Clear and Tinted the system takes its colour away (HIG, Widgets)
+        if (mode < 0.5) return c;
+        return half4(half3(ink * lum(float3(c.rgb))), c.a);
+    }
     // average only the samples that match closely, so that one landing on a button doesn't shift the colour
     float4 close_ = step(abs(v - plateL), float4(0.03));
     if (close_.x + close_.y + close_.z + close_.w > 1.5) w = close_;

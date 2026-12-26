@@ -286,6 +286,7 @@ private fun Detail(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolea
         Box(Modifier.fillMaxSize().then(pushDecor(subPage != SubPage.None, DETAIL_BG))) {
             when (sub) {
                 SubPage.IconPacks -> IconPackPage(categoryTitle(c)) { subPage = SubPage.None }
+                SubPage.LiveWallpapers -> LiveWallpaperPage(categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.Glass -> GlassPage(categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.StatusOverApps -> StatusOverAppsPage(categoryTitle(c), model) { subPage = SubPage.None }
                 SubPage.Search -> SearchSettingsPage(categoryTitle(c), model, tick) { subPage = SubPage.None }
@@ -296,6 +297,7 @@ private fun Detail(c: Category, model: HomeModel, tick: Int, inlineTitle: Boolea
                 SubPage.DoubleTap -> GesturePage(TweakGesture.DoubleTap, categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.SwipeUp -> GesturePage(TweakGesture.SwipeUp, categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.SwipeDown -> GesturePage(TweakGesture.SwipeDown, categoryTitle(c)) { subPage = SubPage.None }
+                SubPage.Licenses -> LicensesPage(categoryTitle(c)) { subPage = SubPage.None }
                 SubPage.None -> DetailBody(c, model, tick, inlineTitle, openPermissions) { subPage = it }
             }
         }
@@ -357,8 +359,10 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     Divider()
                     VideoWallpaperRow(tick)
                     Divider()
+                    LinkRow(stringResource(R.string.live_wallpaper)) { openSub(SubPage.LiveWallpapers) }
+                    Divider()
                     // Align Glass: only for a readable still wallpaper (a live wallpaper can't be refracted anyway)
-                    if (io.github.janhurn9400.liquidy.glass.SystemWallpaper.canRead()) {
+                    if (io.github.janhurn9400.liquidy.glass.SystemWallpaper.canRead() && !io.github.janhurn9400.liquidy.glass.SystemWallpaper.isLive) {
                         LinkRow(stringResource(R.string.glass_align_title)) { model.closeSettings(); io.github.janhurn9400.liquidy.glass.GlassAlign.open = true }
                         Divider()
                     }
@@ -380,6 +384,11 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                         t > 0.75f -> R.string.settings_glass_tinted
                         else -> R.string.settings_glass_between
                     })) { openSub(SubPage.Glass) }
+                }
+                Section(null, footer = stringResource(R.string.settings_perspective_zoom_footer)) {
+                    ToggleRow(stringResource(R.string.settings_perspective_zoom), io.github.janhurn9400.liquidy.data.HomeOptions.perspectiveZoom) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setPerspectiveZoom(context, it)
+                    }
                 }
                 Section(stringResource(R.string.settings_sec_statusbar),
                     footer = stringResource(if (FoldableStyle.duoStyle) R.string.settings_statusbar_footer_duo else R.string.settings_statusbar_footer)) {
@@ -431,7 +440,29 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                             open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         } else {
                             ToggleRow(stringResource(R.string.settings_lock_wake), lock.enabled) { lock.set(context, it) }
-                            if (lock.enabled) { Divider(); ToggleRow(stringResource(R.string.settings_lock_previews), lock.previews) { lock.setPreviews(context, it) } }
+                            if (lock.enabled) listOf(
+                                io.github.janhurn9400.liquidy.data.LockScreen.Previews.Always to R.string.settings_previews_always,
+                                io.github.janhurn9400.liquidy.data.LockScreen.Previews.WhenUnlocked to R.string.settings_previews_unlocked,
+                                io.github.janhurn9400.liquidy.data.LockScreen.Previews.Never to R.string.settings_previews_never,
+                            ).forEach { (choice, label) ->
+                                Divider()
+                                CheckRow(stringResource(label), lock.previews == choice) { lock.setPreviews(context, choice) }
+                            }
+                        }
+                    }
+                if (io.github.janhurn9400.liquidy.data.LockScreen.enabled &&
+                    io.github.janhurn9400.liquidy.plugin.Plugins.loaded.containsKey(io.github.janhurn9400.liquidy.plugins.NcPlugin.ID))
+                    Section(stringResource(R.string.settings_sec_lock_access), footer = stringResource(R.string.settings_lock_access_footer)) {
+                        val lock = io.github.janhurn9400.liquidy.data.LockScreen
+                        listOf(
+                            io.github.janhurn9400.liquidy.data.LockScreen.Access.TodayAndSearch to R.string.settings_access_today,
+                            io.github.janhurn9400.liquidy.data.LockScreen.Access.NotificationCenter to R.string.settings_access_nc,
+                            io.github.janhurn9400.liquidy.data.LockScreen.Access.ControlCenter to R.string.settings_access_cc,
+                            io.github.janhurn9400.liquidy.data.LockScreen.Access.Widgets to R.string.settings_access_widgets,
+                            io.github.janhurn9400.liquidy.data.LockScreen.Access.LiveActivities to R.string.settings_access_live,
+                        ).forEachIndexed { i, (access, label) ->
+                            if (i > 0) Divider()
+                            ToggleRow(stringResource(label), lock.switchedOn(access)) { lock.setAccess(context, access, it) }
                         }
                     }
             }
@@ -446,11 +477,48 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     ToggleRow(stringResource(R.string.settings_focus_pages), model.focus != null) { model.linkFocus(it) }
                 }
                 Section(stringResource(R.string.settings_sec_new_apps), footer = stringResource(R.string.settings_new_apps_footer)) {
-                    ToggleRow(stringResource(R.string.settings_new_apps_library), io.github.janhurn9400.liquidy.data.HomeOptions.newAppsInLibraryOnly) {
-                        io.github.janhurn9400.liquidy.data.HomeOptions.setNewAppsInLibraryOnly(context, it)
+                    val libraryOnly = io.github.janhurn9400.liquidy.data.HomeOptions.newAppsInLibraryOnly
+                    CheckRow(stringResource(R.string.settings_new_apps_home), !libraryOnly) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setNewAppsInLibraryOnly(context, false)
+                    }
+                    Divider()
+                    CheckRow(stringResource(R.string.settings_new_apps_library), libraryOnly) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setNewAppsInLibraryOnly(context, true)
                     }
                 }
+                Section(stringResource(R.string.settings_sec_switcher), footer = stringResource(R.string.settings_switcher_footer)) {
+                    val switcher = io.github.janhurn9400.liquidy.data.AppSwitcher
+                    val shizuku = io.github.janhurn9400.liquidy.data.ShizukuShell
+                    remember(tick) { shizuku.refresh() }
+                    ToggleRow(stringResource(R.string.settings_sec_switcher), switcher.enabled) { switcher.set(context, it) }
+                    if (switcher.enabled && !io.github.janhurn9400.liquidy.data.PowerButtonService.enabled(context)) {
+                        Divider()
+                        LinkRow(stringResource(R.string.switcher_allow)) {
+                            open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }
+                    }
+                    // Shizuku is an extra for those who already have it: never ask anyone to install it for this
+                    if (switcher.enabled && !shizuku.ready && context.packageManager.getLaunchIntentForPackage(shizuku.PACKAGE) != null) {
+                        Divider()
+                        LinkRow(stringResource(R.string.switcher_shizuku)) {
+                            if (!shizuku.requestPermission()) context.packageManager.getLaunchIntentForPackage(shizuku.PACKAGE)
+                                ?.let { open(context, it) }
+                        }
+                    }
+                }
+                Section(stringResource(R.string.settings_sec_badges)) {
+                    ToggleRow(stringResource(R.string.settings_badges_library), io.github.janhurn9400.liquidy.data.HomeOptions.badgesInLibrary) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setBadgesInLibrary(context, it)
+                    }
+                }
+                Section(null) {
+                    LinkRow(stringResource(R.string.reset_home_row)) { model.resetAsk = true }
+                }
                 Section(stringResource(R.string.settings_sec_search), footer = stringResource(R.string.settings_web_suggest_footer)) {
+                    ToggleRow(stringResource(R.string.settings_search_on_home), io.github.janhurn9400.liquidy.data.HomeOptions.searchOnHome) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setSearchOnHome(context, it)
+                    }
+                    Divider()
                     ToggleRow(stringResource(R.string.settings_web_suggest), io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.enabled) {
                         io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.set(context, it)
                     }
@@ -593,7 +661,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     }
                 }
             }
-            Category.About -> AboutDetail(tick)
+            Category.About -> AboutDetail(tick, openSub)
         }
         Spacer(Modifier.height(40.dp))
     }
@@ -727,7 +795,7 @@ private fun DrawScope.contrastGlyph() {
  * links. Values: design/AboutLayout (T-ABOUT), motion M-ABOUT.
  */
 @Composable
-private fun AboutDetail(tick: Int) {
+private fun AboutDetail(tick: Int, openSub: (SubPage) -> Unit) {
     val context = LocalContext.current
     val info = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull() }
     val version = info?.versionName ?: io.github.janhurn9400.liquidy.BuildConfig.VERSION_NAME
@@ -761,7 +829,7 @@ private fun AboutDetail(tick: Int) {
     Section(null) {
         LinkRow(stringResource(R.string.about_source), "GitHub") { open(context, android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(GITHUB_URL))) }
         Divider()
-        ValueRow(stringResource(R.string.about_license), "GPL-3.0")
+        LinkRow(stringResource(R.string.about_license), "GPL-3.0") { openSub(SubPage.Licenses) }
     }
 }
 
@@ -1102,6 +1170,58 @@ private fun PluginsDetail(model: HomeModel) {
 }
 
 /**
+ * Subpage "Live Wallpaper": every installed live wallpaper, each opening Android's preview, where it is set. Listed
+ * here because not every phone's wallpaper app offers a chooser. Ours, which the glass bends, apart from other apps'; the
+ * video wallpaper has its own row.
+ */
+@Composable
+private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val noRipple = remember { MutableInteractionSource() }
+    val list by androidx.compose.runtime.produceState<List<android.app.WallpaperInfo>?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            context.packageManager.queryIntentServices(
+                android.content.Intent(android.service.wallpaper.WallpaperService.SERVICE_INTERFACE), android.content.pm.PackageManager.GET_META_DATA)
+                .filter { it.serviceInfo.name != io.github.janhurn9400.liquidy.data.VideoWallpaperService::class.java.name && // own row
+                    !it.serviceInfo.name.endsWith(".ImageWallpaper") }
+                .mapNotNull { runCatching { android.app.WallpaperInfo(context, it) }.getOrNull() }
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Spacer(Modifier.height(TOP_PAD.dp))
+        BasicText("‹ $backLabel", Modifier.clickable(noRipple, null, onClick = onBack).padding(bottom = 14.dp),
+            style = LABEL.copy(color = Color(0xFF007AFF)))
+        BasicText(stringResource(R.string.live_wallpaper), Modifier.padding(bottom = 18.dp),
+            style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
+        Section(stringResource(R.string.space_zoom), stringResource(R.string.space_zoom_footer)) {
+            val camera = io.github.janhurn9400.liquidy.glass.SpaceCamera
+            listOf(R.string.space_zoom_off, R.string.space_zoom_right, R.string.space_zoom_left, R.string.space_zoom_horizon,
+                R.string.space_zoom_overhead, R.string.space_zoom_close, R.string.space_zoom_changing).forEachIndexed { i, name ->
+                if (i > 0) Divider()
+                CheckRow(stringResource(name), camera.mode == i) { camera.choose(context, i) }
+            }
+        }
+        // ours are pictures the glass can draw too; another app's can't be read (see glass/MovingWallpaper)
+        val (ours, others) = list.orEmpty().partition { it.packageName == context.packageName }
+        @Composable
+        fun rows(title: Int, footer: Int, items: List<android.app.WallpaperInfo>) = Section(stringResource(title), stringResource(footer)) {
+            items.forEachIndexed { i, info ->
+                if (i > 0) Divider()
+                val label = remember(info) { info.loadLabel(context.packageManager).toString() }
+                LinkRow(label) {
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                            .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, info.component))
+                    }.onFailure { android.util.Log.w("Settings", "no live wallpaper preview", it) }
+                }
+            }
+        }
+        if (ours.isNotEmpty()) rows(R.string.live_wallpaper_ours, R.string.live_wallpaper_ours_footer, ours)
+        if (others.isNotEmpty()) rows(R.string.live_wallpaper_others, R.string.live_wallpaper_others_footer, others)
+    }
+}
+
+/**
  * Subpage "Icon Pack": per pack a card with name, checkmark and a preview row of four default apps
  * (Phone, Messages, Photos, Calendar), as they look with this pack. "‹ Back" at the top like iOS.
  */
@@ -1356,7 +1476,7 @@ private fun VideoWallpaperRow(tick: Int) {
     }
     val active = remember(tick, video.version) { video.isActive(context) }
     LinkRow(stringResource(R.string.video_wallpaper), if (active) stringResource(R.string.video_wallpaper_on) else null) {
-        pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly))
+        pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo))
     }
 }
 
@@ -1374,7 +1494,7 @@ internal fun LinkRow(label: String, value: String? = null, onClick: () -> Unit) 
     }
 }
 
-private enum class SubPage { None, IconPacks, Glass, Font, Module, Report, StatusOverApps, Search, Notifications, DoubleTap, SwipeUp, SwipeDown }
+private enum class SubPage { None, LiveWallpapers, IconPacks, Glass, Font, Module, Report, StatusOverApps, Search, Notifications, DoubleTap, SwipeUp, SwipeDown, Licenses }
 
 /** Settings › Tweaks: the jailbreak classics, each off until chosen (data/Tweaks). */
 @Composable
@@ -1439,7 +1559,7 @@ private fun TweaksBody(model: HomeModel, openSub: (SubPage) -> Unit) {
         ToggleRow(stringResource(R.string.tweaks_hide_pill), Tweaks.hideSearchPill) { Tweaks.setHideSearchPill(context, it) }
     }
     Section(stringResource(R.string.tweaks_sec_carrier), footer = stringResource(R.string.tweaks_carrier_footer)) {
-        Box(Modifier.fillMaxWidth().height(ROW_H.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().heightIn(min = ROW_H.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) {
             if (Tweaks.carrier.isEmpty()) BasicText(stringResource(R.string.tweaks_carrier_hint), style = LABEL.copy(color = GREY))
             androidx.compose.foundation.text.BasicTextField(
                 value = Tweaks.carrier,
@@ -2109,7 +2229,7 @@ private const val DUO_COLUMN_FROM_RIGHT = 47f
 private const val SLIDER_LABEL_W = 96f   // label column in the position slider rows
 private const val APP_ROW_ICON = 30f     // app icon in the per-app list
 private const val DUO_BUTTON_Y = 190f
-private const val TOP_PAD = 34f
+internal const val TOP_PAD = 34f
 private const val SHIZUKU_URL = "https://shizuku.rikka.app/download/"
 // Font page home preview cut-out (fractions of the screen), zoomed in so the names are large: Duo unfolded the right
 // page's first rows (cut off on the left) + the top of the dock column; phone the last rows + part of the dock
@@ -2142,7 +2262,7 @@ private const val TILE_RIM_W = 0.6f    // dp width of the light rim
 private const val GEAR_SIZE = 0.72f    // gear/Appearance relative to the tile [MEASURED]
 private const val GEAR_TEETH = 26
 private const val MODULE_HERO = 60f    // pt icon at the top of the module page (iOS submenu header)
-private const val GITHUB_URL = "https://github.com/janhurn9400/liquidy"
+private const val GITHUB_URL = "https://github.com/oifrenchfry/liquidy"
 private const val ADAPTIVE_SCALE = 1.5f // adaptive icon: 108 dp layer, 72 of it visible
 private const val GROUP_CORNER = 24f
 private const val SECTION_GAP = 26f

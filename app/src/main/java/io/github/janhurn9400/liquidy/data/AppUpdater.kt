@@ -211,8 +211,8 @@ object AppUpdater {
         return remote.contains('-').not() && local.contains('-')
     }
 
-    const val RELEASES_PAGE = "https://github.com/janhurn9400/liquidy/releases"
-    private const val API_LATEST = "https://api.github.com/repos/janhurn9400/liquidy/releases/latest"
+    const val RELEASES_PAGE = "https://github.com/oifrenchfry/liquidy/releases"
+    private const val API_LATEST = "https://api.github.com/repos/oifrenchfry/liquidy/releases/latest"
     private const val TIMEOUT_MS = 20_000
     private const val TAG = "AppUpdater"
 }

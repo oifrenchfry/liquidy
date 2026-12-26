@@ -8,6 +8,15 @@ import io.github.janhurn9400.liquidy.tuning.tunable
  */
 object Motion {
 
+    // M-NC-PINCH — pinch on the Lock Screen's notifications changes the layout once the fingers' distance has changed to
+    // this share (or its inverse when spreading). [ESTIMATED]
+    val ncPinch = tunable("M-NC-PINCH.ratio", "Pinch changes the layout from", "Motion", 0.75f, 0.4f, 0.95f, "×")
+
+    /** M-PAGE.clamp — back onto the last page after pages went away. [ESTIMATED] */
+    val pageClamp = androidx.compose.animation.core.spring<Float>(1f, 380f)
+    /** M-NOTES.sheet — the Notes sheet comes and goes. [ESTIMATED] */
+    val notesSheet = androidx.compose.animation.core.spring<Float>(0.85f, 500f)
+
     // M-PAGE — page settle. [MEASURED] 4 swipes: response 0.32–0.38 s, ζ 0.89–0.92
     val page = iosSpring("M-PAGE", "Page settle", response = 0.36f, dampingFraction = 0.90f)
 
@@ -110,6 +119,17 @@ object Motion {
     val unlockStaggerBase = tunable("M-UNLOCK.staggerBase", "Unlock zoom – response factor at the centre", "Motion", 0.79f, 0.3f, 2f, "×")
     val unlockStaggerSlope = tunable("M-UNLOCK.staggerSlope", "Unlock zoom – response factor per screen width", "Motion", 0.82f, 0f, 3f, "×")
     /** The spring already runs this long when the first frame is shown (first visible frame ≈ 4.4×) [MEASURED 2.5 frames]. */
+    /** Space live wallpapers, all [ESTIMATED]: one sway of the Earth and of the Moon, one turn of the other planets, how fast Mercury circles the
+     * Sun, and the frame rate (also the glass's). */
+    val earthSway = tunable("M-EARTH.sway", "Earth wallpaper – one sway", "Motion", 90f, 30f, 600f, "s")
+    val moonSway = tunable("M-MOON.sway", "Moon wallpaper – one sway", "Motion", 40f, 10f, 120f, "s")
+    val solarDrift = tunable("M-SOLAR.drift", "Solar system wallpaper – inner planet", "Motion", 6f, 1f, 30f, "°/s")
+    val planetTurn = tunable("M-PLANET.turn", "Planet wallpapers – one turn", "Motion", 240f, 60f, 900f, "s")
+    /** Zoom on unlock of the space wallpapers: the flight from the Lock Screen's picture to the close view [ESTIMATED]. */
+    val astronomyZoom = tunable("M-ASTRO.zoom", "Space wallpapers – zoom on unlock", "Motion", 1.8f, 0.4f, 3f, "s")
+    val solarPush = tunable("M-SOLAR.push", "Solar system wallpaper – one slow push in a shot", "Motion", 36f, 10f, 120f, "s")
+    val spaceFps = tunable("M-SPACE.fps", "Space wallpapers – frames per second", "Motion", 20f, 5f, 60f, "1/s")
+
     /**
      * Earliest start after the home screen is revealed: fingerprint unlock on Android plays its own circular reveal from
      * the sensor (LineageOS 23.2: 0.19–0.23 s, measured on the Mi 11 Lite) — the icons fly once it has (almost) uncovered
@@ -240,6 +260,8 @@ object Motion {
     // At +0.82 s the menu opens: icon in ≈ 0.08 s to 1.15 and 10 pt up; menu grows out of the icon (≈ 0.15 s, ≈ 1 % overshoot,
     // text scales along); background to 48 % in ≈ 0.2 s. Close: menu gone in ≈ 0.1 s, background ≈ 0.22 s.
     val ctxDelay = tunable("M-CTXMENU.delay", "Menu opens after", "Context menu", 820f, 300f, 1500f, "ms")
+    // held on after the menu is open, the icons start to jiggle (iPhone User Guide, "Perform quick actions"); time [ESTIMATED]
+    val ctxToEdit = tunable("M-CTXMENU.toEdit", "Jiggle if still held after", "Context menu", 900f, 300f, 2000f, "ms")
     val ctxGrowDelay = tunable("M-CTXMENU.growDelay", "Icon grows from", "Context menu", 200f, 0f, 800f, "ms")
     val ctxGrowDuration = tunable("M-CTXMENU.grow", "Icon grows over", "Context menu", 530f, 50f, 1200f, "ms")
     val ctxPressScale = tunable("M-CTXMENU.pressScale", "Icon grows to", "Context menu", 1.23f, 1f, 1.5f, "×")
@@ -264,6 +286,9 @@ object Motion {
     val widgetResize = iosSpring("M-WIDGET-RESIZE", "Widget settle", response = 0.35f, dampingFraction = 0.86f)
     val widgetResizeBlurOut = tunable("M-WIDGET-RESIZE.blurOut", "Content sharp again", "Widgets", 220f, 0f, 800f, "ms")
 
+    val switcherOpen = iosSpring("M-SWITCHER", "App switcher: open", response = 0.35f, dampingFraction = 0.9f) // [ESTIMATED]
+    val switcherSnap = iosSpring("M-SWITCHER.snap", "App switcher: settle on a card", response = 0.35f, dampingFraction = 1.0f) // [ESTIMATED]
+    val switcherQuit = iosSpring("M-SWITCHER.quit", "App switcher: swipe an app away", response = 0.3f, dampingFraction = 1.0f) // [ESTIMATED]
     // M-HOME-RETURN — app close: home screen (Android wallpaper + icons) appears blurred and sharpens,
     // nothing moves (iOS, user observation). Strength like the open search, spring [ESTIMATED]
     val homeReturn = iosSpring("M-HOME-RETURN", "App close: sharpen", response = 0.45f, dampingFraction = 1.0f)
@@ -394,6 +419,9 @@ object Motion {
     // M-CC-PRESS — modules grow a little under the finger (glass lift). [ESTIMATED]
     val ccPressScale = tunable("M-CC-PRESS.scale", "Module grows while pressed", "Control Center", 1.1f, 1f, 1.2f, "×")
     val ccPress = iosSpring("M-CC-PRESS", "Module press", response = 0.22f, dampingFraction = 0.7f)
+    // the glow of a touched tile reaches its neighbours (WWDC25 session 219); reach and strength [ESTIMATED]
+    val ccGlowReach = tunable("M-CC-PRESS.reach", "Glow reaches neighbours", "Control Center", 110f, 0f, 250f, "pt")
+    val ccGlowSpread = tunable("M-CC-PRESS.spread", "Glow on neighbours (× own)", "Control Center", 0.5f, 0f, 1f, "×")
     val ccLongPress = tunable("M-CC-PRESS.long", "Long press expands after", "Control Center", 380f, 150f, 900f, "ms") // [ESTIMATED]
 
     // M-SWIPE — swipe to delete [MEASURED user's iPhone 11-26, Messages @ 30 fps]: past the full-swipe point the red capsule
@@ -541,8 +569,11 @@ object Motion {
     val volTapLen = iosSpring("M-VOL.tapLen", "Tapped: length grows into the pill", response = 0.38f, dampingFraction = 0.85f)
     val volSnap = iosSpring("M-VOL.snap", "Volume setup: bar snaps to the nearest edge", response = 0.4f, dampingFraction = 0.78f) // [ESTIMATED]
 
-    // M-ISLAND — Dynamic Island: compact ↔ expanded, appearing, second activity splitting off [ESTIMATED]
-    val islandOpen = iosSpring("M-ISLAND.open", "Island – expand", response = 0.42f, dampingFraction = 0.76f)
+    // M-ISLAND — Dynamic Island: compact ↔ expanded, appearing, second activity splitting off [ESTIMATED] unless marked
+    // [MEASURED] a call card growing out of the island, filmed iOS 27 phone at 30 fps (youtube VAzZIJESxok 0:26.4–0:26.8, fit 1–2 %):
+    // the height arrives before the width
+    val islandOpen = iosSpring("M-ISLAND.open", "Island – expand, width", response = 0.485f, dampingFraction = 0.86f)
+    val islandOpenTall = iosSpring("M-ISLAND.openTall", "Island – expand, height", response = 0.375f, dampingFraction = 0.8f)
     val islandClose = iosSpring("M-ISLAND.close", "Island – collapse", response = 0.38f, dampingFraction = 0.86f)
     val islandShow = iosSpring("M-ISLAND.show", "Island – activity appears / leaves", response = 0.45f, dampingFraction = 0.78f)
     val islandPress = iosSpring("M-ISLAND.press", "Island – swells while held", response = 0.3f, dampingFraction = 0.8f)
@@ -550,6 +581,8 @@ object Motion {
     val islandHold = tunable("M-ISLAND.hold", "Island – hold until it expands", "Dynamic Island", 350f, 100f, 1000f, "ms")
     val islandAlert = tunable("M-ISLAND.alert", "Island – stays expanded on its own", "Dynamic Island", 5000f, 1000f, 15000f, "ms")
     val islandStarted = tunable("M-ISLAND.started", "Island – a timer just started stays expanded", "Dynamic Island", 3500f, 1000f, 8000f, "ms") // [MEASURED] ≈ 3–4 s
+    val islandDecline = tunable("M-ISLAND.decline", "Island – swipe up on a ringing call to decline", "Dynamic Island", 24f, 12f, 60f, "pt") // [ESTIMATED]
+    val islandText = tunable("M-ISLAND.text", "Island – changed text blurs over", "Dynamic Island", 250f, 100f, 600f, "ms") // [ESTIMATED]
     val islandNotice = tunable("M-ISLAND.notice", "Island – system message stays", "Dynamic Island", 2500f, 1000f, 8000f, "ms")
     // M-ASK — "Search or Ask" grows out of the island [MEASURED] video, 30 fps: full width after 2 frames, settled after ≈ 8
     val askOpen = iosSpring("M-ASK", "Search or Ask opens / closes", response = 0.32f, dampingFraction = 0.86f)

@@ -1,6 +1,16 @@
 package io.github.janhurn9400.liquidy.ui.island
 
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import io.github.janhurn9400.liquidy.motion.Motion
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -49,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.janhurn9400.liquidy.data.LiveActivities
@@ -92,6 +103,19 @@ internal fun CompactTrailing(a: LiveActivities.Activity) {
     }
 }
 
+/**
+ * Text that changes while it is on screen blurs over into the new one, the default for Live Activities
+ * (Apple, "Animating data updates in widgets and Live Activities"). Running clocks don't use it.
+ */
+@Composable
+private fun Changing(value: String, content: @Composable (String) -> Unit) {
+    val ms = Motion.islandText.value.toInt()
+    AnimatedContent(value, transitionSpec = { fadeIn(tween(ms)) togetherWith fadeOut(tween(ms)) }, label = "island text") { shown ->
+        val blur by transition.animateDp({ tween(ms) }, label = "island blur") { if (it == EnterExitState.Visible) 0.dp else L.CHANGE_BLUR.dp }
+        Box(if (blur > 0.dp) Modifier.blur(blur, BlurredEdgeTreatment.Unbounded) else Modifier) { content(shown) }
+    }
+}
+
 /** The detached circle of a second activity: its time if it has one, else its picture. */
 @Composable
 internal fun Minimal(a: LiveActivities.Activity) {
@@ -99,9 +123,9 @@ internal fun Minimal(a: LiveActivities.Activity) {
 }
 
 @Composable
-private fun Small(t: String, c: Color, size: Float = 13f) = BasicText(t, style = text(size, FontWeight.SemiBold, c), maxLines = 1, softWrap = false,
+private fun Small(t: String, c: Color, size: Float = 13f) = Changing(t) { BasicText(it, style = text(size, FontWeight.SemiBold, c), maxLines = 1, softWrap = false,
     // an app's status can be longer than the space beside the camera: smaller rather than cut off
-    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = size.sp))
+    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = size.sp)) }
 
 /**
  * The expanded presentation: picture left, title + text, the clock or waveform right, below it progress and buttons.
@@ -128,8 +152,8 @@ fun ActivityCard(a: LiveActivities.Activity, modifier: Modifier = Modifier, isla
             Column(Modifier.weight(1f)) {
                 // the camera sits at the top middle: the text starts below it
                 if (island) Spacer(Modifier.height(16.dp))
-                BasicText(a.title, style = text(16f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (a.text.isNotBlank()) BasicText(a.text, style = text(15f, FontWeight.Normal, FAINT), maxLines = if (media != null) 1 else 2, overflow = TextOverflow.Ellipsis)
+                Changing(a.title) { BasicText(it, style = text(16f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                if (a.text.isNotBlank()) Changing(a.text) { BasicText(it, style = text(15f, FontWeight.Normal, FAINT), maxLines = if (media != null) 1 else 2, overflow = TextOverflow.Ellipsis) }
             }
             Spacer(Modifier.width(12.dp))
             when {
@@ -183,12 +207,12 @@ private fun CallRow(a: LiveActivities.Activity, modifier: Modifier) {
         }
         Column(Modifier.weight(1f)) {
             if (a.clock != null) ClockText(a, 14f)
-            else if (a.text.isNotBlank()) BasicText(a.text, style = text(14f, FontWeight.Normal, FAINT), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(a.title, style = text(18f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else if (a.text.isNotBlank()) Changing(a.text) { BasicText(it, style = text(14f, FontWeight.Normal, FAINT), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Changing(a.title) { BasicText(it, style = text(18f, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         // hang up always first (left), answer at the outer edge; other actions (speaker …) keep their words in the app
-        a.actions.filter { it.ends }.take(1).plus(a.actions.filter { it.answers }.take(1)).forEach { act ->
-            Spacer(Modifier.width(12.dp))
+        a.actions.filter { it.ends }.take(1).plus(a.actions.filter { it.answers }.take(1)).forEachIndexed { i, act ->
+            Spacer(Modifier.width(if (i == 0) 12.dp else L.CALL_GAP.dp))
             Round(act, if (act.ends) RED else GREEN) { Glyph(PHONE, 26f, Color.White, turn = if (act.ends) HANG_UP_TURN else 0f) }
         }
     }
@@ -196,10 +220,15 @@ private fun CallRow(a: LiveActivities.Activity, modifier: Modifier) {
 
 /** Round buttons left, label and large digits right. */
 @Composable
-private fun TimerRow(a: LiveActivities.Activity, modifier: Modifier) =
+private fun TimerRow(a: LiveActivities.Activity, modifier: Modifier) {
+    val context = LocalContext.current
     Row(modifier.fillMaxWidth().heightIn(min = L.ROUND.dp), verticalAlignment = Alignment.CenterVertically) {
         // Android's buttons are words only. A sign is shown only for words we know: the second button of many clocks is "+1 min"
-        val acts = a.actions.take(2)
+        // The original shows pause, then stop (RESEARCH "Timer in the island")
+        val toggle = a.actions.firstOrNull { timerSign(it.title, a.countDown).let { s -> s == TimerSign.Pause || s == TimerSign.Resume } }
+        val stop = a.actions.firstOrNull { timerSign(it.title, a.countDown) == TimerSign.Cancel }
+        val press = toggle?.takeIf { stop == null && timerSign(it.title, a.countDown) == TimerSign.Pause && LiveActivities.canStop(a) }
+        val acts = if (toggle != null && (stop != null || press != null)) listOfNotNull(toggle, stop) else a.actions.take(2)
         acts.forEachIndexed { i, act ->
             if (i > 0) Spacer(Modifier.width(10.dp))
             when (timerSign(act.title, a.countDown)) {
@@ -211,10 +240,15 @@ private fun TimerRow(a: LiveActivities.Activity, modifier: Modifier) =
                 }
             }
         }
+        if (press != null) {
+            Spacer(Modifier.width(10.dp))
+            Round(stringResource(android.R.string.cancel), Color.White.copy(alpha = 0.2f), onTap = { LiveActivities.stopTimer(context, a, press) }) { Glyph(CROSS, 24f) }
+        }
         Spacer(Modifier.weight(1f))
         BasicText(a.title, Modifier.padding(end = 8.dp).widthIn(max = 96.dp), style = text(14f, FontWeight.Medium, ORANGE), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (a.clock != null) ClockText(a, 38f, FontWeight.Normal) else BasicText(a.text, style = text(20f, FontWeight.Normal, ORANGE), maxLines = 1)
     }
+}
 
 internal enum class TimerSign { Pause, Resume, Cancel }
 
@@ -230,8 +264,14 @@ internal fun timerSign(title: String, countDown: Boolean): TimerSign? = when (ti
 @Composable
 private fun Round(act: LiveActivities.Action, fill: Color, words: Boolean = false, glyph: @Composable () -> Unit) {
     val context = LocalContext.current
-    Box((if (words) Modifier.height(L.ROUND.dp).widthIn(min = L.ROUND.dp, max = 92.dp) else Modifier.size(L.ROUND.dp)).clip(CircleShape).background(fill).semantics { contentDescription = act.title }
-        .pointerInput(act) { detectTapGestures { LiveActivities.perform(context, act) } }, contentAlignment = Alignment.Center) { glyph() }
+    Round(act.title, fill, words, { LiveActivities.perform(context, act) }, glyph)
+}
+
+@Composable
+private fun Round(label: String, fill: Color, words: Boolean = false, onTap: () -> Unit, glyph: @Composable () -> Unit) {
+    val tap by androidx.compose.runtime.rememberUpdatedState(onTap)
+    Box((if (words) Modifier.height(L.ROUND.dp).widthIn(min = L.ROUND.dp, max = 92.dp) else Modifier.size(L.ROUND.dp)).clip(CircleShape).background(fill).semantics { contentDescription = label }
+        .pointerInput(Unit) { detectTapGestures { tap() } }, contentAlignment = Alignment.Center) { glyph() }
 }
 
 /** A countdown runs down around the ring; Android doesn't say how long it was, so it counts from when we first saw it. */

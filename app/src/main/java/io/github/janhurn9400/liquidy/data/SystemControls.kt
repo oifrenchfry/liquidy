@@ -74,6 +74,7 @@ object SystemControls {
         read {
             val nm = c.getSystemService(android.app.NotificationManager::class.java)
             dnd.value = (nm?.currentInterruptionFilter ?: 1) > android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+            FocusState.refresh(c)
         }
         read {
             val am = c.getSystemService(AudioManager::class.java) ?: return@read
@@ -121,17 +122,21 @@ object SystemControls {
         }.getOrNull() // no notification access → no media module content
         if (ctrl == null) { media.value = null; return }
         val md = ctrl.metadata
-        media.value = Media(
-            title = md?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
-            artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty(),
-            art = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART),
-            playing = ctrl.playbackState?.state == PlaybackState.STATE_PLAYING,
-            controller = ctrl,
-            duration = md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
-            position = ctrl.playbackState?.position ?: 0L,
-            positionAt = ctrl.playbackState?.lastPositionUpdateTime ?: 0L,
-            speed = ctrl.playbackState?.playbackSpeed ?: 1f,
-        )
+        val old = media.value?.takeIf { it.controller.sessionToken == ctrl.sessionToken }
+        val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
+        val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
+        val sent = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        // every read copies the cover anew: keep the one already on the graphics chip while the picture is the same
+        val art = old?.art?.takeIf { sent != null && it.sameAs(sent) } ?: sent
+        val playing = ctrl.playbackState?.state == PlaybackState.STATE_PLAYING
+        val duration = md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        val position = ctrl.playbackState?.position ?: 0L
+        val positionAt = ctrl.playbackState?.lastPositionUpdateTime ?: 0L
+        val speed = ctrl.playbackState?.playbackSpeed ?: 1f
+        // nothing new: no new object, so the widget, island and Control Center are not rebuilt once a second
+        if (old != null && old.title == title && old.artist == artist && old.art === art && old.playing == playing &&
+            old.duration == duration && old.position == position && old.positionAt == positionAt && old.speed == speed) return
+        media.value = Media(title, artist, art, playing, ctrl, duration, position, positionAt, speed)
     }
 
     private fun watchTorch(c: Context) {
@@ -205,9 +210,11 @@ object SystemControls {
         flip(c, nightLight, ACTION_NIGHT_LIGHT) { "settings put secure night_display_activated ${if (it) 1 else 0}" }
     }
 
+    /** The Do Not Disturb switch: ends whichever Focus is on, else turns Do Not Disturb on. */
+    fun toggleDnd(c: Context) = if (dnd.value) Focuses.off(c) else Focuses.on(c, Focus.Dnd)
+
     /** DND: public API with "Do Not Disturb" access (the user grants it once); else root/Shizuku; else that settings page. */
-    fun toggleDnd(c: Context) {
-        val on = !dnd.value
+    fun setDnd(c: Context, on: Boolean) {
         val nm = c.getSystemService(android.app.NotificationManager::class.java)
         val ok = nm?.isNotificationPolicyAccessGranted == true && runCatching {
             nm.setInterruptionFilter(if (on) android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY else android.app.NotificationManager.INTERRUPTION_FILTER_ALL)

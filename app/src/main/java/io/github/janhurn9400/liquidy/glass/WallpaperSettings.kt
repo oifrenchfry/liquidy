@@ -55,7 +55,7 @@ object WallpaperStore {
     /**
      * Also set our wallpaper as the Android system background (home screen only): during the swipe-home gesture
      * the system shows the system wallpaper behind the flying app window — without matching you'd see a different image there.
-     * Only on change (key = setting + size).
+     * Only on change of the setting or the size ([systemWrite]).
      */
     suspend fun syncSystemWallpaper(context: Context, s: WallpaperSettings, bmp: ImageBitmap) = withContext(Dispatchers.IO) {
         if (!s.userChosen) return@withContext // never overwrite the user's Android wallpaper without asking
@@ -64,19 +64,36 @@ object WallpaperStore {
         val pair = s.kind == WallpaperKind.Pair
         if (pair && !s.blur && !systemIsOurs(context)) return@withContext
         if (testSuppressSync) return@withContext
-        val key = "${s.hashCode()}@${bmp.width}x${bmp.height}:plain"
+        // the text, not hashCode(): an enum's hash differs in every process, which rewrote the wallpaper on each start
+        val settings = s.toString()
+        val size = "${bmp.width}x${bmp.height}"
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val wm = android.app.WallpaperManager.getInstance(context)
         // never end a live wallpaper on our own (app start, unfolding) — only when the user chooses a new one
         SystemWallpaper.refreshLive(context)
         if (SystemWallpaper.isLive && !replaceLive) return@withContext
-        if (p.getString("systemSynced", null) == key && p.getInt("systemSyncedId", -1) == wm.getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM)) return@withContext
+        if (!systemWrite(settings, size, p.getString("systemSettings", null), p.getString("systemSize", null),
+                p.getInt("systemSyncedId", -1), wm.getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM), replaceLive)) return@withContext
         runCatching {
             val b = if (pair) shownAs(context, bmp.asAndroidBitmap()) else bmp.asAndroidBitmap()
             val id = wm.setBitmap(b, android.graphics.Rect(0, 0, b.width, b.height), true, android.app.WallpaperManager.FLAG_SYSTEM)
             replaceLive = false
-            p.edit().putString("systemSynced", key).putInt("systemSyncedId", id).apply()
+            p.edit().putString("systemSettings", settings).putString("systemSize", size).putInt("systemSyncedId", id).apply()
         }.onFailure { android.util.Log.w("WallpaperStore", "System wallpaper not set", it) }
+    }
+
+    /**
+     * Whether our image has to be written to Android. Not when another wallpaper was set since our last write and the
+     * user chose nothing new here: that one is theirs. [lastSettings] is null on the first start of this version.
+     */
+    fun systemWrite(
+        settings: String, size: String, lastSettings: String?, lastSize: String?,
+        lastId: Int, currentId: Int, chosenNow: Boolean,
+    ): Boolean = when {
+        chosenNow || lastId == -1 -> true
+        lastSettings != null && lastSettings != settings -> true
+        currentId != lastId -> false
+        else -> lastSettings == null || lastSize != size
     }
 
     /**
@@ -296,7 +313,9 @@ object WallpaperRenderer {
     suspend fun softBlur(src: ImageBitmap, radiusPx: Float, fullSize: Boolean = true): ImageBitmap = withContext(Dispatchers.Default) {
         val b = src.asAndroidBitmap()
         val sw = (b.width / SOFT_DOWNSCALE).coerceAtLeast(1); val sh = (b.height / SOFT_DOWNSCALE).coerceAtLeast(1)
-        val small = Bitmap.createScaledBitmap(b, sw, sh, true)
+        // Android hands [b] itself back when the size doesn't change (the 1×1 empty picture over a live wallpaper),
+        // and that one is read-only: setPixels below threw, and the home screen crashed again on every restart
+        val small = Bitmap.createScaledBitmap(b, sw, sh, true).let { if (it.isMutable) it else it.copy(Bitmap.Config.ARGB_8888, true) }
         val px = IntArray(sw * sh).also { small.getPixels(it, 0, sw, 0, 0, sw, sh) }
         // same strength as RenderEffect/BlurEffect(radiusPx): σ = 0.57735·r + 0.5 (Skia). 3 box passes of half-width k
         // have σ = √(k(k+1)) → solve for k at the downscaled size

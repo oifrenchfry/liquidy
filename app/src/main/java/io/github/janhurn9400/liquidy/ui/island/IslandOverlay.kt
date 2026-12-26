@@ -124,12 +124,14 @@ object IslandOverlay {
             if (due.compareAndSet(false, true)) main.post { due.set(false); Snapshot.sendApplyNotifications() }
         }
         SystemNotices.start(s)
-        sc.launch { snapshotFlow { screenTick; listOf(wanted(), activities().size, messageShown, wideGap) }.collect { sync() } }
+        sc.launch { snapshotFlow { screenTick; listOf(wanted(), activities().size, messageShown, wideGap, byChip()) }.collect { sync() } }
         // an incoming call opens on its own
         sc.launch {
             snapshotFlow { LiveActivities.all.filter { it.ringing }.map { it.key } }.collect { keys ->
+                if (expandedKey in rang && expandedKey !in keys) expandedKey = null // answered or over
                 rang.retainAll(keys.toSet())
-                keys.firstOrNull { rang.add(it) }?.let { alert(it) }
+                // the call banner stays for as long as it rings
+                keys.firstOrNull { rang.add(it) }?.let { alert(it, Float.POSITIVE_INFINITY) }
             }
         }
         // and so does a countdown that has just been started, for a moment (the original's "Start Timer")
@@ -152,7 +154,14 @@ object IslandOverlay {
 
     /** What may stand in the island right now: not the app in front, it shows that itself. */
     private fun running() = LiveActivities.onIsland.filter { StatusOverlay.atHome || it.pkg != StatusOverlay.frontApp }
-    private fun activities() = running().filter { it.key !in away }
+    /** How far swipes across the island have moved on through the activities (iPhone User Guide, "Dynamic Island"). */
+    private var turn by mutableStateOf(0)
+    private fun activities(): List<LiveActivities.Activity> {
+        val list = running().filter { it.key !in away }
+        if (list.size < 2) return list
+        val first = Math.floorMod(turn, list.size)
+        return list.drop(first) + list.take(first)
+    }
 
     private fun wanted() = enabled && StatusOverlay.phone && !StatusOverlay.screenLocked && !StatusOverlay.shadeOpen && !covered &&
         (running().isNotEmpty() || SystemNotices.current != null)
@@ -163,7 +172,7 @@ object IslandOverlay {
     private fun alert(key: String, stays: Float = Motion.islandAlert.value) {
         away = away - key; expandedKey = key
         alertJob?.cancel()
-        alertJob = scope?.launch { delay(stays.toLong()); if (expandedKey == key) expandedKey = null }
+        alertJob = if (stays.isInfinite()) null else scope?.launch { delay(stays.toLong()); if (expandedKey == key) expandedKey = null }
     }
 
     // ── window ───────────────────────────────────────────────────────────────
@@ -176,10 +185,15 @@ object IslandOverlay {
     internal fun middle(cameraPt: Float?, wide: Boolean): Float =
         if (wide) L.idle.value else max(L.FIT_MIN, (cameraPt ?: 0f) + 2 * L.FIT_MARGIN).coerceAtMost(L.idle.value)
 
-    private fun middlePx(wm: WindowManager, d: Float) = middle(camera(wm, d)?.let { it.width() / d }, wideGap) * d
+    /** Over an app Android shows its own chip for a timer or a call beside the clock: the pill stays clear of it. */
+    private fun byChip(kind: LiveActivities.Kind? = running().firstOrNull()?.kind) =
+        StatusOverlay.overApp && (kind == LiveActivities.Kind.Timer || kind == LiveActivities.Kind.Call)
+
+    private fun middlePx(wm: WindowManager, d: Float, chip: Boolean = byChip()) =
+        middle(camera(wm, d)?.let { it.width() / d }, wideGap && !chip) * d
 
     private fun reach(wm: WindowManager, d: Float, count: Int): Float {
-        val half = if (messageShown || SystemNotices.current != null) L.noticeSide.value else L.side.value
+        val half = if (messageShown || SystemNotices.current != null) L.noticeSide.value else if (byChip()) L.sideByChip.value else L.side.value
         return middlePx(wm, d) / 2 + max(half, if (count > 1) L.gap.value + L.height.value else 0f) * d
     }
 
@@ -276,6 +290,7 @@ object IslandOverlay {
     private fun Island(d: Float, top: Float, screenW: Float) {
         val list = activities()
         val open = remember { Animatable(0f) }      // 0 compact … 1 expanded
+        val tall = remember { Animatable(0f) }      // the same for the height, which has its own spring on the way out
         val show = remember { Animatable(0f) }      // 0 empty pill … 1 with its two halves
         val exist = remember { Animatable(0f) }     // the pill itself
         val split = remember { Animatable(0f) }     // second activity detached
@@ -289,9 +304,11 @@ object IslandOverlay {
         val notice = SystemNotices.current
         val said = remember { mutableStateOf<SystemNotices.Notice?>(null) }
         if (notice != null) said.value = notice
-        val middle = if (host != null) middlePx(host!!.getSystemService(WindowManager::class.java), d) / d else L.idle.value
         list.firstOrNull()?.let { main.value = it }
         list.getOrNull(1)?.let { second.value = it }
+        val chip = byChip(main.value?.kind)
+        val compactSide = if (chip) L.sideByChip.value else L.side.value
+        val middle = if (host != null) middlePx(host!!.getSystemService(WindowManager::class.java), d, chip) / d else L.idle.value
         LiveActivities.all.firstOrNull { it.key == expandedKey }?.let { big.value = it }
         LaunchedEffect(leaving) {
             exist.animateTo(if (leaving) 0f else 1f, Motion.islandShow.spec())
@@ -307,15 +324,21 @@ object IslandOverlay {
             if (notice == null) messageShown = false
         }
         LaunchedEffect(expandedKey != null) {
-            if (expandedKey != null) { resize(true); open.animateTo(1f, Motion.islandOpen.spec()) }
-            else { open.animateTo(0f, Motion.islandClose.spec()); if (large) resize(false) }
+            if (expandedKey != null) {
+                resize(true)
+                launch { tall.animateTo(1f, Motion.islandOpenTall.spec()) }
+                open.animateTo(1f, Motion.islandOpen.spec())
+            } else {
+                kotlinx.coroutines.coroutineScope {
+                    launch { tall.animateTo(0f, Motion.islandClose.spec()) }
+                    open.animateTo(0f, Motion.islandClose.spec())
+                }
+                if (large) resize(false)
+            }
         }
         var bigH by remember { mutableFloatStateOf(L.expandedMin.value * d) }
         val bigW = minOf(screenW - 2 * L.expandedSide.value * d, L.MAX_W * d)
         val h0 = L.height.value * d
-        // over an app Android shows its own chip for a timer or a call beside the clock: the two halves stay clear of it
-        val byChip = StatusOverlay.overApp && main.value?.kind.let { it == LiveActivities.Kind.Timer || it == LiveActivities.Kind.Call }
-        val compactSide = if (byChip) L.sideByChip.value else L.side.value
         val dark = androidx.compose.foundation.isSystemInDarkTheme()
 
         /** The pill in this window's px ([w] = window width). */
@@ -325,10 +348,11 @@ object IslandOverlay {
             val left = (middle / 2 + side * show.value) * d * e
             val right = (middle / 2 + side * show.value * (1f - split.value)) * d * e
             fun mix(a: Float, b: Float) = a + (b - a) * o
-            val h = mix(h0 * e, bigH)
+            val t = tall.value
+            val h = h0 * e + (bigH - h0 * e) * t
             val k = press.value * (1f - o) + o
             val l = mix(left, bigW / 2) * k; val r = mix(right, bigW / 2) * k
-            return Rect(w / 2 - l, top + (h0 - h0 * e) / 2 * (1f - o), w / 2 + r, top + (h0 - h0 * e) / 2 * (1f - o) + h * k)
+            return Rect(w / 2 - l, top + (h0 - h0 * e) / 2 * (1f - o), w / 2 + r, top + (h0 - h0 * e) / 2 * (1f - o) + h * (press.value * (1f - t) + t))
         }
         fun circle(w: Float): Rect {
             // splits off the pill's right end
@@ -384,8 +408,20 @@ object IslandOverlay {
                             expandedKey = null
                             LiveActivities.open(this@IslandOverlay.host ?: return@awaitEachGesture, target)
                         }
-                        isOpen -> if (moved.y < -slop || inwards > 0f) expandedKey = null
-                        abs(moved.x) > abs(moved.y) -> if (inwards > 0f) away = away + list().map { it.key } else away = emptySet()
+                        isOpen -> {
+                            val ringing = LiveActivities.all.firstOrNull { it.key == expandedKey && it.ringing }
+                            if (ringing == null) { if (moved.y < -slop || inwards > 0f) expandedKey = null }
+                            // swiping up on the call banner declines (iPhone User Guide, "Answer or decline incoming calls")
+                            else if (up && -moved.y > Motion.islandDecline.value * d && -moved.y > abs(moved.x)) {
+                                ringing.actions.firstOrNull { it.ends }?.let { a -> this@IslandOverlay.host?.let { LiveActivities.perform(it, a) } }
+                                expandedKey = null
+                            }
+                        }
+                        abs(moved.x) > abs(moved.y) -> when {
+                            away.isNotEmpty() && inwards <= 0f -> away = emptySet()
+                            list().size > 1 -> turn += if (moved.x < 0f) 1 else -1
+                            inwards > 0f -> away = away + list().map { it.key }
+                        }
                     }
                 }
             }

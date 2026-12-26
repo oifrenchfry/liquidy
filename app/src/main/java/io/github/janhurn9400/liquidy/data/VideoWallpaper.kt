@@ -47,17 +47,26 @@ object VideoWallpaper {
 
     fun component(context: Context) = ComponentName(context, VideoWallpaperService::class.java)
 
-    /** Copies the chosen video into app storage; false (the previous one stays) if it can't be read as a video. */
+    private const val ONCE = ".once.video"
+
+    /** A Live Photo or motion photo: plays once after each wake, then rests on its last picture. */
+    internal fun playsOnce(file: File) = file.name.endsWith(ONCE)
+
+    /**
+     * Copies what was chosen (video, Live Photo video, motion photo or GIF, see [WallpaperImport]) into app storage;
+     * false (the previous one stays) if nothing in it can be played.
+     */
     suspend fun keep(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
         val dir = File(context.filesDir, DIR).apply { mkdirs() }
         val tmp = File(dir, "incoming")
-        val ok = runCatching {
+        val found = runCatching {
             context.contentResolver.openInputStream(uri)!!.use { input -> tmp.outputStream().use { input.copyTo(it) } }
-            frame(tmp)?.also { it.recycle() } != null
-        }.getOrDefault(false)
-        if (!ok) { tmp.delete(); return@withContext false }
-        val file = File(dir, "${System.currentTimeMillis()}.video")
-        if (!tmp.renameTo(file)) { tmp.delete(); return@withContext false }
+            WallpaperImport.prepare(tmp)?.takeIf { r -> frame(r.video)?.also { it.recycle() } != null }
+        }.onFailure { android.util.Log.w("VideoWallpaper", "not imported", it) }.getOrNull()
+        val file = File(dir, System.currentTimeMillis().toString() + if (found?.once == true) ONCE else ".video")
+        val kept = found != null && found.video.renameTo(file)
+        dir.listFiles { f -> f.name.startsWith(tmp.name) }?.forEach { it.delete() }
+        if (!kept) return@withContext false
         dir.listFiles { f -> f != file }?.forEach { it.delete() }
         withContext(Dispatchers.Main) {
             versionState.intValue++
@@ -88,13 +97,19 @@ object VideoWallpaper {
         out.frozen().asImageBitmap()
     }
 
-    private fun frame(file: File): Bitmap? {
+    internal fun frame(file: File): Bitmap? {
         val r = MediaMetadataRetriever()
         return try {
             r.setDataSource(file.path)
             r.getFrameAtTime(0)
         } catch (e: RuntimeException) { null } finally { r.release() }
     }
+
+    /** The surface a visible video wallpaper is drawing on, with the video's size. */
+    internal class FrameSource(val surface: android.view.Surface, val width: Int, val height: Int, val playing: Boolean)
+
+    internal val frameSources = LinkedHashSet<() -> FrameSource?>()
+    internal fun frameSource(): FrameSource? = frameSources.firstNotNullOfOrNull { it() }
 
     internal fun register(reload: () -> Unit) { engines.add(reload) }
     internal fun unregister(reload: () -> Unit) { engines.remove(reload) }
@@ -110,11 +125,26 @@ class VideoWallpaperService : WallpaperService() {
     private inner class VideoEngine : Engine() {
         private var player: MediaPlayer? = null
         private var prepared = false
+        private var rested = false // a once-only video that has played since the last wake
+        private var playing: java.io.File? = null
         private var colors: WallpaperColors? = null
         private val power by lazy { getSystemService(PowerManager::class.java) }
-        private val reload: () -> Unit = { release(); open(); updateColors() }
+        private val reload: () -> Unit = { rested = false; release(); open(); updateColors() }
         private val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = update()
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == Intent.ACTION_SCREEN_OFF) rewind()
+                update()
+            }
+        }
+
+        private val source: () -> VideoWallpaper.FrameSource? = source@{
+            val p = player ?: return@source null
+            val surface = surfaceHolder?.surface?.takeIf { it.isValid } ?: return@source null
+            if (!prepared || !isVisible || isPreview) return@source null
+            runCatching {
+                if (p.videoWidth <= 0 || p.videoHeight <= 0) null
+                else VideoWallpaper.FrameSource(surface, p.videoWidth, p.videoHeight, p.isPlaying)
+            }.getOrNull()
         }
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
@@ -124,14 +154,20 @@ class VideoWallpaperService : WallpaperService() {
                 addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON)
             })
             VideoWallpaper.register(reload)
+            VideoWallpaper.frameSources.add(source)
             updateColors()
         }
 
         override fun onSurfaceCreated(holder: SurfaceHolder) { super.onSurfaceCreated(holder); open() }
+        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            super.onSurfaceChanged(holder, format, width, height)
+            if (player == null) VideoWallpaper.file(this@VideoWallpaperService)?.takeIf(::givenUp)?.let(::drawStill)
+        }
         override fun onSurfaceDestroyed(holder: SurfaceHolder) { release(); super.onSurfaceDestroyed(holder) }
         override fun onVisibilityChanged(visible: Boolean) = update()
         override fun onDestroy() {
             VideoWallpaper.unregister(reload)
+            VideoWallpaper.frameSources.remove(source)
             runCatching { unregisterReceiver(receiver) }
             release()
             super.onDestroy()
@@ -157,29 +193,77 @@ class VideoWallpaperService : WallpaperService() {
         private fun open() {
             val surface = surfaceHolder?.surface?.takeIf { it.isValid } ?: return
             val file = VideoWallpaper.file(this@VideoWallpaperService) ?: return
+            if (givenUp(file)) { drawStill(file); return }
             val p = MediaPlayer()
             runCatching {
                 p.setDataSource(file.path)
                 p.setSurface(surface)
                 p.setVolume(0f, 0f)
-                p.isLooping = true
-                p.setOnPreparedListener {
-                    prepared = true
-                    it.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
-                    it.seekTo(0L, MediaPlayer.SEEK_CLOSEST) // a picture even when it starts paused
-                    update()
+                val once = VideoWallpaper.playsOnce(file) && !isPreview
+                p.isLooping = !once
+                if (once) p.setOnCompletionListener {
+                    rested = true
+                    failures.edit().remove(file.name).apply()
                 }
-                p.setOnErrorListener { _, what, extra -> android.util.Log.w("VideoWallpaper", "playback error $what/$extra"); release(); true }
-                p.prepareAsync()
+                p.setOnPreparedListener {
+                    runCatching {
+                        prepared = true
+                        it.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
+                        // a picture even when it starts paused; one that has played already comes back at its end
+                        it.seekTo(if (once && rested) it.duration.toLong() else 0L, MediaPlayer.SEEK_CLOSEST)
+                        update()
+                    }.onFailure { e -> fail(file, e.toString()) }
+                }
+                p.setOnErrorListener { _, what, extra -> fail(file, "playback error $what/$extra"); true }
                 player = p
-            }.onFailure { android.util.Log.w("VideoWallpaper", "can't play", it); p.release() }
+                playing = file
+                p.prepareAsync()
+            }.onFailure { if (player == null) p.release(); fail(file, it.toString()) }
+        }
+
+        private val failures by lazy { getSharedPreferences("video_wallpaper", MODE_PRIVATE) }
+
+        private fun givenUp(file: java.io.File) = failures.getInt(file.name, 0) >= MAX_FAILURES
+
+        /** A video that keeps failing stays a still picture; choosing a video again starts over (new file name). */
+        private fun fail(file: java.io.File, why: String) {
+            android.util.Log.w("VideoWallpaper", "can't play: $why")
+            failures.edit().putInt(file.name, failures.getInt(file.name, 0) + 1).apply()
+            release()
+            if (givenUp(file)) drawStill(file) else open()
+        }
+
+        private fun drawStill(file: java.io.File) {
+            val holder = surfaceHolder ?: return
+            runCatching {
+                val frame = VideoWallpaper.frame(file) ?: return
+                val canvas = holder.lockCanvas() ?: return
+                try {
+                    val scale = max(canvas.width.toFloat() / frame.width, canvas.height.toFloat() / frame.height)
+                    val w = frame.width * scale; val h = frame.height * scale
+                    canvas.drawBitmap(frame, null, RectF((canvas.width - w) / 2, (canvas.height - h) / 2,
+                        (canvas.width + w) / 2, (canvas.height + h) / 2), Paint(Paint.FILTER_BITMAP_FLAG))
+                } finally { holder.unlockCanvasAndPost(canvas) }
+                frame.recycle()
+            }.onFailure { android.util.Log.w("VideoWallpaper", "no still", it) }
         }
 
         private fun update() {
             val p = player ?: return
             if (!prepared) return
-            val play = isVisible && power.isInteractive && !power.isPowerSaveMode
-            if (play && !p.isPlaying) p.start() else if (!play && p.isPlaying) p.pause()
+            val play = isVisible && power.isInteractive && !power.isPowerSaveMode && !(rested && !p.isLooping)
+            runCatching { if (play && !p.isPlaying) p.start() else if (!play && p.isPlaying) {
+                p.pause()
+                playing?.let { failures.edit().remove(it.name).apply() } // it played fine: old hiccups don't add up
+            } }
+                .onFailure { android.util.Log.w("VideoWallpaper", "start/pause", it) }
+        }
+
+        /** The display went off: a once-only video is ready to play again at the next wake. */
+        private fun rewind() {
+            if (!rested) return
+            rested = false
+            runCatching { player?.seekTo(0L, MediaPlayer.SEEK_CLOSEST) }
         }
 
         private fun release() {
@@ -189,5 +273,8 @@ class VideoWallpaperService : WallpaperService() {
         }
     }
 
-    private companion object { const val COLOR_SAMPLE_PX = 128 }
+    private companion object {
+        const val COLOR_SAMPLE_PX = 128
+        const val MAX_FAILURES = 3
+    }
 }

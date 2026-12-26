@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What Android may put into the cloud backup: the layout, the look and what the user wrote into Liquidy, and only when
      the backup is encrypted with the screen lock. Everything not named stays on the phone: locked and hidden apps,
-     excluded and muted apps, usage history, saved places, caches, photos, downloaded plugins.
+     excluded and muted apps, usage history, recently played tracks, saved places, caches, photos, downloaded plugins.
      A cable or Wi-Fi transfer to a new phone is not limited (no <device-transfer> section), so locks move with it. -->
 <data-extraction-rules>
     <cloud-backup disableIfNoEncryptionCapabilities="true">

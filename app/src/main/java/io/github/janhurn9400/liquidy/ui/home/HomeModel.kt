@@ -61,6 +61,8 @@ class DragState(
     var hover by mutableStateOf<DropTarget?>(initialHover)
     /** Item whose centre is being held over → dropping creates/fills a folder (M-MERGE). */
     var mergeTarget by mutableStateOf<String?>(null)
+    /** Held out of the App Library: it goes to the Home Screen even if it is let go without being moved. */
+    var landsAnyway = false
     val lift = Animatable(1f)
 }
 
@@ -134,6 +136,7 @@ sealed interface MenuGlyph {
     data object Settings : MenuGlyph
     data object ChangeIcon : MenuGlyph
     data object Lock : MenuGlyph
+    data object Rename : MenuGlyph
     data class Bitmap(val image: androidx.compose.ui.graphics.ImageBitmap?) : MenuGlyph
 }
 
@@ -389,6 +392,9 @@ class HomeModel(
 
     /** Set by MainActivity: remove an Android widget (AppWidgetHost.deleteAppWidgetId). */
     var onAndroidWidgetRemoved: (Int) -> Unit = {}
+    /** Android widgets whose own settings screen can be opened again ("Edit Widget"). */
+    var canReconfigureAndroidWidget: (Int) -> Boolean = { false }
+    var reconfigureAndroidWidget: (Int) -> Unit = {}
 
     /** Set by MainActivity: does the Android widget's provider allow the extra-large size? */
     var androidWidgetOffersXl: (Int) -> Boolean = { false }
@@ -1258,6 +1264,8 @@ class HomeModel(
 
     fun exitEdit() {
         if (!editing) return
+        // The Home button leaves edit mode with the menu still up, or about to appear
+        if (editMenuOpen || editMenuJob?.isActive == true) closeEditMenu()
         drag = null
         editing = false
         undoAsked = false
@@ -1418,7 +1426,12 @@ class HomeModel(
         d.mergeTarget?.let { target -> hidden = hidden - appKeyOf(d.key); mergeInto(d.key, target); drag = null; pruneEmptyPages(); save(); return }
         val result = computeDisplay()
         // dropped nowhere (e.g. dragged from the App Library but never over a page) → stays where it was
-        if (result.pages.none { d.key in it } && d.key !in result.dock) { drag = null; pruneEmptyPages(); return }
+        if (result.pages.none { d.key in it } && d.key !in result.dock) {
+            drag = null
+            if (d.landsAnyway) addToLastPage(d.key)
+            pruneEmptyPages()
+            return
+        }
         badgeOwn[d.key] = Animatable(0f)
         hidden = hidden - appKeyOf(d.key) // brought back from the App Library to the home screen
         val screenTopLeft = d.pointer - d.grabOffset
@@ -1564,13 +1577,16 @@ class HomeModel(
     /** Duo: menu is flowing back into the brush right now (different droplet shape than when opening). */
     var editMenuClosing by mutableStateOf(false)
 
+    /** The Duo menu flows out in stages; closing has to stop them, or the menu comes back. */
+    private var editMenuJob: Job? = null
+
     fun openEditMenu(duo: Boolean = false) {
         if (!duo) {
             editMenuOpen = true
-            scope.launch { editMenu.animateTo(1f, Motion.ctxMenu.spec()) }
+            editMenuJob = scope.launch { editMenu.animateTo(1f, Motion.ctxMenu.spec()) }
             return
         }
-        scope.launch {
+        editMenuJob = scope.launch {
             // Droplet lies congruently on the button immediately (button itself hidden) → it lights up and flows off
             editMenu.snapTo(0f)
             editMenuOpen = true
@@ -1583,7 +1599,9 @@ class HomeModel(
     }
 
     fun closeEditMenu() {
-        scope.launch {
+        editMenuJob?.cancel()
+        editMenuJob = scope.launch {
+            launch { editBrushFlash.animateTo(0f, androidx.compose.animation.core.tween(BRUSH_FLASH_OUT_MS)) }
             // Duo: droplet withdraws into the brush (same path backwards, a bit faster)
             if (io.github.janhurn9400.liquidy.data.FoldableStyle.duoStyle) {
                 // [MEASURED video 4] closing ≈ 0.22 s into the button: shrinks quickly at first, then drawn in slowly
@@ -1679,6 +1697,7 @@ class HomeModel(
      * back gesture as well —, the icons stay blurred for the return (they sharpen on appearing).
      */
     fun onHomeHidden() {
+        io.github.janhurn9400.liquidy.data.AppSwitcher.close() // no pictures of other apps are kept
         if (openCategory?.category?.isHidden == true) closeCategoryNow() // the Hidden folder never stays open unattended
         scope.launch { launchBlur.snapTo(0f) }
         if (launchedApp) holdReturnBlur()
@@ -1836,21 +1855,28 @@ class HomeModel(
             val app = apps[key]
             // Folder: no "Remove App"/app info (would open a delete dialog without an app)
             if (app != null) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.remove_app_menu), MenuGlyph.Remove, destructive = true) { pendingRemoval = key })
-            // pick this app's icon from an installed icon pack
-            if (app != null && hasIconPack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.change_icon), MenuGlyph.ChangeIcon) { iconPickerFor = key })
+            // iOS 27 (RESEARCH "Icon menu"): Remove App, Require unlock, Edit Home Screen, then the app's own entries
+            if (app != null) add(lockItem(app))
             val isStack = widgets[key]?.type == STACK
             // Stack (recording 10-08 10:21, frame 262): Edit Stack · Edit Home Screen · Remove Stack (red, bottom)
             // Order like the other system entries: the outermost (red) first, ContextMenu flips depending on position
             if (isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.remove_stack), MenuGlyph.Remove, destructive = true) { removeWidget(key) })
             if (isWidget(key) && !isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.remove_widget), MenuGlyph.Remove, destructive = true) { removeWidget(key) })
             add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.edit_home_screen), MenuGlyph.EditHome) { enterEdit() })
+            // iOS 27 user guide: hold a folder → Rename; hold a widget → Edit Widget
+            if (app == null && key in folders) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.rename_folder), MenuGlyph.Rename) {
+                startFolderRename(key, iconTopLeft, iconScale)
+            })
+            val spec = widgets[key]
+            if (spec != null && widgetRect != null && !isStack && (io.github.janhurn9400.liquidy.ui.widgets.hasWidgetConfig(spec) ||
+                    spec.type == "android" && canReconfigureAndroidWidget(spec.appWidgetId))) {
+                add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.edit_widget), MenuGlyph.Info) {
+                    if (spec.type == "android") reconfigureAndroidWidget(spec.appWidgetId) else openWidgetConfig(key, widgetRect)
+                })
+            }
             if (isStack && showsSuggestion(key)) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.stack_keep_suggestion), MenuGlyph.Stack) { keepSuggestion(key) })
             if (isStack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.edit_stack), MenuGlyph.Stack) { openStackEditor(key) })
             if (app != null) {
-                add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.app_info), MenuGlyph.Info) {
-                    repository.showAppInfo(app, android.graphics.Rect())
-                })
-                add(lockItem(app))
                 // native app shortcuts (Android), in iOS style — preloaded; if they're still missing, the menu opens without them
                 val pre = shortcutPrefetch?.takeIf { it.first == key }?.second
                 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -1858,6 +1884,12 @@ class HomeModel(
                 list.forEach { sc ->
                     add(MenuItem(sc.label, MenuGlyph.Bitmap(sc.glyph)) { startShortcut(app, sc) })
                 }
+                // Android's extras, after everything the original has
+                add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.app_info), MenuGlyph.Info) {
+                    repository.showAppInfo(app, android.graphics.Rect())
+                })
+                // pick this app's icon from an installed icon pack
+                if (hasIconPack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.change_icon), MenuGlyph.ChangeIcon) { iconPickerFor = key })
             }
         }
         shortcutPrefetch = null
@@ -1946,6 +1978,41 @@ class HomeModel(
         openFolder = f
         folderDrag = null
         scope.launch { f.progress.animateTo(1f, Motion.folder.spec()) }
+    }
+
+    /** "Rename" in a folder's menu: the folder opens in edit mode with its name field active. */
+    private fun startFolderRename(id: String, iconTopLeft: Offset, iconScale: Float) {
+        contextMenu = null // the lifted folder would otherwise shrink back over the opening panel
+        enterEdit()
+        openFolder(id, iconTopLeft, iconScale)
+        folderRenameTap = null // cursor at the end of the name
+        folderRenaming = true
+    }
+
+    // ── Reset Home Screen Layout (iOS 27 user guide) ─────────────────────────
+    var resetAsk by mutableStateOf(false)
+
+    /** Folders, widgets and extra pages go; every app comes back, preinstalled ones first, then the rest, each A–Z. */
+    fun resetHomeScreen() {
+        widgets.values.flatMap { if (it.type == STACK) it.stack else listOf(it) }
+            .filter { it.type == "android" }.forEach { onAndroidWidgetRemoved(it.appWidgetId) }
+        val all = apps.values.toList() // A–Z
+        val dockApps = repository.defaultDock(all)
+        val (preinstalled, downloaded) = all.filter { it !in dockApps }.partition(repository::isSystemApp)
+        closeFolder()
+        pages = (preinstalled + downloaded).map { it.key }.chunked(PER_PAGE).ifEmpty { listOf(emptyList()) }
+        dock = dockApps.map { it.key }
+        folders = emptyMap()
+        hidden = emptySet()
+        hiddenPages = emptyList()
+        focus = null
+        widgets = emptyMap()
+        today = defaultToday()
+        anims.clear()
+        stackPos.clear()
+        history.clear()
+        lastAdded = null
+        save()
     }
 
     /** Folders inside folders (Tweaks): the panel stays, its content changes to the inner folder. */
@@ -2372,6 +2439,17 @@ class HomeModel(
         recents = (listOf(key) + recents.filter { it != key }).take(RECENTS_MAX)
         store.saveRecents(recents)
         suggester.record(key)
+    }
+
+    /** [key] onto the last page (a new one if that is full), saved. */
+    private fun addToLastPage(key: String) {
+        val p = pages.toMutableList()
+        val added = p.lastOrNull()?.let { GridPlacement.addFree(it, key, ::sizeOf) }
+        if (added != null && GridPlacement.fits(added, ::sizeOf)) p[p.lastIndex] = added else p += listOf(key)
+        pages = p
+        hidden = hidden - appKeyOf(key)
+        badgeOwn.remove(key)
+        save()
     }
 
     // ── Removing ─────────────────────────────────────────────────────────────

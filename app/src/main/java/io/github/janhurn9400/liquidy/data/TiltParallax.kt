@@ -11,7 +11,8 @@ import android.hardware.SensorManager
  * any angle becomes the middle again. Listens only between [start] and [stop].
  */
 class TiltParallax(private val context: Context, private val onTilt: (Float, Float) -> Unit) : SensorEventListener {
-    private val tilt = Tilt()
+    private var tilt = Tilt()
+    private var lastRotation = -1
 
     fun start() {
         // "Remove animations" also stops this
@@ -27,7 +28,12 @@ class TiltParallax(private val context: Context, private val onTilt: (Float, Flo
     }
 
     override fun onSensorChanged(e: SensorEvent) {
-        val (x, y) = tilt.update(e.values[0], e.values[1])
+        // the sensor's axes are the device's, not the screen's: turn them with the display (tablet, unfolded foldable)
+        val rotation = context.getSystemService(android.hardware.display.DisplayManager::class.java)
+            ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.rotation ?: android.view.Surface.ROTATION_0
+        if (rotation != lastRotation) { tilt = Tilt(); lastRotation = rotation }
+        val (gx, gy) = toScreen(e.values[0], e.values[1], rotation)
+        val (x, y) = tilt.update(gx, gy)
         onTilt(x, y)
     }
 
@@ -49,9 +55,17 @@ class TiltParallax(private val context: Context, private val onTilt: (Float, Flo
         }
     }
 
-    private companion object {
-        const val FULL = 2.5f     // ≈ 15° off rest is the full shift [ESTIMATED]
-        const val FOLLOW = 0.01f  // the rest position catches up over ≈ 2 s [ESTIMATED]
-        const val SMOOTH = 0.2f
+    companion object {
+        /** Device axes to screen axes for a display turned by [rotation] (Surface.ROTATION_*). */
+        fun toScreen(gx: Float, gy: Float, rotation: Int): Pair<Float, Float> = when (rotation) {
+            android.view.Surface.ROTATION_90 -> -gy to gx
+            android.view.Surface.ROTATION_180 -> -gx to -gy
+            android.view.Surface.ROTATION_270 -> gy to -gx
+            else -> gx to gy
+        }
+
+        private const val FULL = 2.5f     // ≈ 15° off rest is the full shift [ESTIMATED]
+        private const val FOLLOW = 0.01f  // the rest position catches up over ≈ 2 s [ESTIMATED]
+        private const val SMOOTH = 0.2f
     }
 }

@@ -1,5 +1,8 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -150,8 +153,8 @@ fun RemoveAppAlert(
     onRemoveFromHome: () -> Unit,
     onCancel: () -> Unit,
 ) = StackedAlert(stringResource(R.string.remove_title, appName), stringResource(R.string.remove_message), onCancel) {
-    if (canDelete) AlertButton(stringResource(R.string.delete_app), DesignTokens.destructive, false, onDelete)
     AlertButton(stringResource(R.string.remove_from_home), DesignTokens.alertText, false, onRemoveFromHome)
+    if (canDelete) AlertButton(stringResource(R.string.delete_app), DesignTokens.destructive, false, onDelete)
 }
 
 /** "Require Unlock" from an app's menu: lock it, or lock and hide it. */
@@ -216,16 +219,18 @@ private fun StackedAlert(title: String, message: String?, onCancel: () -> Unit, 
                 BasicText(
                     title,
                     // a title on its own is plain and sits lower, like on the shake alert
-                    modifier = if (message == null) Modifier.padding(top = ALERT_LONE_TITLE_TOP.dp) else Modifier,
+                    modifier = if (message == null) Modifier.padding(top = ALERT_LONE_TITLE_TOP.dp)
+                        else Modifier.fillMaxWidth().padding(start = ALERT_TEXT_INSET.dp, end = ALERT_TEXT_INSET.dp, top = ALERT_TITLE_TOP.dp),
                     style = TextStyle(fontFamily = Inter, fontWeight = if (message == null) FontWeight.Normal else FontWeight.SemiBold, fontSize = DesignTokens.alertTitleSize.value.sp,
-                        color = DesignTokens.alertText, textAlign = TextAlign.Center),
+                        color = DesignTokens.alertText, textAlign = if (message == null) TextAlign.Center else TextAlign.Start),
                 )
                 if (message != null) BasicText(
                     message,
+                    Modifier.fillMaxWidth().padding(horizontal = ALERT_TEXT_INSET.dp),
                     style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.alertBodySize.value.sp,
-                        color = DesignTokens.alertSecondaryText, textAlign = TextAlign.Center),
+                        color = DesignTokens.alertSecondaryText),
                 )
-                Spacer(Modifier.height(DesignTokens.alertButtonGap.dp))
+                Spacer(Modifier.height(if (message == null) DesignTokens.alertButtonGap.dp else 0.dp))
                 buttons()
                 AlertButton(stringResource(R.string.cancel), DesignTokens.alertText, message != null, onCancel)
             }
@@ -235,6 +240,9 @@ private fun StackedAlert(title: String, message: String?, onCancel: () -> Unit, 
 
 private const val ALERT_START_SCALE_DELTA = 0.1f // [ESTIMATED]
 private const val ALERT_LONE_TITLE_TOP = 8f
+// [MEASURED] title and message sit 23 pt in from the dialog's edge, the title's centre 30 pt below its top (RESEARCH "Delete dialog")
+private const val ALERT_TEXT_INSET = 9f
+private const val ALERT_TITLE_TOP = 6f
 
 /** iOS confirmation with two capsules side by side (Cancel | Remove, red) — recording 10-08 10:21, frame 2010. */
 @Composable
@@ -258,13 +266,24 @@ fun TwoButtonAlert(title: String, message: String?, confirm: String, cancel: Str
         ) {
             Column(Modifier.padding(DesignTokens.alertPadding.dp), verticalArrangement = Arrangement.spacedBy(DesignTokens.alertButtonGap.dp)) {
                 // a title on its own is plain, centred and sits lower, like on the shake alert
-                BasicText(title, if (message == null) Modifier.fillMaxWidth().padding(top = ALERT_LONE_TITLE_TOP.dp) else Modifier,
+                BasicText(title, if (message == null) Modifier.fillMaxWidth().padding(top = ALERT_LONE_TITLE_TOP.dp)
+                    else Modifier.padding(start = ALERT_TEXT_INSET.dp, end = ALERT_TEXT_INSET.dp, top = ALERT_TITLE_TOP.dp),
                     style = TextStyle(fontFamily = Inter, fontWeight = if (message == null) FontWeight.Normal else FontWeight.SemiBold,
                         fontSize = DesignTokens.alertTitleSize.value.sp, color = DesignTokens.alertText,
                         textAlign = if (message == null) TextAlign.Center else TextAlign.Start))
-                if (message != null) BasicText(message, style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.alertBodySize.value.sp, color = DesignTokens.alertSecondaryText))
+                if (message != null) BasicText(message, Modifier.padding(horizontal = ALERT_TEXT_INSET.dp), style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.alertBodySize.value.sp, color = DesignTokens.alertSecondaryText))
                 Spacer(Modifier.height(DesignTokens.alertButtonGap.dp))
-                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.alertButtonGap.dp)) {
+                // like the original: side by side, unless a label doesn't fit into half the width — then stacked, Cancel below
+                val measurer = rememberTextMeasurer()
+                val labelStyle = TextStyle(fontFamily = Inter, fontSize = DesignTokens.alertTitleSize.value.sp)
+                val half = with(LocalDensity.current) {
+                    ((DesignTokens.alertWidth.value - 2 * DesignTokens.alertPadding.value - DesignTokens.alertButtonGap.value) / 2 -
+                        2 * ALERT_BUTTON_PAD).dp.toPx()
+                }
+                if (listOf(cancel, confirm).any { measurer.measure(it, labelStyle, maxLines = 1).size.width > half }) {
+                    AlertButton(confirm, confirmColor, false, onConfirm)
+                    AlertButton(cancel, DesignTokens.alertText, false, onCancel)
+                } else androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.alertButtonGap.dp)) {
                     Box(Modifier.weight(1f)) { AlertButton(cancel, DesignTokens.alertText, false, onCancel) }
                     Box(Modifier.weight(1f)) { AlertButton(confirm, confirmColor, false, onConfirm) }
                 }
@@ -278,18 +297,21 @@ private fun AlertButton(text: String, color: Color, bold: Boolean, onClick: () -
     Box(
         Modifier
             .fillMaxWidth()
-            .height(DesignTokens.alertButtonHeight.dp)
+            .heightIn(min = DesignTokens.alertButtonHeight.dp) // a long label wraps at large font sizes
             .background(DesignTokens.alertButtonFill, RoundedCornerShape(50))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = ALERT_BUTTON_PAD.dp),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
             text,
             style = TextStyle(fontFamily = Inter, fontSize = DesignTokens.alertTitleSize.value.sp, color = color,
-                fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal),
+                fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center),
         )
     }
 }
+
+private const val ALERT_BUTTON_PAD = 8f // pt, label to capsule edge
 
 // Duo edit buttons [MEASURED video 4, 1 s]: checkmark ≈ 17 × 13 pt, stroke ≈ 1.5 pt, white
 private const val POP_FROM = 0.6f // [MEASURED] first visible frame ≈ 60 % size, pale
