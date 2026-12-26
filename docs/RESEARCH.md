@@ -331,6 +331,16 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
   whenever System UI reports the shade while a panel is open.
 - No zones on the lock screen, in apps switched off, below 600 dp screen height (landscape), or while an app hides the status bar.
 
+## Keeping Android's shade out of the pull (2026-12-26, from AOSP source, not yet tried on a phone)
+- Without root / Shizuku `statusbar-expansion` can't be disabled. The takeover comes from
+  `DisplayPolicy.requestTransientBars`: on a swipe from the top edge, when the window controlling the bars does not use
+  `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`, it calls `transferTouch()` on the status bar (android16-release and main).
+- The controlling window is the focused one. So the pull zones take focus while a finger is on them, and our panels
+  and the search page take it only after asking for transient bars (`StatusOverlay.keepShadeAway` / `holdFocus`).
+  Without that, a swipe from the top of an open Control Center or Notification Center also pulled the shade.
+- The focus change has to reach the window manager before the finger passes Android's swipe distance; the earlier
+  fallback (dismiss the shade) stays for when it doesn't. A pull on the Dynamic Island itself is not covered.
+
 ## Half-built features finished (2026-12-23)
 | ID | Value | Status |
 |---|---|---|
