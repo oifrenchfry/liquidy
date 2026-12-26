@@ -896,8 +896,9 @@ fun HomeScreen(
                 val sc = model.searchContentScale(); scaleX = sc; scaleY = sc
             }
         }) {
-        display.pages.forEachIndexed { page, keys ->
-            if (page in visiblePages) Box(Modifier.fillMaxSize().graphicsLayer {
+        display.pages.forEachIndexed { page, keys -> key(page) {
+            KeptComposed({ page in visiblePages }) {
+            Box(Modifier.fillMaxSize().graphicsLayer {
                 // Page overview: every visible page zooms with ITS card (Duo: left and right at once)
                 // Always read progress → block runs every frame, even if the card is registered only one frame later
                 val prog = model.pagesOverview.value
@@ -924,7 +925,8 @@ fun HomeScreen(
                     }
                 }
             }
-        }
+            }
+        } }
 
         } // end overview fade
 
@@ -932,13 +934,13 @@ fun HomeScreen(
         // Duo: draw the App Library only AFTER the dock (below) — the dock lies behind it and blurs along
         // Stays composed while off screen (only not drawn): composing ~10 tiles with ~70 icons on every swipe into the
         // App Library cost several janky frames each time (measured on a Snapdragon 780G, 10-18)
-        if (libEnabledNow() && !geo.duo) Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (libIndexNow() in visiblePages) 1f else 0f }) {
+        if (libEnabledNow() && !geo.duo) KeptComposed({ libIndexNow() in visiblePages }) {
             io.github.janhurn9400.liquidy.ui.library.LibraryPage(model, libGeo, wallpaper, density) { geo.libraryOffset(pager.delta(libIndexNow())) }
         }
         } // end glass source
 
         // ── App Library: scroll edge + glass search field (outside the source so it refracts the tiles) ──
-        if (libEnabledNow() && libraryOnScreen && !geo.duo) {
+        if (libEnabledNow() && !geo.duo) KeptComposed({ libraryOnScreen }) {
             io.github.janhurn9400.liquidy.ui.library.LibraryChrome(model, libGeo, density) { geo.libraryOffset(pager.delta(libIndexNow())) }
         }
 
@@ -1019,13 +1021,13 @@ fun HomeScreen(
         // ── Today view (left of page 0) — inside the home content: when pulling down for search it slides
         // down the same way, shrinks and blurs like the icons (recording8 5–7 s)
         val todayVisible by remember(pager) { derivedStateOf { pager.delta(-1) > -0.999f } }
-        if (todayVisible) Box(Modifier.fillMaxSize().zIndex(-1f).graphicsLayer {
+        KeptComposed({ todayVisible }, Modifier.zIndex(-1f)) { Box(Modifier.fillMaxSize().graphicsLayer {
             if (geo.duo) {
                 val b = searchBlurPx(); renderEffect = if (b > 0.5f) BlurEffect(b, b, TileMode.Decal) else null
                 translationY = model.searchProgress.value * density
                 val sc = model.searchContentScale(); scaleX = sc; scaleY = sc
             }
-        }) { TodayPage(model, geo, density, wallpaper, clockSeconds = { clock.floatValue }) { pager.delta(-1) * geo.sideStride } }
+        }) { TodayPage(model, geo, density, wallpaper, clockSeconds = { clock.floatValue }) { pager.delta(-1) * geo.sideStride } } }
         } // end home content
 
         // Folder background blur [T-FOLDER-BG]: the home screen (incl. wallpaper) is snapshotted ONCE when the folder opens
@@ -2123,6 +2125,23 @@ fun HomeScreen(
         }
     }
     } // end CompositionLocalProvider
+}
+
+/**
+ * A page that stays composed while out of view: building one mid-swipe (icons, glass, widgets) cost late frames on every
+ * swipe to it. Out of view it is not placed, so it is neither positioned nor drawn, and its glass stops following.
+ */
+@Composable
+private fun KeptComposed(visible: () -> Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val follow = io.github.janhurn9400.liquidy.glass.LocalGlassSlide.current
+    val shown by androidx.compose.runtime.rememberUpdatedState(visible)
+    val slide: () -> Unit = remember(follow) { { if (shown()) follow() } }
+    CompositionLocalProvider(io.github.janhurn9400.liquidy.glass.LocalGlassSlide provides slide) {
+        Box(modifier.fillMaxSize().layout { m, constraints ->
+            val p = m.measure(constraints)
+            layout(p.width, p.height) { if (shown()) p.place(0, 0) }
+        }) { content() }
+    }
 }
 
 /** Places an icon at its animated position (M-REFLOW in edit mode, otherwise immediately). */
