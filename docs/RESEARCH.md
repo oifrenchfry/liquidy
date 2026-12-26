@@ -1044,3 +1044,16 @@ Android limit: Liquidy can only press what the clock's notification offers. Goog
 - The five views follow the user's sketch: right edge, left edge, horizon, overhead, close-up, plus "Change Each Time". Positions and sizes (T-ASTRO) and the 1.8 s flight (M-ASTRO.zoom) are estimates; none are the original's.
 - Solar System: the five choices are composed film-style shots (AstronomyViews.shots: sunrise over Earth, Saturn's rings, Jupiter eclipse, Mars crescent, from Neptune) with backlight, rim light and sun glare. Asked for by the user; not the original's behaviour. All [ESTIMATED].
 - One camera (glass/SpaceCamera) for the wallpaper service, the glass and the stills. It runs at 60 fps only during the flight, then 20 fps as before. Off in battery saver and with animations removed (the close view is shown without flying).
+
+## Wallpaper editor: Extend, crop, emoji (video of iOS 27, 2026-12-26)
+
+Source: a filmed iOS 27 walkthrough provided by the user. [MEASURED visually] the order of screens and their text;
+[ESTIMATED] every size and time.
+
+- Extend: preview (editor chrome gone, the part to be filled blurred) with Cancel / Extend, then "Extending your
+  wallpaper. This can take a moment.", a progress bar and a cross (M-NC-EXTEND). The original generates new picture;
+  Liquidy continues the edges (Android limit), so the bar is a fixed short wait.
+- "Pinch Photo to Crop" hint under the clock (M-NC-CROPHINT). Two fingers zoom and move the photo, up to 4x.
+- Add New: Photos, Photo Shuffle, Image Playground (left out), Emoji, Color. Emoji wallpaper layouts follow the
+  original's names (small / medium / large grid, rings, spiral); spacing and grounds are guesses. The picker is a
+  fixed grid, not the emoji keyboard.

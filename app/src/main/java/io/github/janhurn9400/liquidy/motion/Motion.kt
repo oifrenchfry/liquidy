@@ -500,6 +500,10 @@ object Motion {
     val ncPair = iosSpring("M-NC-PAIR", "Wallpaper pair panel in", response = 0.41f, dampingFraction = 0.96f)
     // Featured card → new-face editor: the card zooms to full screen (18.0–18.4 s; the first frames are missing) [ESTIMATED]
     val ncNewZoom = iosSpring("M-NC-NEWZOOM", "Featured card zooms into the editor", response = 0.35f, dampingFraction = 1f)
+    // the edit view's "Pinch Photo to Crop" hint and Extend's progress bar (video of iOS 27) [ESTIMATED]
+    val ncCropHintDelay = tunable("M-NC-CROPHINT.delay", "Crop hint after", "Notification Center", 1200f, 0f, 3000f, "ms")
+    val ncCropHint = tunable("M-NC-CROPHINT", "Crop hint stays", "Notification Center", 2500f, 500f, 6000f, "ms")
+    val ncExtend = tunable("M-NC-EXTEND", "Extend progress", "Notification Center", 2500f, 500f, 10000f, "ms")
     // the editor's clock, boxes and buttons fade in after the zoom (18.58–18.7 s) [MEASURED visually]
     val ncNewChromeDelay = tunable("M-NC-NEWZOOM.chrome", "Editor chrome after the zoom", "Notification Center", 380f, 0f, 800f, "ms")
     // M-NC-LIST — the notification list pushed out of view / pulled back in [user's iPhone recording 12-01, 6 fps:

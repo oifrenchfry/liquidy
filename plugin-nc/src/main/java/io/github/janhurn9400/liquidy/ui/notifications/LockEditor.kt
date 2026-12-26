@@ -18,6 +18,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +57,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -243,7 +246,27 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
     val context = LocalContext.current
     // Cancel / Done / boxes fade in where they are (M-NC-CHROME); a new face: a sideways swipe changes the variant
     val variants = LockWallpapers.variants(LockStyle.wallpaper)
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = model.editFade.value }.pointerInput(variants) {
+    if (model.extendStage > 0) { ExtendPrompt(model); return }
+    val photo = LockStyle.wallpaper.startsWith("photo:") || LockStyle.wallpaper.startsWith(LockWallpapers.SHUFFLE)
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = model.editFade.value }.pointerInput(photo && !LockStyle.extend) {
+        if (!photo || LockStyle.extend) return@pointerInput
+        // two fingers crop the photo; one finger stays with the variants below (and the boxes)
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            do {
+                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (e.changes.count { it.pressed } >= 2) {
+                    LockStyle.cropZoom = (LockStyle.cropZoom * e.calculateZoom()).coerceIn(1f, LockWallpapers.MAX_CROP)
+                    val pan = e.calculatePan()
+                    // the photo follows the fingers (at least as far as it is cut off at this zoom)
+                    val room = (LockStyle.cropZoom - 1f).coerceAtLeast(CROP_MIN_ROOM)
+                    LockStyle.cropX = (LockStyle.cropX - pan.x / (size.width * room / 2)).coerceIn(-1f, 1f)
+                    LockStyle.cropY = (LockStyle.cropY - pan.y / (size.height * room / 2)).coerceIn(-1f, 1f)
+                    e.changes.forEach { it.consume() }
+                }
+            } while (e.changes.any { it.pressed })
+        }
+    }.pointerInput(variants) {
         // like the original (50 s): also when editing an existing face, not only a new one
         if (variants.isEmpty()) return@pointerInput
         var acc = 0f
@@ -300,14 +323,16 @@ fun EditChrome(model: NotificationCenterModel, clockBottomPt: Float, widgetsTopP
         }
         if (LockStyle.wallpaper.startsWith("photo:") || LockStyle.wallpaper.startsWith(LockWallpapers.SHUFFLE)) {
             // where the original has it (332, 710 pt on 402 × 874); above the widgets when they sit at the bottom
-            WallpaperOptions(bottomRowTop = if (LockStyle.widgetsLow) lowSlotPt else null)
+            WallpaperOptions(bottomRowTop = if (LockStyle.widgetsLow) lowSlotPt else null,
+                onExtend = { if (LockStyle.extend) LockStyle.extend = false else model.extendStage = 1 })
         }
+        if (photo && !LockStyle.extend) CropHint(clockBottomPt)
     }
 }
 
 /** The wallpaper options button of the edit view: Depth Effect and Extend for photo wallpapers. */
 @Composable
-private fun WallpaperOptions(bottomRowTop: Float?) {
+private fun WallpaperOptions(bottomRowTop: Float?, onExtend: () -> Unit) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         val bottom = if (bottomRowTop == null) OPTIONS_BOTTOM.dp
@@ -318,7 +343,7 @@ private fun WallpaperOptions(bottomRowTop: Float?) {
             whiteTint = NcLayout.panelWhite.value, blackTint = NcLayout.panelBlack.value, onWallpaper = true) {
             Column(Modifier.padding(vertical = 6.dp)) {
                 if (!LockStyle.compact) OptionRow("Depth Effect", LockStyle.depth) { LockStyle.depth = !LockStyle.depth }
-                OptionRow("Extend", LockStyle.extend) { LockStyle.extend = !LockStyle.extend }
+                OptionRow("Extend", LockStyle.extend) { open = false; onExtend() }
             }
         }
         Canvas(Modifier.align(Alignment.BottomEnd).padding(end = OPTIONS_END.dp, bottom = bottom).size(OPTIONS_D.dp)
@@ -336,6 +361,68 @@ private fun WallpaperOptions(bottomRowTop: Float?) {
         }
     }
 }
+
+/** "Pinch Photo to Crop" under the clock for a few seconds after the edit view opens (a video of iOS 27). */
+@Composable
+private fun CropHint(clockBottomPt: Float) {
+    val show = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(io.github.janhurn9400.liquidy.motion.Motion.ncCropHintDelay.value.toLong())
+        show.animateTo(1f)
+        kotlinx.coroutines.delay(io.github.janhurn9400.liquidy.motion.Motion.ncCropHint.value.toLong())
+        show.animateTo(0f)
+    }
+    Box(Modifier.fillMaxWidth().offset(y = (clockBottomPt + EDIT_BOX_PAD + 10f).dp).graphicsLayer { alpha = show.value },
+        contentAlignment = Alignment.Center) {
+        BasicText("\u261D\uFE0E  Pinch Photo to Crop", style = text(15f, FontWeight.SemiBold))
+    }
+}
+
+/**
+ * Before Extend does anything, the original shows what it will fill in, with Cancel and Extend; then "Extending your
+ * wallpaper" with a progress bar and a cross (a video of iOS 27). The original generates new picture there and takes
+ * its time; ours continues the edges and is quick, so the bar runs a fixed short while [ESTIMATED].
+ */
+@Composable
+private fun ExtendPrompt(model: NotificationCenterModel) {
+    val progress = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(model.extendStage) {
+        if (model.extendStage != 2) return@LaunchedEffect
+        progress.snapTo(0f)
+        progress.animateTo(1f, androidx.compose.animation.core.tween(io.github.janhurn9400.liquidy.motion.Motion.ncExtend.value.toInt(), easing = androidx.compose.animation.core.LinearEasing))
+        LockStyle.extend = true
+        model.extendStage = 0
+    }
+    Box(Modifier.fillMaxSize().tap { }) {
+        val bottom = Modifier.align(Alignment.BottomCenter).padding(bottom = EXTEND_BOTTOM.dp)
+        if (model.extendStage == 1) Row(bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            @Composable
+            fun pill(label: String, fill: Color, ink: Color, onTap: () -> Unit) =
+                Box(Modifier.width(EXTEND_PILL_W.dp).height(EXTEND_PILL_H.dp).clip(CircleShape).background(fill).tap(onTap),
+                    contentAlignment = Alignment.Center) { BasicText(label, style = text(17f, FontWeight.SemiBold, ink)) }
+            pill("Cancel", Color.White.copy(alpha = 0.85f), Color(0xFF1C1C1E)) { model.extendStage = 0 }
+            pill("Extend", Color(0xFF0A6CFF), Color.White) { model.extendStage = 2 }
+        } else Column(bottom.fillMaxWidth().padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            BasicText("Extending your wallpaper.\nThis can take a moment.", style = text(14f, FontWeight.Medium))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.weight(1f).height(4.dp)) {
+                    val r = CornerRadius(size.height / 2)
+                    drawRoundRect(Color.White.copy(alpha = 0.45f), cornerRadius = r)
+                    drawRoundRect(Color(0xFF0A6CFF), size = Size(size.width * progress.value, size.height), cornerRadius = r)
+                }
+                Box(Modifier.padding(start = 12.dp).size(26.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.85f))
+                    .semantics { contentDescription = "Cancel" }.tap { model.extendStage = 0 }, contentAlignment = Alignment.Center) {
+                    BasicText("✕", style = text(13f, FontWeight.Bold, Color(0xFF1C1C1E)))
+                }
+            }
+        }
+    }
+}
+
+private const val CROP_MIN_ROOM = 0.15f
+private const val EXTEND_BOTTOM = 52f
+private const val EXTEND_PILL_W = 128f
+private const val EXTEND_PILL_H = 46f
 
 @Composable
 private fun OptionRow(label: String, on: Boolean, onTap: () -> Unit) {
@@ -408,6 +495,7 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
     val a = { model.addNew.value }
     var photoPick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var shufflePick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var emojiPick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val ctx = LocalContext.current
     if (shufflePick) io.github.janhurn9400.liquidy.ui.wallpaper.PhotoPicker(onClose = { shufflePick = false }, onPickMany = { uris ->
         shufflePick = false
@@ -441,11 +529,13 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
             Spacer(Modifier.height(ADD_NEW_ROW_GAP.dp))
             // categories: a compact left-aligned row of colourful round icons (38.2 s)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("Photos", "Shuffle", "Weather", "Astronomy", "Colour", "Gradient", "Stripes").forEach { label ->
+                // the original's order: Photos, Photo Shuffle, (Image Playground, not possible here), Emoji, Color …
+                listOf("Photos", "Photo Shuffle", "Emoji", "Colour", "Weather", "Astronomy", "Gradient", "Stripes").forEach { label ->
                     Column(Modifier.widthIn(min = 56.dp).tap { // a long name ("Astronomy") widens its column instead of breaking
                         when (label) {
                             "Photos" -> photoPick = true
-                            "Shuffle" -> shufflePick = true
+                            "Photo Shuffle" -> shufflePick = true
+                            "Emoji" -> emojiPick = true
                             "Weather" -> model.startNewFace(LockWallpapers.WEATHER, 0, null)
                             "Astronomy" -> model.startNewFace(LockWallpapers.ASTRONOMY, 0, null)
                             "Colour" -> model.startNewFace("colour", 0, null)
@@ -456,7 +546,7 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
                         Box(Modifier.size(ADD_NEW_ICON.dp).clip(CircleShape).background(Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
                             Canvas(Modifier.size((ADD_NEW_ICON * 0.62f).dp)) { drawCategory(label) }
                         }
-                        BasicText(label, Modifier.padding(top = 6.dp), style = text(12f, FontWeight.Normal), maxLines = 1, softWrap = false)
+                        BasicText(label.replace("Photo ", "Photo\n"), Modifier.padding(top = 6.dp), style = text(12f, FontWeight.Normal), maxLines = 2)
                     }
                 }
             }
@@ -493,7 +583,39 @@ fun BoxWithConstraintsScope.AddNewSheet(model: NotificationCenterModel, onPick: 
             }
         }
     }
+    if (emojiPick) EmojiPicker(onClose = { emojiPick = false }) { chosen ->
+        emojiPick = false
+        model.startNewFace(LockWallpapers.emojiId(chosen), 0, null)
+    }
 }
+
+/** Up to six emoji for an Emoji wallpaper, tapped from a grid (the original uses the emoji keyboard). */
+@Composable
+private fun EmojiPicker(onClose: () -> Unit, onDone: (List<String>) -> Unit) {
+    var chosen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(listOf<String>()) }
+    Column(Modifier.fillMaxSize().background(ADD_NEW_BG).pointerInput(Unit) { detectTapGestures { } }.padding(20.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            GlassCapsule("Cancel", Modifier, onTap = onClose)
+            if (chosen.isNotEmpty()) GlassCapsule("Done", Modifier) { onDone(chosen) }
+        }
+        BasicText(if (chosen.isEmpty()) "Choose up to 6 emoji" else chosen.joinToString(" "),
+            Modifier.fillMaxWidth().padding(vertical = 22.dp), style = text(if (chosen.isEmpty()) 17f else 30f, FontWeight.SemiBold))
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            EMOJI_CHOICES.chunked(6).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    row.forEach { e ->
+                        Box(Modifier.size(48.dp).clip(CircleShape).background(if (e in chosen) Color.White.copy(alpha = 0.25f) else Color.Transparent)
+                            .tap { chosen = if (e in chosen) chosen - e else if (chosen.size < 6) chosen + e else chosen },
+                            contentAlignment = Alignment.Center) { BasicText(e, style = text(28f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val EMOJI_CHOICES = ("😀 😂 🥰 😎 🤩 🥳 😴 🤖 👻 👽 💀 🎃 ❤️ 🧡 💛 💚 💙 💜 ⭐ ✨ 🔥 🌈 ⚡ ❄️ 🌙 ☀️ 🌍 🪐 🚀 🛸 " +
+    "🐶 🐱 🦊 🐼 🐸 🐙 🦋 🐝 🌸 🌻 🌵 🍀 🍎 🍓 🍉 🍕 🍩 ☕ ⚽ 🏀 🎾 🎮 🎸 🎧").split(" ")
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCategory(kind: String) {
     val s = size.minDimension
@@ -509,7 +631,12 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCategory(kind: 
             drawCircle(Color(0xFF2C2C2E), s * 0.27f, center + Offset(s * 0.16f, -s * 0.08f))
         }
         // two photo cards, one behind the other
-        "Shuffle" -> {
+        "Emoji" -> {
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = s * 0.55f }
+            drawContext.canvas.nativeCanvas.drawText("\uD83C\uDFBE", 0f, s * 0.55f, paint)
+            drawContext.canvas.nativeCanvas.drawText("\uD83D\uDE00", s * 0.34f, s * 0.95f, paint)
+        }
+        "Photo Shuffle" -> {
             val w = size.width * 0.62f; val h = size.height * 0.62f
             drawRoundRect(Color(0xFF5AC8FA), Offset(size.width * 0.3f, size.height * 0.1f), Size(w, h), CornerRadius(w * 0.2f))
             drawRoundRect(Color(0xFFFF9F0A), Offset(size.width * 0.08f, size.height * 0.28f), Size(w, h), CornerRadius(w * 0.2f))
@@ -827,8 +954,9 @@ fun GalleryNeighbours(model: NotificationCenterModel, density: Float, screenW: F
         for (j in 0..faces.size) {
             if (j == cur) continue
             val face = faces.getOrNull(j)
-            val bmp = androidx.compose.runtime.remember(face?.wallpaper, face?.variant, face?.extend) {
-                face?.let { LockWallpapers.bitmap(context, it.wallpaper, it.variant, (screenW / PREVIEW_DIV).toInt(), (screenH / PREVIEW_DIV).toInt(), it.extend) }
+            val bmp = androidx.compose.runtime.remember(face?.wallpaper, face?.variant, face?.extend, face?.cropZoom, face?.cropX, face?.cropY) {
+                face?.let { LockWallpapers.bitmap(context, it.wallpaper, it.variant, (screenW / PREVIEW_DIV).toInt(), (screenH / PREVIEW_DIV).toInt(), it.extend,
+                    LockWallpapers.Crop(it.cropZoom, it.cropX, it.cropY)) }
             }
             // the face's own glass clock (same mask + shader + its glass setting as the real one) — plain translucent
             // digits switched visibly into the refracting glass when a page turned (user 11-30)
