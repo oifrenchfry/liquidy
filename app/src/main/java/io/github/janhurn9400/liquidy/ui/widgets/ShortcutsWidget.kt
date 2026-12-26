@@ -78,36 +78,41 @@ internal fun isBlank(icon: android.graphics.Bitmap): Boolean {
 }
 
 /**
- * The tiles carry plain white symbols. A picture (ARGB pixels, [w] wide) is turned into one: a grey symbol on nothing is
- * painted white, a symbol on a disc or plate of its own (black, white or grey) loses the plate, and the symbol is cut to
- * size. [symbol] says the picture is an icon's symbol layer, which is painted white whatever its colour. null for a
- * picture that stays as it is.
+ * The tiles carry plain white symbols. A picture (ARGB pixels, [w] wide) is turned into one: a symbol on nothing is
+ * painted white, a symbol on a disc or plate of one colour loses the plate, and the symbol is cut to size. [symbol] says
+ * the picture is an icon's symbol layer, which is painted white whatever its colour. null for a picture that stays as it
+ * is (a photo, a logo of several colours).
  */
 internal fun whiteGlyph(pixels: IntArray, w: Int, symbol: Boolean = false): Pair<IntArray, Int>? {
     val h = pixels.size / w
-    val tones = IntArray(256)
-    var seen = 0; var coloured = 0; var solid = 1
-    for (p in pixels) {
-        solid = maxOf(solid, p ushr 24)
-        if (p ushr 24 < 40) continue
-        val r = p shr 16 and 255; val g = p shr 8 and 255; val b = p and 255
-        seen++
-        // nearly black or nearly white reads as such, whatever its hue
-        if (maxOf(r, g, b) - minOf(r, g, b) > 32 && maxOf(r, g, b) > 80 && minOf(r, g, b) < 210) coloured++ else tones[(r + g + b) / 3]++
+    val seen = pixels.indices.filter { pixels[it] ushr 24 >= 40 }
+    if (seen.isEmpty()) return null
+    fun distance(a: Int, b: Int) = maxOf(kotlin.math.abs((a shr 16 and 255) - (b shr 16 and 255)),
+        kotlin.math.abs((a shr 8 and 255) - (b shr 8 and 255)), kotlin.math.abs((a and 255) - (b and 255)))
+    fun percentile(values: List<Int>) = values.sorted()[values.size * 9 / 10]
+    // a disc or plate fills most of the square around it, wherever it sits and however far it is inset
+    val xs = seen.map { it % w }; val ys = seen.map { it / w }
+    val bw = xs.max() - xs.min() + 1; val bh = ys.max() - ys.min() + 1
+    val plated = seen.size > bw * bh * 0.7 && minOf(bw, bh) > maxOf(bw, bh) * 0.9
+    var ink: IntArray? = null
+    if (plated) {
+        val common = seen.groupingBy { pixels[it] and 0xF0F0F0 }.eachCount().maxBy { it.value }.key
+        val plate = pixels[seen.first { pixels[it] and 0xF0F0F0 == common }]
+        if (seen.count { distance(pixels[it], plate) <= 24 } < seen.size / 2) return null
+        val apart = seen.filter { distance(pixels[it], plate) > 20 }
+        if (apart.size > seen.size / 50) {
+            val full = maxOf(1, percentile(apart.map { distance(pixels[it], plate) }) * 3 / 4) // softer parts still come out solid
+            ink = IntArray(pixels.size) { val d = distance(pixels[it], plate); if (d <= 8) 0 else (pixels[it] ushr 24) * minOf(full, d) / full }
+        }
     }
-    if (seen == 0) return null
-    // a plate fills most of its square, a symbol alone does not; the plate's tone is the commonest one
-    val dense = seen > pixels.size * 0.5
-    if (coloured > seen / 50 && (dense || !symbol)) return null
-    val plate = if (dense) tones.indices.maxBy { tones[it] } else null
-    fun lum(p: Int) = ((p shr 16 and 255) + (p shr 8 and 255) + (p and 255)) / 3
-    var strongest = 1
-    if (plate != null) for (p in pixels) if (p ushr 24 >= 128) strongest = maxOf(strongest, kotlin.math.abs(lum(p) - plate))
-    val full = maxOf(1, strongest * 3 / 5) // a symbol with softer parts still comes out solid
-    val alpha = IntArray(pixels.size) {
-        val a = pixels[it] ushr 24
-        if (plate == null) a * 255 / solid else a * minOf(full, kotlin.math.abs(lum(pixels[it]) - plate)) / full
+    if (ink == null) { // the shape itself is the symbol
+        val coloured = seen.count { val p = pixels[it]; val r = p shr 16 and 255; val g = p shr 8 and 255; val b = p and 255
+            maxOf(r, g, b) - minOf(r, g, b) > 32 && maxOf(r, g, b) > 80 && minOf(r, g, b) < 210 }
+        if (!symbol && coloured > seen.size / 50) return null
+        val full = percentile(seen.map { pixels[it] ushr 24 }) // a see-through symbol comes out solid
+        ink = IntArray(pixels.size) { minOf(255, (pixels[it] ushr 24) * 255 / full) }
     }
+    val alpha: IntArray = ink
     fun white(x: Int, y: Int) = if (x in 0 until w && y in 0 until h) (alpha[y * w + x] shl 24) or 0xFFFFFF else 0x00FFFFFF
     var left = w; var top = h; var right = -1; var bottom = -1
     for (y in 0 until h) for (x in 0 until w) if (alpha[y * w + x] > 64) {
@@ -176,7 +181,7 @@ private fun loadTiles(context: Context, count: Int): List<ShortcutTile>? {
         val icon = (runCatching { launcher.getShortcutIconDrawable(s, context.resources.displayMetrics.densityDpi)?.let { d ->
                 if (isBlank(draw(px, d))) null else shortcutSymbol(d, px)
             } }.getOrNull()
-            ?: runCatching { draw(px, context.packageManager.getApplicationIcon(s.`package`)) }.getOrNull())?.asImageBitmap()
+            ?: runCatching { shortcutSymbol(context.packageManager.getApplicationIcon(s.`package`), px) }.getOrNull())?.asImageBitmap()
         ShortcutTile((s.shortLabel ?: s.longLabel ?: "").toString(), icon) {
             val start = { runCatching { launcher.startShortcut(s, null, null) }; Unit }
             io.github.janhurn9400.liquidy.data.LockScreen.unlockThen {
