@@ -88,8 +88,8 @@ object LockWallpapers {
     }
 
     /** "Featured" in Add New: Home Screen, Stripes, then the gradients. */
-    val featured: List<Featured> = listOf(Featured(DuneWallpaper.ID, 0, "Dunes"), Featured(DuneWallpaper.ID, 1, "Dunes Dark"),
-        Featured("home", 0, "Home Screen"), Featured("stripes", 0, "Stripes")) +
+    val featured: List<Featured> = // Dunes hidden until a real photo replaces the drawing (Jarrett, 2026-12-26)
+        listOf(Featured("home", 0, "Home Screen"), Featured("stripes", 0, "Stripes")) +
         gradients.mapIndexed { i, g -> Featured("gradient", i, g.first) }
 
     fun variants(id: String): List<String> = when {
