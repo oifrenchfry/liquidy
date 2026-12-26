@@ -957,8 +957,9 @@ Access When Locked switches, pinching notifications to change the layout (the gu
 ## App switcher (2026-12-24)
 - [SOURCED] It shows the open apps; you swipe right to browse, tap one to return to it, and swipe an app up to quit it (iPhone User Guide, "Switch between open apps on iPhone" and "Quit and reopen an app on iPhone").
 - [ESTIMATED] Card size, spacing, no overlap, icon and name above the card, dimmed blurred wallpaper, tap beside the cards to leave, and M-SWITCHER.
-- Android: the swipe up and pause from the bottom edge belongs to the system and cannot be taken over, so Liquidy's opens with a swipe up on the lower quarter of the Home Screen (or the "Recent apps" gesture action). Other apps' tasks and pictures need Shizuku (IActivityTaskManager as the shell user); without it Android's own switcher opens through the accessibility service.
-- Privacy: off by default; pictures are held in memory while the switcher is open and dropped when it closes or the home screen is left. Stand-in snapshots (apps that block screenshots) are not shown. Hidden apps are left out, locked apps get no picture and ask to be unlocked. This lock only covers Liquidy: Android's own switcher still shows them.
+- Android: the swipe up and pause from the bottom edge belongs to the system and cannot be taken over, so Liquidy's opens with a swipe up on the lower quarter of the Home Screen (or the "Recent apps" gesture action).
+- Android limit (2026-12-26): a launcher sees no other app's tasks or pictures. Liquidy lists the apps its accessibility service saw come to the front (usage access, if on, fills in older ones) and on Android 14+ pictures an app's window as it is left (`takeScreenshotOfWindow`). Swiping a card away only removes the card; no app can be quit. Shizuku, optional, gives the real task list, pictures and quitting.
+- Privacy: off by default; list and pictures (half size, at most 8) are held in memory only. Windows that block screenshots and locked apps get no picture, hidden apps no card. This lock only covers Liquidy: Android's own switcher still shows them.
 
 
 ## What the Lock Screen reaches, 2026-12-25

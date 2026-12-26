@@ -49,8 +49,6 @@ import androidx.compose.ui.unit.sp
 import io.github.janhurn9400.liquidy.R
 import io.github.janhurn9400.liquidy.data.AppLocks
 import io.github.janhurn9400.liquidy.data.AppSwitcher
-import io.github.janhurn9400.liquidy.data.PowerButtonService
-import io.github.janhurn9400.liquidy.data.ShizukuShell
 import io.github.janhurn9400.liquidy.design.SwitcherLayout
 import io.github.janhurn9400.liquidy.motion.Motion
 import io.github.janhurn9400.liquidy.ui.Inter
@@ -75,7 +73,7 @@ fun AppSwitcherView(model: HomeModel, wallpaper: ImageBitmap) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = SwitcherLayout.DIM)))
         val tasks = AppSwitcher.tasks
         when {
-            !ShizukuShell.ready -> NoAccess()
+            !AppSwitcher.canList(context) -> NoAccess()
             tasks == null -> Unit
             tasks.isEmpty() -> Message(stringResource(R.string.switcher_empty), Modifier.align(Alignment.Center))
             else -> {
@@ -164,8 +162,8 @@ private fun Card(model: HomeModel, task: AppSwitcher.Task, width: Dp, height: Dp
         }
         Box(Modifier.width(width).height(height).clip(RoundedCornerShape(SwitcherLayout.CORNER.dp)).background(Color(0xFF1C1C1E))
             .tapAway {
-                if (locked) { AppSwitcher.close(); AppLocks.unlock(context, label) { AppSwitcher.resume(task) } }
-                else AppSwitcher.resume(task)
+                if (locked) { AppSwitcher.close(); AppLocks.unlock(context, label) { AppSwitcher.resume(context, task) } }
+                else AppSwitcher.resume(context, task)
             }, contentAlignment = Alignment.Center) {
             val picture = AppSwitcher.pictures[task.id].takeIf { !locked }
             if (picture != null) Image(picture, label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
@@ -174,7 +172,7 @@ private fun Card(model: HomeModel, task: AppSwitcher.Task, width: Dp, height: Dp
     }
 }
 
-/** No Shizuku: say what it would be for and offer Android's own switcher instead. */
+/** Nothing tells us which apps were opened: say what the accessibility service would be for. */
 @Composable
 private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.NoAccess() {
     val context = LocalContext.current
@@ -182,13 +180,9 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.NoAccess(
         Message(stringResource(R.string.switcher_no_access), Modifier)
         Spacer(Modifier.height(20.dp))
         Choice(stringResource(R.string.switcher_allow)) {
-            if (!ShizukuShell.requestPermission()) context.packageManager.getLaunchIntentForPackage(ShizukuShell.PACKAGE)
-                ?.let { context.startActivity(it) }
+            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             AppSwitcher.close()
-        }
-        if (PowerButtonService.enabled(context)) {
-            Spacer(Modifier.height(12.dp))
-            Choice(stringResource(R.string.switcher_android)) { AppSwitcher.close(); openAndroidSwitcher() }
         }
     }
 }
@@ -203,12 +197,5 @@ private fun Choice(label: String, onTap: () -> Unit) = Box(Modifier.clip(Rounded
     BasicText(label, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White))
 }
 
-private fun openAndroidSwitcher() =
-    PowerButtonService.perform(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS)
-
-/** The gesture or action: Liquidy's switcher with Shizuku, else Android's, else the explanation. */
-fun openAppSwitcher(context: android.content.Context) {
-    ShizukuShell.refresh()
-    if (!ShizukuShell.ready && openAndroidSwitcher()) return
-    AppSwitcher.show(context)
-}
+/** The gesture or action. */
+fun openAppSwitcher(context: android.content.Context) = AppSwitcher.show(context)

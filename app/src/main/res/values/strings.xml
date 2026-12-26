@@ -374,7 +374,7 @@
     <string name="cc_power_needs_access">To open the power menu without root, turn on Liquidy\'s power button service</string>
     <string name="power_service_label">Liquidy Power Button &amp; Status Symbols</string>
     <string name="power_service_summary">Opens the power menu from the Control Center, and the Control Center and Notification Center over apps</string>
-    <string name="power_service_description">Lets the power button in Liquidy\'s Control Center open Android\'s power menu, runs the gestures you set up under Tweaks (lock screen, screenshot, recent apps), and opens the Control Center and Notification Center over other apps, in Duo style with the status symbols. The service reads no screen content: it only learns which app is in front. When a panel or the symbols appear it takes one picture of what lies behind, for the glass and to draw the symbols black or white. Nothing is stored or sent.</string>
+    <string name="power_service_description">Lets the power button in Liquidy\'s Control Center open Android\'s power menu, runs the gestures you set up under Tweaks (lock screen, screenshot, recent apps), and opens the Control Center and Notification Center over other apps, in Duo style with the status symbols. The service reads no text on your screen: it learns which app is in front. When a panel or the symbols appear it takes one picture of what lies behind, for the glass and to draw the symbols black or white. With the App Switcher on, it also takes a picture of an app as you leave it, kept in memory only. Nothing is saved or sent.</string>
     <string name="settings_sec_switches">Control Center</string>
     <string name="settings_switches">System Switches</string>
     <string name="settings_switches_why">Wi-Fi, Bluetooth, mobile data, airplane mode, dark mode, battery saver … Android only lets apps with root or Shizuku switch these; without, a tap opens Android\'s own panel or settings page.</string>
@@ -629,10 +629,10 @@
     <string name="focus_work">Work</string>
     <string name="cc_focus_end">Ending Point</string>
     <string name="settings_sec_switcher">App Switcher</string>
-    <string name="settings_switcher_footer">Swipe up on the lower part of the Home Screen, for example from the dock, for your open apps. With Shizuku, Liquidy shows them with a picture of each: it can then see what is on those screens. Pictures stay in memory while the switcher is open, and are never saved or sent. Apps that block screenshots show no picture. Without Shizuku, Android’s own switcher opens (needs the accessibility service). From the very bottom edge and over other apps, Android’s own gesture stays.</string>
-    <string name="switcher_allow">Allow Shizuku Access</string>
-    <string name="switcher_android">Use Android’s Switcher</string>
-    <string name="switcher_no_access">To show your open apps, Liquidy needs Shizuku. It can then see what is on their screens; pictures stay in memory and are never saved or sent.</string>
+    <string name="settings_switcher_footer">Swipe up on the lower part of the Home Screen, for example from the dock, for the apps you opened. Liquidy’s accessibility service tells it which app is in front and, on Android 14 or newer, takes a picture of an app as you leave it. Pictures stay in memory only and are never saved or sent. Locked apps and apps that block screenshots show no picture. Swiping a card away removes it from this list; Android lets no launcher quit another app, unless you use Shizuku. From the very bottom edge and over other apps, Android’s own gesture stays.</string>
+    <string name="switcher_allow">Turn On Accessibility Service</string>
+    <string name="switcher_shizuku">Also Use Shizuku (Optional)</string>
+    <string name="switcher_no_access">To show the apps you opened, turn on Liquidy’s accessibility service. Pictures of apps stay in memory and are never saved or sent.</string>
     <string name="switcher_empty">No open apps</string>
     <string name="cc_torch_bright">Bright</string>
     <string name="cc_torch_medium">Medium</string>

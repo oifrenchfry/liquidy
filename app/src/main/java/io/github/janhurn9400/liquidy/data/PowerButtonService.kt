@@ -16,6 +16,7 @@ class PowerButtonService : AccessibilityService() {
     private val scope = kotlinx.coroutines.MainScope()
     override fun onServiceConnected() {
         instance = this; StatusOverlay.attach(this)
+        AppSwitcher.load(this)
         io.github.janhurn9400.liquidy.ui.island.IslandOverlay.attach(this)
         io.github.janhurn9400.liquidy.ui.island.Banners.attach(this)
         io.github.janhurn9400.liquidy.ui.search.SearchOverApps.attach(this)
@@ -34,6 +35,9 @@ class PowerButtonService : AccessibilityService() {
             if (recent.size >= RECENT) recent.removeFirst()
             recent.addLast("${android.os.SystemClock.uptimeMillis()} ${event.packageName} ${event.className} changes=${event.contentChangeTypes}")
             StatusOverlay.onForeground(event.packageName?.toString(), event.contentChangeTypes)
+            val pkg = event.packageName?.toString()
+            val name = event.className?.toString()
+            if (pkg != null && name != null) AppSwitcher.onWindow(this, pkg, name, event.windowId)
         }
     }
 
