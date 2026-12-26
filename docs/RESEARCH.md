@@ -1076,4 +1076,12 @@ Source: the same filmed walkthrough. Our own folds in that manner, no artwork fr
 - Not built: the free colour picker behind the ringed well (the well goes back to grey).
 
 Added 2026-12-26 from two pictures the user sent: Silk has a Dark and a Light style in their colourways
-[MEASURED visually], and a second built-in "Dunes" (light and dark), our own drawing [ESTIMATED].
+[MEASURED visually], and a second built-in "Dunes" (light and dark).
+
+Dunes (2026-12-26): the drawn version looked artificial to the user, so it is now a public domain NPS photo of Great
+Sand Dunes (commons.wikimedia.org/wiki/File:Great_Sand_Dunes_National_Park_%26_Preserve_(29941070041).jpg) with a
+painted calm sky and a night grade [ESTIMATED]. One 1920 x 1966 picture per style covers every screen shape; the crop
+puts the peak 42 % down the screen where the picture allows it.
+
+Large screens (2026-12-26): the clock has a fixed size in points, so Silk's folds are moved up or down until the front
+one crosses the tall clock two thirds down, on phones, open foldables and tablets [ESTIMATED]. Rendered only.

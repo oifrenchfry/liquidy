@@ -109,6 +109,19 @@ object SilkWallpaper {
     private const val HUES = 32
     private const val MAP_WIDTH = 720
     private const val STEPS = 512
+    // The clock is a fixed size in points, the folds are shares of the screen: the folds are moved up or down so that
+    // the front one crosses the digits at the same place on a phone, an open foldable and a tablet either way round.
+    private const val FRONT_DRAWN = 0.3306f   // where the front fold lies in the middle, as drawn (share of the height)
+    private const val FRONT_PT = 316f         // where it should lie: two thirds down the tall clock [ESTIMATED]
+
+    /** Where the front fold belongs on this screen, as a share of its height. */
+    fun frontAt(screenHeightPt: Float) = (FRONT_PT / screenHeightPt).coerceIn(0.22f, 0.45f)
+
+    private fun screenFrontAt(): Float {
+        val m = android.content.res.Resources.getSystem().displayMetrics
+        return frontAt(m.heightPixels / m.density)
+    }
+
     /** Curves of the light by distance, as tables: the body below an edge, its second glow, and the fade of a sheer fold. */
     private val body = FloatArray(STEPS) { val t = it / 128f; exp(-t * t * 1.6f - t * 0.5f) }
     private val second = FloatArray(STEPS) { val t = it / 128f; exp(-((t - 1.9f) / 0.8f).let { d -> d * d }) }
@@ -121,7 +134,7 @@ object SilkWallpaper {
     }
 
     /** Light (9 bits), hue (5 bits) and how much of a pixel the front folds cover (8 bits), for every pixel. */
-    private fun map(w: Int, h: Int): IntArray {
+    private fun map(w: Int, h: Int, at: Float): IntArray {
         val n = folds.size
         val edge = Array(n) { FloatArray(w) }
         val norm = Array(n) { FloatArray(w) }
@@ -134,7 +147,8 @@ object SilkWallpaper {
             for (x in 0 until w) {
                 val s = (1.13f - (x + 0.5f) / w) / 1.13f
                 val m = 1 - s
-                edge[i][x] = h * (m * m * m * f.y0 + 3 * m * m * s * f.y1 + 3 * m * s * s * f.y2 + s * s * s * f.y3)
+                val y = m * m * m * f.y0 + 3 * m * m * s * f.y1 + 3 * m * s * s * f.y2 + s * s * s * f.y3
+                edge[i][x] = h * if (y < FRONT_DRAWN) y * at / FRONT_DRAWN else at + (y - FRONT_DRAWN) * (1 - at) / (1 - FRONT_DRAWN)
                 // the light on an edge comes and goes along it
                 val along = exp(-((s - f.peak) / 0.42f).let { it * it })
                 val bright = along * sqrt(along)
@@ -215,19 +229,19 @@ object SilkWallpaper {
         return out
     }
 
-    private val maps = object : android.util.LruCache<Long, IntArray>(3) {}
+    private val maps = object : android.util.LruCache<String, IntArray>(3) {}
     private val cache = object : android.util.LruCache<String, Bitmap>(3) {}
 
     /** The whole wallpaper, or ([front]) only the folds the clock stands behind, on transparent. */
     @Synchronized
-    fun bitmap(look: Look, w: Int, h: Int, front: Boolean = false): Bitmap {
-        val key = "$look $w $h $front"
+    fun bitmap(look: Look, w: Int, h: Int, front: Boolean = false, at: Float = screenFrontAt()): Bitmap {
+        val key = "$look $w $h $front $at"
         cache.get(key)?.let { return it }
         // large screens are filled from a smaller map: a third of the work, the soft folds lose nothing
         val mw = minOf(w, MAP_WIDTH)
         val mh = (h.toLong() * mw / w).toInt().coerceAtLeast(1)
-        val id = (mw.toLong() shl 32) or mh.toLong()
-        val map = maps.get(id) ?: map(mw, mh).also { maps.put(id, it) }
+        val id = "$mw $mh $at"
+        val map = maps.get(id) ?: map(mw, mh, at).also { maps.put(id, it) }
         val table = table(look)
         val pixels = IntArray(mw * mh)
         for (y in 0 until mh) for (x in 0 until mw) {
