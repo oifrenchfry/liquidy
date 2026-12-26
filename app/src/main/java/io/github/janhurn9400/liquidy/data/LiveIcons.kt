@@ -110,10 +110,19 @@ object LiveIcons {
 
     private fun paint(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 
+    private val weights = java.util.concurrent.ConcurrentHashMap<Int, Typeface>()
+
+    /** [font] at one weight, built once: setting the variation on every draw builds a new font each time. */
+    private fun weighted(weight: Int): Typeface? {
+        val base = font ?: return null
+        return weights.getOrPut(weight) {
+            Paint().apply { typeface = base; fontVariationSettings = "'wght' $weight" }.typeface ?: base
+        }
+    }
+
     private fun text(canvas: Canvas, s: String, x: Float, centreY: Float, size: Float, weight: Int, color: Int) {
         val p = paint(color).apply {
-            typeface = font
-            fontVariationSettings = "'wght' $weight"
+            typeface = weighted(weight)
             textSize = size
             textAlign = Paint.Align.CENTER
         }
@@ -172,8 +181,18 @@ object LiveIcons {
         hand(((t.hour % 12) + t.minute / 60f) * 30f, DesignTokens.LIVE_HOUR_LENGTH)
         hand((t.minute + seconds / 60f) * 6f, DesignTokens.LIVE_MINUTE_LENGTH)
         canvas.drawCircle(c, c, s * DesignTokens.LIVE_HUB_OUTER, paint(colors.ink))
-        if (!withSecond) return
-        ray(seconds * 6f, -DesignTokens.LIVE_SECOND_TAIL, DesignTokens.LIVE_SECOND_LENGTH, DesignTokens.LIVE_SECOND_WIDTH, colors.second)
+        if (withSecond) secondHand(canvas, s, seconds * 6f, colors)
+    }
+
+    /** The second hand with its hub, [deg] clockwise from 12: drawn alone where only it moves. */
+    fun secondHand(canvas: Canvas, s: Float, deg: Float, colors: Colors) {
+        val c = s / 2
+        val a = Math.toRadians(deg.toDouble())
+        val dx = sin(a).toFloat(); val dy = -cos(a).toFloat()
+        val tail = -DesignTokens.LIVE_SECOND_TAIL * s; val tip = DesignTokens.LIVE_SECOND_LENGTH * s
+        canvas.drawLine(c + dx * tail, c + dy * tail, c + dx * tip, c + dy * tip, paint(colors.second).apply {
+            strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE; strokeWidth = DesignTokens.LIVE_SECOND_WIDTH * s
+        })
         canvas.drawCircle(c, c, s * DesignTokens.LIVE_HUB_MIDDLE, paint(colors.second))
         canvas.drawCircle(c, c, s * DesignTokens.LIVE_HUB_INNER, paint(colors.hub))
     }

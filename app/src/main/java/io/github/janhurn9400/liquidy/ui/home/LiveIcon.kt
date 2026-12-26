@@ -2,7 +2,9 @@ package io.github.janhurn9400.liquidy.ui.home
 
 import android.os.PowerManager
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -10,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -44,13 +47,24 @@ fun LiveIcon(kind: LiveIcons.Kind, label: String, colors: LiveIcons.Colors, modi
             delay(step - System.currentTimeMillis() % step)
         }
     }
-    Canvas(modifier.semantics { contentDescription = label }) {
-        val tick = LiveIcons.minute // a new minute or date redraws the calendar
-        val time = when {
-            kind == LiveIcons.Kind.Calendar -> if (tick >= 0) LocalDateTime.now() else now
-            still -> LocalDateTime.of(LocalDate.now(), LocalTime.of(10, 9, 30))
-            else -> now
+    if (kind == LiveIcons.Kind.Calendar) {
+        Canvas(modifier.semantics { contentDescription = label }) {
+            val tick = LiveIcons.minute // a new minute or date redraws the calendar
+            val time = if (tick >= 0) LocalDateTime.now() else now
+            drawIntoCanvas { LiveIcons.draw(it.nativeCanvas, size.width, kind, time, colors) }
         }
-        drawIntoCanvas { LiveIcons.draw(it.nativeCanvas, size.width, kind, time, colors) }
+        return
+    }
+    fun time() = if (still) LocalDateTime.of(LocalDate.now(), LocalTime.of(10, 9, 30)) else now
+    // The second hand is a layer of its own that only turns. The rest (ticks, numbers, two hands) costs far more to draw
+    // and changes slowly: once every ten seconds, a degree of the minute hand.
+    val face by remember(still) { derivedStateOf { time().let { it.withNano(0).withSecond(it.second / 10 * 10) } } }
+    Box(modifier.semantics { contentDescription = label }) {
+        Canvas(Modifier.matchParentSize().graphicsLayer()) {
+            drawIntoCanvas { LiveIcons.draw(it.nativeCanvas, size.width, kind, face, colors, withSecond = false) }
+        }
+        Canvas(Modifier.matchParentSize().graphicsLayer { rotationZ = time().let { (it.second + it.nano / 1e9f) * 6f } }) {
+            drawIntoCanvas { LiveIcons.secondHand(it.nativeCanvas, size.width, 0f, colors) }
+        }
     }
 }
