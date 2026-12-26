@@ -1303,7 +1303,14 @@ object NewsWidgetLayout {
     const val linesSmall = 5
     const val listWide = 2
     const val listLarge = 5
-    const val listXl = 8
+    const val listXl = 3
+    // extra large, off the iOS 27 widget
+    const val fullPad = 17f
+    const val fullPadV = 13f
+    const val fullHead = 19f            // sp
+    const val fullTitle = 16f           // sp
+    const val fullPicture = 126f
+    const val lineAlpha = 0.12f
     const val checkMs = 5 * 60_000L
     const val mark = 18f
     const val picture = 52f         // story picture, from an older News widget picture (iDownloadBlog, 2022)
