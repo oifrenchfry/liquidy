@@ -421,6 +421,12 @@ private fun MenuGlyphView(glyph: MenuGlyph, color: Color) {
                 }
                 drawCircle(color, w * 0.31f, c, style = Stroke(sw))
             }
+            MenuGlyph.Lock -> { // padlock
+                drawRoundRect(color, Offset(w * 0.18f, w * 0.44f), Size(w * 0.64f, w * 0.48f), CornerRadius(w * 0.1f), style = stroke)
+                drawArc(color, 180f, 180f, false, Offset(w * 0.3f, w * 0.1f), Size(w * 0.4f, w * 0.44f), style = stroke)
+                drawLine(color, Offset(w * 0.3f, w * 0.32f), Offset(w * 0.3f, w * 0.44f), sw)
+                drawLine(color, Offset(w * 0.7f, w * 0.32f), Offset(w * 0.7f, w * 0.44f), sw)
+            }
             MenuGlyph.Haptics -> { // phone with vibration arcs
                 val pw = w * 0.36f; val x0 = (w - pw) / 2
                 drawRoundRect(color, Offset(x0, sw / 2), Size(pw, w - sw), CornerRadius(w * 0.1f), style = stroke)

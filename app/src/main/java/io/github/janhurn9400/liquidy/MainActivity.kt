@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
         io.github.janhurn9400.liquidy.data.ShizukuShell.init(this)
         io.github.janhurn9400.liquidy.data.Quirks.load(this)
         io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.load(this)
+        io.github.janhurn9400.liquidy.data.AppLocks.load(this)
         androidWidgets = io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetHost(this) // before onStart (startListening)
         android.app.WallpaperManager.getInstance(this).addOnColorsChangedListener(colorsListener, android.os.Handler(mainLooper))
         refreshSystemWallpaperId()
@@ -283,7 +284,8 @@ class MainActivity : ComponentActivity() {
                 // into the playing recents transition, so our remote animation never ran (logcat "Transition was merged").
                 // Hold the launch until that animation is done (window focus back), at most RETURN_WAIT_MS.
                 val onLaunch: (io.github.janhurn9400.liquidy.data.AppEntry, androidx.compose.ui.geometry.Rect) -> Unit = { app, bounds ->
-                    if (returnAnimating && io.github.janhurn9400.liquidy.data.AppLaunchTransition.enabled) {
+                    if (homeModel.needsUnlock(app)) io.github.janhurn9400.liquidy.data.AppLocks.unlock(this@MainActivity, app.label) { launchNow(app, bounds) }
+                    else if (returnAnimating && io.github.janhurn9400.liquidy.data.AppLaunchTransition.enabled) {
                         pendingLaunch = { launchNow(app, bounds) }
                         window.decorView.postDelayed({ runPendingLaunch() }, RETURN_WAIT_MS)
                     } else launchNow(app, bounds)

@@ -556,4 +556,11 @@
     <string name="settings_secure">Einmal freischalten</string>
     <string name="settings_secure_why">Damit schaltet Liquidy Nachtmodus und Standort selbst und hält seinen Bedienungshilfe-Dienst an – dauerhaft, auch nach einem Neustart. Passiert mit Root oder Shizuku von selbst; ohne beides einmal am Computer ausführen (tippen zum Kopieren):\n%1$s</string>
     <string name="settings_secure_copied">Befehl kopiert</string>
+    <string name="lock_require">Entsperren verlangen</string>
+    <string name="lock_remove">Entsperren nicht verlangen</string>
+    <string name="lock_hide">Ausblenden und Entsperren verlangen</string>
+    <string name="lock_title">Entsperren für „%1$s“ verlangen?</string>
+    <string name="lock_message">Beim Öffnen aus Liquidy wird nach Fingerabdruck, Gesicht oder Displaysperre gefragt, und ihre Mitteilungen zeigen hier keinen Inhalt. Ausgeblendet findest du sie nur noch im Ordner „Ausgeblendet“ der App-Mediathek. Über Androids letzte Apps und Einstellungen lässt sie sich weiterhin öffnen.</string>
+    <string name="lock_needs_screen_lock">Richte zuerst in den Android-Einstellungen eine Displaysperre ein.</string>
+    <string name="lock_notification">Mitteilung</string>
 </resources>

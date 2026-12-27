@@ -19,8 +19,8 @@ import androidx.compose.runtime.mutableStateMapOf
  */
 class NotificationBadges : NotificationListenerService() {
 
-    override fun onListenerConnected() { NotificationStore.attach(this); recount() }
-    override fun onListenerDisconnected() { counts.clear(); NotificationStore.attach(null) }
+    override fun onListenerConnected() { NotificationStore.attach(this); live = this; recount() }
+    override fun onListenerDisconnected() { live = null; counts.clear(); NotificationStore.attach(null) }
     override fun onNotificationPosted(sbn: StatusBarNotification?) = recount()
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = recount()
 
@@ -42,6 +42,10 @@ class NotificationBadges : NotificationListenerService() {
     }
 
     companion object {
+        private var live: NotificationBadges? = null
+        /** Read everything again (an app was locked or hidden). */
+        fun refresh() { live?.recount() }
+
         /** Package + user → count. */
         val counts = mutableStateMapOf<String, Int>()
 

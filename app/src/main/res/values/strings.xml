@@ -556,4 +556,11 @@
     <string name="settings_secure">Unlock Once</string>
     <string name="settings_secure_why">Lets Liquidy switch Night Light and Location itself and keep its accessibility service on — for good, even after a restart. Happens by itself with root or Shizuku; without them, run this once on a computer (tap to copy):\n%1$s</string>
     <string name="settings_secure_copied">Command copied</string>
+    <string name="lock_require">Require Unlock</string>
+    <string name="lock_remove">Don\'t Require Unlock</string>
+    <string name="lock_hide">Hide and Require Unlock</string>
+    <string name="lock_title">Require Unlock for \"%1$s\"?</string>
+    <string name="lock_message">Opening it from Liquidy will ask for your fingerprint, face or screen lock, and its notifications here won\'t show their contents. If you hide it, you\'ll only find it in the Hidden folder of the App Library. Android\'s recent apps and settings can still open it.</string>
+    <string name="lock_needs_screen_lock">Set up a screen lock in Android\'s settings first.</string>
+    <string name="lock_notification">Notification</string>
 </resources>

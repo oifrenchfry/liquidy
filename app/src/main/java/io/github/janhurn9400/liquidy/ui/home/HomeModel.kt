@@ -8,6 +8,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.janhurn9400.liquidy.data.AppLocks
 import androidx.compose.ui.geometry.Offset
 import io.github.janhurn9400.liquidy.data.AppEntry
 import io.github.janhurn9400.liquidy.data.AppRepository
@@ -122,6 +123,7 @@ sealed interface MenuGlyph {
     data object Stack : MenuGlyph
     data object Settings : MenuGlyph
     data object ChangeIcon : MenuGlyph
+    data object Lock : MenuGlyph
     data class Bitmap(val image: androidx.compose.ui.graphics.ImageBitmap?) : MenuGlyph
 }
 
@@ -857,7 +859,14 @@ class HomeModel(
     fun openCategory(index: Int) {
         io.github.janhurn9400.liquidy.data.PerfBoost.kick()
         val cat = library.getOrNull(index) ?: return
-        if (cat.isHidden) return // iOS: Face ID — not here yet
+        if (cat.isHidden) {
+            AppLocks.unlock(repository.context, cat.name) { showCategory(cat.copy(apps = hiddenApps), index) }
+            return
+        }
+        showCategory(cat, index)
+    }
+
+    private fun showCategory(cat: LibraryCategory, index: Int) {
         val c = OpenCategory(cat, index, libraryScroll.value)
         openCategory = c
         scope.launch { c.progress.animateTo(1f, Motion.libCategory.spec()) }
@@ -903,7 +912,48 @@ class HomeModel(
     private var demoPagesApplied = -1
 
     // ── Loading / sync ──────────────────────────────────────────────────────
-    fun onAppsLoaded(list: List<AppEntry>) {
+    /** Apps in the App Library's Hidden folder; they are in no other list ([apps] doesn't have them either). */
+    var hiddenApps by mutableStateOf<List<AppEntry>>(emptyList())
+        private set
+    private var installed: List<AppEntry> = emptyList()
+
+    /** [apps] or a hidden one (only for what belongs to the open Hidden folder). */
+    fun appOrHidden(key: String): AppEntry? = apps[key] ?: hiddenApps.firstOrNull { it.key == appKeyOf(key) }
+
+    /** App whose "Require Unlock" dialog is open. */
+    var pendingLock by mutableStateOf<String?>(null)
+
+    /** Lock, hide or open up an app — after the unlock prompt, so nobody else can change it. */
+    fun setLock(key: String, state: AppLocks.State) {
+        val app = appOrHidden(key) ?: return
+        val c = repository.context
+        if (state != AppLocks.State.Open && !AppLocks.possible(c)) {
+            android.widget.Toast.makeText(c, io.github.janhurn9400.liquidy.R.string.lock_needs_screen_lock, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        AppLocks.unlock(c, app.label) {
+            val before = AppLocks.of(app.key)
+            if (state == AppLocks.State.Hidden) {
+                // off the home screen (each icon leaves its gap), also from pages that are hidden right now
+                (pages.flatten() + dock + folders.values.flatMap { it.apps }).filter { appKeyOf(it) == app.key }.distinct().forEach(::removeFromHome)
+                hiddenPages = hiddenPages.map { pg -> pg.copy(items = pg.items.filter { appKeyOf(it) != app.key }) }.filter { it.items.isNotEmpty() }
+            }
+            AppLocks.set(c, app.key, state)
+            if (before == AppLocks.State.Hidden || state == AppLocks.State.Hidden) {
+                // no longer hidden: back in the App Library, not on the home screen
+                if (state != AppLocks.State.Hidden) hidden = hidden + app.key
+                save()
+                if (openCategory?.category?.isHidden == true) closeCategory()
+                onAppsLoaded(installed)
+            }
+        }
+    }
+
+    fun onAppsLoaded(loaded: List<AppEntry>) {
+        AppLocks.load(repository.context)
+        installed = loaded
+        val (secret, list) = loaded.partition { AppLocks.of(it.key) == AppLocks.State.Hidden }
+        hiddenApps = secret
         apps = AppMap(list.associateBy { it.key })
         refreshSuggestions()
         val demo = DebugOptions.demoPages.value.roundToInt()
@@ -946,7 +996,7 @@ class HomeModel(
 
     fun checkDemoPages() {
         if (demoPagesApplied != -1 && DebugOptions.demoPages.value.roundToInt() != demoPagesApplied) {
-            apps.values.toList().takeIf { it.isNotEmpty() }?.let { onAppsLoaded(it) }
+            installed.takeIf { it.isNotEmpty() }?.let { onAppsLoaded(it) }
         }
     }
 
@@ -1392,6 +1442,7 @@ class HomeModel(
      * back gesture as well —, the icons stay blurred for the return (they sharpen on appearing).
      */
     fun onHomeHidden() {
+        if (openCategory?.category?.isHidden == true) closeCategoryNow() // the Hidden folder never stays open unattended
         scope.launch { launchBlur.snapTo(0f) }
         if (launchedApp) holdReturnBlur()
         launchedApp = false
@@ -1498,7 +1549,7 @@ class HomeModel(
 
     fun prefetchShortcuts(key: String, density: Float) {
         if (shortcutPrefetch?.first == key) return
-        val app = apps[key] ?: return
+        val app = appOrHidden(key) ?: return
         val px = (DesignTokens.ctxGlyph.value * density).toInt()
         shortcutPrefetch = key to scope.async(kotlinx.coroutines.Dispatchers.Default) { repository.shortcuts(app, px) }
     }
@@ -1511,21 +1562,38 @@ class HomeModel(
 
     private val hasIconPack get() = io.github.janhurn9400.liquidy.data.IconPacks.available(repository.context).isNotEmpty()
 
+    private fun lockItem(app: AppEntry): MenuItem {
+        val locked = AppLocks.of(app.key) != AppLocks.State.Open
+        return MenuItem(repository.context.getString(if (locked) io.github.janhurn9400.liquidy.R.string.lock_remove else io.github.janhurn9400.liquidy.R.string.lock_require), MenuGlyph.Lock) {
+            if (locked) setLock(app.key, AppLocks.State.Open) else pendingLock = app.key
+        }
+    }
+
+    private fun startShortcut(app: AppEntry, sc: io.github.janhurn9400.liquidy.data.AppShortcut) {
+        if (needsUnlock(app)) AppLocks.unlock(repository.context, app.label) { repository.startShortcut(sc, android.graphics.Rect()) }
+        else repository.startShortcut(sc, android.graphics.Rect())
+    }
+
+    /** Ask before opening [app]? Not again for what is tapped in the Hidden folder: it was just unlocked. */
+    fun needsUnlock(app: AppEntry) = AppLocks.of(app.key) != AppLocks.State.Open &&
+        !(openCategory?.category?.isHidden == true && hiddenApps.any { it.key == app.key })
+
     fun openContextMenu(key: String, iconTopLeft: Offset, density: Float, widgetRect: androidx.compose.ui.geometry.Rect? = null,
                         fromLibrary: Boolean = false, iconScale: Float = 1f) {
         haptic() // iOS: noticeable when the menu opens
         val res = repository.context
         val items = if (fromLibrary) buildList {
             // App Library (iOS): no "Remove from Home Screen"/"Edit Home Screen" — delete app, info, shortcuts
-            val app = apps[key]
+            val app = appOrHidden(key)
             if (app != null) {
                 add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.delete_app_menu), MenuGlyph.Remove, destructive = true) { deleteApp(key) })
                 add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.app_info), MenuGlyph.Info) { repository.showAppInfo(app, android.graphics.Rect()) })
+                add(lockItem(app))
                 if (hasIconPack) add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.change_icon), MenuGlyph.ChangeIcon) { iconPickerFor = key })
                 val pre = shortcutPrefetch?.takeIf { it.first == key }?.second
                 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
                 val list = if (pre != null && pre.isCompleted) pre.getCompleted() else emptyList()
-                list.forEach { sc -> add(MenuItem(sc.label, MenuGlyph.Bitmap(sc.glyph)) { repository.startShortcut(sc, android.graphics.Rect()) }) }
+                list.forEach { sc -> add(MenuItem(sc.label, MenuGlyph.Bitmap(sc.glyph)) { startShortcut(app, sc) }) }
             }
         } else buildList {
             val app = apps[key]
@@ -1544,12 +1612,13 @@ class HomeModel(
                 add(MenuItem(res.getString(io.github.janhurn9400.liquidy.R.string.app_info), MenuGlyph.Info) {
                     repository.showAppInfo(app, android.graphics.Rect())
                 })
+                add(lockItem(app))
                 // native app shortcuts (Android), in iOS style — preloaded; if they're still missing, the menu opens without them
                 val pre = shortcutPrefetch?.takeIf { it.first == key }?.second
                 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
                 val list = if (pre != null && pre.isCompleted) pre.getCompleted() else emptyList()
                 list.forEach { sc ->
-                    add(MenuItem(sc.label, MenuGlyph.Bitmap(sc.glyph)) { repository.startShortcut(sc, android.graphics.Rect()) })
+                    add(MenuItem(sc.label, MenuGlyph.Bitmap(sc.glyph)) { startShortcut(app, sc) })
                 }
             }
         }
@@ -2027,7 +2096,7 @@ class HomeModel(
     }
 
     fun deleteApp(key: String) {
-        apps[key]?.let { repository.uninstall(it) }
+        appOrHidden(key)?.let { repository.uninstall(it) }
     }
 
     fun isSystemApp(key: String) = apps[key]?.let { repository.isSystemApp(it) } ?: true

@@ -1164,7 +1164,7 @@ fun HomeScreen(
                 .pointerInput(geo) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        if (model.pendingRemoval != null) return@awaitEachGesture
+                        if (model.pendingRemoval != null || model.pendingLock != null) return@awaitEachGesture
                         model.openFolder?.let { of ->
                             // compute fresh: the gesture arena is created only once (otherwise position of the FIRST opened folder)
                             handleFolderGesture(model, of, FolderGeometry(density, w, h, geo, of.iconTopLeft.x), down, density, onLaunch, scope,
@@ -1632,10 +1632,11 @@ fun HomeScreen(
                     model.prefetchShortcuts(libraryMenuKey(app.key, CATEGORY_SLOT), density)
                     model.openContextMenu(libraryMenuKey(app.key, CATEGORY_SLOT), tl, density, fromLibrary = true)
                 },
-                onDragStart = { app, p, tl -> model.collapseCategoryForDrag(); startLibraryDrag(app.key, p, tl) },
-                onDragMove = { p -> iconDragMove(p) },
+                // a hidden app stays where it is: there is no icon of it on the home screen
+                onDragStart = { app, p, tl -> if (!oc.category.isHidden) { model.collapseCategoryForDrag(); startLibraryDrag(app.key, p, tl) } },
+                onDragMove = { p -> if (!oc.category.isHidden) iconDragMove(p) },
                 // Category stayed open (invisibly) so its gesture keeps running → now close without animation
-                onDragEnd = { iconDragEnd(); model.closeCategoryNow() })
+                onDragEnd = { if (!oc.category.isHidden) { iconDragEnd(); model.closeCategoryNow() } })
         }
 
         val remindersAnim = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -1743,7 +1744,7 @@ fun HomeScreen(
         model.contextMenu?.let { m ->
             ContextMenuOverlay(model, m, w, h, density, onSize = { c, r -> model.setWidgetSize(m.key, c, r, geo) }) {
                 if (isFolder(m.key) || isWidget(m.key)) Item(m.key, showLabel = false, inMenu = true)
-                else model.apps[m.key]?.let { app ->
+                else model.appOrHidden(m.key)?.let { app ->
                     AppIconView(
                         app = app, showLabel = false, wallpaper = wallpaper,
                         pressAlpha = { 0f }, jiggle = { 0f }, clockSeconds = { 0f },
@@ -1808,6 +1809,16 @@ fun HomeScreen(
                     onRemoveFromHome = { model.pendingRemoval = null; model.removeFromHome(key) },
                     onCancel = { model.pendingRemoval = null },
                 )
+            }
+        }
+
+        model.pendingLock?.let { key ->
+            model.apps[key]?.let { app ->
+                androidx.activity.compose.BackHandler { model.pendingLock = null }
+                LockAppAlert(app.label,
+                    onLock = { model.pendingLock = null; model.setLock(key, io.github.janhurn9400.liquidy.data.AppLocks.State.Locked) },
+                    onHide = { model.pendingLock = null; model.setLock(key, io.github.janhurn9400.liquidy.data.AppLocks.State.Hidden) },
+                    onCancel = { model.pendingLock = null })
             }
         }
 
