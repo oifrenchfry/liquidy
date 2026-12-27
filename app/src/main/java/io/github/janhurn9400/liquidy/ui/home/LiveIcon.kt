@@ -1,6 +1,12 @@
 package io.github.janhurn9400.liquidy.ui.home
 
 import android.os.PowerManager
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.viewinterop.AndroidView
+import android.view.SurfaceView
+import android.graphics.PorterDuff
+import android.graphics.PixelFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -43,6 +49,7 @@ fun LiveIcon(kind: LiveIcons.Kind, label: String, colors: LiveIcons.Colors, modi
             // no ticking on a page out of view: each step would still ask for a frame
             if (!shown()) snapshotFlow { shown() }.first { it }
             now = LocalDateTime.now()
+            if (handOnSurface) { delay(10_000L - System.currentTimeMillis() % 10_000L); continue } // only the face
             val step = if (power.isPowerSaveMode) Motion.CLOCK_ICON_SAVER_STEP_MS else Motion.CLOCK_ICON_STEP_MS
             delay(step - System.currentTimeMillis() % step)
         }
@@ -65,9 +72,49 @@ fun LiveIcon(kind: LiveIcons.Kind, label: String, colors: LiveIcons.Colors, modi
         Canvas(Modifier.matchParentSize().graphicsLayer()) {
             drawIntoCanvas { LiveIcons.draw(it.nativeCanvas, size.width, kind, face, colors, withSecond = false) }
         }
-        Canvas(Modifier.matchParentSize().graphicsLayer()) {
+        if (handOnSurface && !still) SurfaceHand(colors, Modifier.matchParentSize())
+        else Canvas(Modifier.matchParentSize().graphicsLayer()) {
             val degrees = time().let { (it.second + it.nano / 1e9f) * 6f }
             drawIntoCanvas { LiveIcons.secondHand(it.nativeCanvas, size.width, degrees, colors) }
         }
     }
+}
+
+/**
+ * A measuring experiment, off unless `adb shell setprop debug.liquidy.surfaceclock 1` was set before Liquidy started: the
+ * second hand on a surface of its own, so that its steps don't redraw the window. NOT usable as it is: the surface lies on
+ * top of everything in the window (menus, folders, panels) and ignores the icon's zoom and fade.
+ */
+private val handOnSurface: Boolean by lazy {
+    runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+            .invoke(null, "debug.liquidy.surfaceclock") == "1"
+    }.getOrDefault(false)
+}
+
+@Composable
+private fun SurfaceHand(colors: LiveIcons.Colors, modifier: Modifier) {
+    val context = LocalContext.current
+    val view = remember {
+        SurfaceView(context).apply { setZOrderOnTop(true); holder.setFormat(PixelFormat.TRANSLUCENT) }
+    }
+    LaunchedWhileStarted(view, colors) {
+        val power = context.getSystemService(PowerManager::class.java)
+        withContext(Dispatchers.Default) {
+            while (true) {
+                val holder = view.holder
+                if (holder.surface.isValid) runCatching {
+                    val canvas = holder.lockHardwareCanvas()
+                    try {
+                        canvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                        val t = LocalTime.now()
+                        LiveIcons.secondHand(canvas, canvas.width.toFloat(), (t.second + t.nano / 1e9f) * 6f, colors)
+                    } finally { holder.unlockCanvasAndPost(canvas) }
+                }
+                val step = if (power.isPowerSaveMode) Motion.CLOCK_ICON_SAVER_STEP_MS else Motion.CLOCK_ICON_STEP_MS
+                delay(step - System.currentTimeMillis() % step)
+            }
+        }
+    }
+    AndroidView({ view }, modifier)
 }
