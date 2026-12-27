@@ -254,6 +254,8 @@ class MainActivity : ComponentActivity() {
                     systemOurs && wpSettings.kind != io.github.janhurn9400.liquidy.glass.WallpaperKind.Pair -> shownOurs
                     else -> systemPixels ?: wallpaper
                 }
+                // the Notification Center over apps shows the same wallpaper once it has arrived
+                androidx.compose.runtime.SideEffect { io.github.janhurn9400.liquidy.data.StatusOverlay.homeWallpaper = homeWallpaper }
                 // Draw ourselves only if we neither know nor may read Android's image (otherwise the glass wouldn't match)
                 val drawOwnWallpaper = colorful || (systemPixelsTried && !systemOurs && systemPixels == null)
                 val launchNow: (io.github.janhurn9400.liquidy.data.AppEntry, androidx.compose.ui.geometry.Rect) -> Unit = { app, bounds ->
@@ -438,6 +440,7 @@ class MainActivity : ComponentActivity() {
         // after an app update Android may leave our notification listener unbound until asked (badges + Notification Center)
         io.github.janhurn9400.liquidy.data.NotificationStore.ensureBound(this)
         io.github.janhurn9400.liquidy.data.StatusOverlay.homeVisible(true)
+        io.github.janhurn9400.liquidy.data.StatusOverlay.homeTap = ::tapAt
         io.github.janhurn9400.liquidy.data.SecureSettings.ensure(this) // root / Shizuku there: "unlock once" for good
         io.github.janhurn9400.liquidy.data.PowerButtonService.keepEnabled(this) // root / Shizuku: back on if Android dropped it
         io.github.janhurn9400.liquidy.data.StatusOverlay.onHomeShown() // swiped home with the NC open over an app
@@ -680,6 +683,21 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    /** A tap the status-bar pull zone took on the home screen, handed on to the launcher's own window. */
+    private fun tapAt(screenX: Float, screenY: Float) {
+        val view = window.decorView
+        val at = IntArray(2).also { view.getLocationOnScreen(it) }
+        val start = android.os.SystemClock.uptimeMillis()
+        fun send(action: Int) {
+            val e = android.view.MotionEvent.obtain(start, android.os.SystemClock.uptimeMillis(), action, screenX - at[0], screenY - at[1], 0)
+            e.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            view.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        send(android.view.MotionEvent.ACTION_DOWN)
+        view.postDelayed({ send(android.view.MotionEvent.ACTION_UP) }, TAP_MS)
+    }
+
     override fun onPause() {
         super.onPause()
         // paused by another app (not by the screen going off or the keyguard)
@@ -692,6 +710,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(screenReceiver) }
+        io.github.janhurn9400.liquidy.data.StatusOverlay.homeTap = null
         unlockHandler.removeCallbacksAndMessages(null)
         if (::repository.isInitialized) {
             repository.stop()
@@ -705,6 +724,7 @@ private const val WELCOME_EXIT_MS = 450
 
 /** Longest wait for the system close animation before an app launch goes ahead anyway (ms). */
 private const val RETURN_WAIT_MS = 700L
+private const val TAP_MS = 30L
 
 /** How long after resume/focus we keep checking whether the keyguard is gone and the display is on. */
 private const val UNLOCK_POLL_MAX_MS = 3000L
