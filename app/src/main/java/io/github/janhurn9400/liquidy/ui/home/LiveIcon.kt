@@ -56,15 +56,18 @@ fun LiveIcon(kind: LiveIcons.Kind, label: String, colors: LiveIcons.Colors, modi
         return
     }
     fun time() = if (still) LocalDateTime.of(LocalDate.now(), LocalTime.of(10, 9, 30)) else now
-    // The second hand is a layer of its own that only turns. The rest (ticks, numbers, two hands) costs far more to draw
+    // The second hand is drawn alone in a layer of its own. The rest (ticks, numbers, two hands) costs far more to draw
     // and changes slowly: once every ten seconds, a degree of the minute hand.
+    // Don't turn that layer with rotationZ: to Compose a moved layer is a layout change, and while any accessibility
+    // service is on (our own power button one is) each of those walks the whole launcher's semantics tree.
     val face by remember(still) { derivedStateOf { time().let { it.withNano(0).withSecond(it.second / 10 * 10) } } }
     Box(modifier.semantics { contentDescription = label }) {
         Canvas(Modifier.matchParentSize().graphicsLayer()) {
             drawIntoCanvas { LiveIcons.draw(it.nativeCanvas, size.width, kind, face, colors, withSecond = false) }
         }
-        Canvas(Modifier.matchParentSize().graphicsLayer { rotationZ = time().let { (it.second + it.nano / 1e9f) * 6f } }) {
-            drawIntoCanvas { LiveIcons.secondHand(it.nativeCanvas, size.width, 0f, colors) }
+        Canvas(Modifier.matchParentSize().graphicsLayer()) {
+            val degrees = time().let { (it.second + it.nano / 1e9f) * 6f }
+            drawIntoCanvas { LiveIcons.secondHand(it.nativeCanvas, size.width, degrees, colors) }
         }
     }
 }
