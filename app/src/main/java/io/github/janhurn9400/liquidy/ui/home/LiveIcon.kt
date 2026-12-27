@@ -41,7 +41,7 @@ fun LiveIcon(kind: LiveIcons.Kind, label: String, colors: LiveIcons.Colors, modi
         val power = context.getSystemService(PowerManager::class.java)
         while (true) {
             // no ticking on a page out of view: each step would still ask for a frame
-            snapshotFlow { shown() }.first { it }
+            if (!shown()) snapshotFlow { shown() }.first { it }
             now = LocalDateTime.now()
             val step = if (power.isPowerSaveMode) Motion.CLOCK_ICON_SAVER_STEP_MS else Motion.CLOCK_ICON_STEP_MS
             delay(step - System.currentTimeMillis() % step)
