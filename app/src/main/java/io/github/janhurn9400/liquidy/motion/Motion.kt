@@ -135,6 +135,7 @@ object Motion {
     val astronomyZoom = tunable("M-ASTRO.zoom", "Space wallpapers – zoom on unlock", "Motion", 1.8f, 0.4f, 3f, "s")
     val solarPush = tunable("M-SOLAR.push", "Solar system wallpaper – one slow push in a shot", "Motion", 36f, 10f, 120f, "s")
     val spaceFps = tunable("M-SPACE.fps", "Space wallpapers – frames per second", "Motion", 20f, 5f, 60f, "1/s")
+    val spaceSettle = tunable("M-SPACE.settle", "Space wallpapers – hold still when left alone for", "Motion", 10f, 3f, 120f, "s")
     val spaceGlassFps = tunable("M-SPACE.glassFps", "Space wallpapers – frames per second in the glass at rest", "Motion", 10f, 5f, 60f, "1/s")
 
     /**

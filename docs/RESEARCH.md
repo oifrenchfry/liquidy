@@ -1161,3 +1161,6 @@ takes 10 frames a second (M-SPACE.glassFps [ESTIMATED]), the wallpaper stays at 
 (no frame on the first try, then given up for good); missing frames are now skipped. Not measured yet.
 The GPU copy (ImageReader surface) is full size: at half size the glass looked soft next to the sharp wallpaper (user, on the
 Pixel). This costs graphics work, not processor time (not measured).
+
+The space wallpapers hold still after 10 s without a touch and move again on a touch or wake (M-SPACE.settle, the user's
+choice to save battery). That iOS also holds still at rest is a guess [ESTIMATED], not confirmed. Not run on a device.

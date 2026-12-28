@@ -14,12 +14,15 @@ import android.media.Image
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
+import android.view.MotionEvent
 import android.view.SurfaceHolder
 import io.github.janhurn9400.liquidy.glass.MovingWallpaper
 import io.github.janhurn9400.liquidy.glass.SpaceCamera
 import io.github.janhurn9400.liquidy.glass.SpaceScene
+import io.github.janhurn9400.liquidy.motion.Motion
 import java.time.Duration
 
 /**
@@ -41,6 +44,10 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         private var copyMisses = 0 // sky thread
         @Volatile private var restMs = 50L // between frames while the camera rests
         @Volatile private var play = false
+        /** Left alone for a while: the picture holds still until a touch or the next wake (main thread). */
+        private var resting = false
+        private val main = Handler(Looper.getMainLooper())
+        private val settle = Runnable { resting = true; update() }
         private var width = 0
         private var height = 0
         /** What the glass copies (glass/MovingWallpaper): this engine's surface while it is on screen. Main thread. */
@@ -79,7 +86,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
                     Intent.ACTION_USER_PRESENT -> SpaceCamera.unlock(context)
                     Intent.ACTION_SCREEN_ON -> if (!isPreview) SpaceCamera.sync(context)
                 }
-                update()
+                if (intent.action == Intent.ACTION_SCREEN_ON || intent.action == Intent.ACTION_USER_PRESENT) wake() else update()
             }
         }
         private val frame = object : Runnable {
@@ -94,6 +101,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
             super.onCreate(surfaceHolder)
             SpaceCamera.load(this@SpaceWallpaperService)
             frameSources[source] = sky
+            setTouchEventsEnabled(!isPreview) // touches on the Home Screen keep it moving
             registerReceiver(receiver, IntentFilter().apply {
                 addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
                 addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
@@ -104,7 +112,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
             super.onSurfaceChanged(holder, format, width, height)
             this.width = width; this.height = height
             handler.post { picture = null }
-            update()
+            wake()
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
@@ -119,7 +127,22 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
 
         override fun onVisibilityChanged(visible: Boolean) {
             if (visible && !isPreview) SpaceCamera.sync(this@SpaceWallpaperService)
-            update()
+            wake()
+        }
+
+        override fun onTouchEvent(event: MotionEvent) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> wake()
+            }
+        }
+
+        /** Moves again, and starts the wait anew. The preview in Android's picker never settles. */
+        private fun wake() {
+            main.removeCallbacks(settle)
+            if (isVisible && !isPreview) main.postDelayed(settle, (Motion.spaceSettle.value * 1000).toLong())
+            val was = resting
+            resting = false
+            if (was || !play) update() // already moving: leave the frame clock alone
         }
 
         override fun onDestroy() {
@@ -135,7 +158,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         override fun onComputeColors() = WallpaperColors(Color.valueOf(colours.first), Color.valueOf(colours.second), null)
 
         private fun update() {
-            play = isVisible && power.isInteractive && !power.isPowerSaveMode
+            play = isVisible && !resting && power.isInteractive && !power.isPowerSaveMode
             if (play) restMs = MovingWallpaper.spaceRestMs()
             if (play) moving.add(this) else moving.remove(this)
             SpaceScene.setPlaying(moving.isNotEmpty())
@@ -144,6 +167,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         }
 
         private fun stop() {
+            main.removeCallbacks(settle)
             play = false
             moving.remove(this)
             SpaceScene.setPlaying(moving.isNotEmpty())
