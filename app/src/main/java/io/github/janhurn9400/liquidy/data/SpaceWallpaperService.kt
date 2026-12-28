@@ -48,7 +48,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
             if (isPreview || width == 0 || !isVisible || !surfaceHolder.surface.isValid) return@source null
             VideoWallpaper.FrameSource(surfaceHolder.surface, width, height, play, if (copyFailed) null else grab)
         }
-        /** The frame on screen once more, small, for the glass: same uniforms, so the same moment. */
+        /** The frame on screen once more, for the glass: same uniforms, so the same moment. */
         private val grab = { w: Int, h: Int, done: (Bitmap?) -> Unit ->
             handler.post {
                 val fullW = width
@@ -218,7 +218,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
 
     companion object {
         /** Frames the glass may still be drawing: the one it shows and the ones before. */
-        private const val COPIES = 4
+        private const val COPIES = 3
         private const val MAX_MISSES = 20
         private const val LATE_MS = 200L // after that a copy counts as missed
 
