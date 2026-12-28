@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
@@ -30,6 +31,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 
 /**
@@ -43,13 +45,19 @@ fun LiveIcon(kind: LiveIcons.Kind, label: String, colors: LiveIcons.Colors, modi
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     val moving = kind == LiveIcons.Kind.Clock && !still
     val shown = io.github.janhurn9400.liquidy.glass.LocalPageShown.current
-    if (moving) LaunchedWhileStarted(kind) {
+    val mayFloat = LocalHandMayFloat.current
+    val focused = LocalWindowInfo.current.isWindowFocused // a dialog, the shade or another app: not floating
+    val onSurface = moving && handOnSurface && mayFloat != null
+    val floating by remember(onSurface, focused, mayFloat, shown) {
+        derivedStateOf { onSurface && focused && mayFloat?.invoke() == true && shown() }
+    }
+    if (moving) LaunchedWhileStarted(kind, floating) {
         val power = context.getSystemService(PowerManager::class.java)
         while (true) {
             // no ticking on a page out of view: each step would still ask for a frame
             if (!shown()) snapshotFlow { shown() }.first { it }
             now = LocalDateTime.now()
-            if (handOnSurface) { delay(10_000L - System.currentTimeMillis() % 10_000L); continue } // only the face
+            if (floating) { delay(10_000L - System.currentTimeMillis() % 10_000L); continue } // only the face
             val step = if (power.isPowerSaveMode) Motion.CLOCK_ICON_SAVER_STEP_MS else Motion.CLOCK_ICON_STEP_MS
             delay(step - System.currentTimeMillis() % step)
         }
@@ -72,8 +80,8 @@ fun LiveIcon(kind: LiveIcons.Kind, label: String, colors: LiveIcons.Colors, modi
         Canvas(Modifier.matchParentSize().graphicsLayer()) {
             drawIntoCanvas { LiveIcons.draw(it.nativeCanvas, size.width, kind, face, colors, withSecond = false) }
         }
-        if (handOnSurface && !still) SurfaceHand(colors, Modifier.matchParentSize())
-        else Canvas(Modifier.matchParentSize().graphicsLayer()) {
+        if (onSurface) SurfaceHand(colors, Modifier.matchParentSize()) { floating }
+        if (!floating) Canvas(Modifier.matchParentSize().graphicsLayer()) {
             val degrees = time().let { (it.second + it.nano / 1e9f) * 6f }
             drawIntoCanvas { LiveIcons.secondHand(it.nativeCanvas, size.width, degrees, colors) }
         }
@@ -81,9 +89,16 @@ fun LiveIcon(kind: LiveIcons.Kind, label: String, colors: LiveIcons.Colors, modi
 }
 
 /**
- * A measuring experiment, off unless `adb shell setprop debug.liquidy.surfaceclock 1` was set before Liquidy started: the
- * second hand on a surface of its own, so that its steps don't redraw the window. NOT usable as it is: the surface lies on
- * top of everything in the window (menus, folders, panels) and ignores the icon's zoom and fade.
+ * Set around the icons of the Home Screen pages and the dock: whether nothing covers or moves them right now. null
+ * elsewhere (menus, drag copies, the App Library …), where the hand is always drawn in the window.
+ */
+val LocalHandMayFloat = androidx.compose.runtime.staticCompositionLocalOf<(() -> Boolean)?> { null }
+
+/**
+ * Under test, off unless `adb shell setprop debug.liquidy.surfaceclock 1` was set before Liquidy started: at rest the
+ * second hand is drawn on a surface of its own, so that its steps don't redraw the window (about half the processor time
+ * on the Pixel). The surface lies on top of the whole window, so it is emptied the moment anything opens or moves
+ * ([LocalHandMayFloat]) and the hand is drawn in the window again.
  */
 private val handOnSurface: Boolean by lazy {
     runCatching {
@@ -93,27 +108,36 @@ private val handOnSurface: Boolean by lazy {
 }
 
 @Composable
-private fun SurfaceHand(colors: LiveIcons.Colors, modifier: Modifier) {
+private fun SurfaceHand(colors: LiveIcons.Colors, modifier: Modifier, floating: () -> Boolean) {
     val context = LocalContext.current
     val view = remember {
         SurfaceView(context).apply { setZOrderOnTop(true); holder.setFormat(PixelFormat.TRANSLUCENT) }
     }
+    val on by androidx.compose.runtime.rememberUpdatedState(floating)
     LaunchedWhileStarted(view, colors) {
         val power = context.getSystemService(PowerManager::class.java)
         withContext(Dispatchers.Default) {
-            while (true) {
+            fun post(hand: Boolean) {
                 val holder = view.holder
                 if (holder.surface.isValid) runCatching {
                     val canvas = holder.lockHardwareCanvas()
                     try {
                         canvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
                         val t = LocalTime.now()
-                        LiveIcons.secondHand(canvas, canvas.width.toFloat(), (t.second + t.nano / 1e9f) * 6f, colors)
+                        if (hand) LiveIcons.secondHand(canvas, canvas.width.toFloat(), (t.second + t.nano / 1e9f) * 6f, colors)
                     } finally { holder.unlockCanvasAndPost(canvas) }
                 }
-                val step = if (power.isPowerSaveMode) Motion.CLOCK_ICON_SAVER_STEP_MS else Motion.CLOCK_ICON_STEP_MS
-                delay(step - System.currentTimeMillis() % step)
             }
+            try {
+                snapshotFlow { on() }.collectLatest { float ->
+                    if (!float) post(false)
+                    while (float) {
+                        post(true)
+                        val step = if (power.isPowerSaveMode) Motion.CLOCK_ICON_SAVER_STEP_MS else Motion.CLOCK_ICON_STEP_MS
+                        delay(step - System.currentTimeMillis() % step)
+                    }
+                }
+            } finally { post(false) } // the window behind stops: nothing of the hand stays behind
         }
     }
     AndroidView({ view }, modifier)

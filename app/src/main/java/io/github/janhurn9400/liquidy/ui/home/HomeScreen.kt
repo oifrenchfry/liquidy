@@ -220,6 +220,21 @@ fun HomeScreen(
         model.searchProgress.value; model.unlockT; model.openFolder?.progress?.value
         Unit
     } }
+    // Nothing open over the Home Screen and nothing moving it: the Clock's second hand may sit on its own surface
+    val handMayFloat: () -> Boolean = remember(model, pager) { {
+        !pager.isDragging && !pager.position.isRunning && pager.pos == pager.pos.roundToInt().toFloat() &&
+            !model.editing && model.drag == null && model.pickupGhost == null && model.folderFly == null &&
+            model.openFolder == null && model.contextMenu == null && model.iconSheet == null && model.iconPickerFor == null &&
+            model.widgetConfigKey == null && model.widgetLanding == null && model.stackEditKey == null &&
+            !model.widgetPickerOpen && !model.customiseOpen && !model.editMenuOpen && !model.editMenuClosing &&
+            !model.wallpaperEditorOpen && !model.settingsOpen && !model.settingsClosing && !model.pagesOverviewOpen &&
+            !model.searchVisible && !model.askVisible && model.openCategory == null && !model.libListOpen &&
+            !model.undoAsked && model.pendingRemoval == null && model.pendingLock == null &&
+            model.flyingKey == null && model.unlockT == Float.MAX_VALUE &&
+            model.returnBlur.value == 0f && model.launchBlur.value == 0f &&
+            model.notifications.let { it == null || (!it.open && it.shown <= 0f) } &&
+            model.control.let { it == null || (!it.open && !it.visible && it.shown <= 0f) }
+    } }
     CompositionLocalProvider(LocalGlassBackdrop provides liveBackdrop, LocalWallpaper provides wallpaper,
         io.github.janhurn9400.liquidy.glass.LocalWallpaperBlur provides wallpaperBlur,
         io.github.janhurn9400.liquidy.glass.LocalGlassSlide provides glassSlide) {
@@ -920,7 +935,7 @@ fun HomeScreen(
                     // key(): composition follows the icon, not the list slot → reordering animates correctly
                     if (key != model.drag?.key) key(key) {
                         IconSlot(model, key, Container.Page(page), geo.slotPosition(cell), pager, geo::pageShift, density) {
-                            Item(key, showLabel = true)
+                            CompositionLocalProvider(LocalHandMayFloat provides handMayFloat) { Item(key, showLabel = true) }
                         }
                     }
                 }
@@ -993,11 +1008,13 @@ fun HomeScreen(
         display.dock.forEachIndexed { i, key ->
             if (key != model.drag?.key) key(key) {
                 IconSlot(model, key, Container.Dock, geo.dockRestPosition(i, display.dock.size), pager, geo::pageShift, density, geo) {
+                    CompositionLocalProvider(LocalHandMayFloat provides handMayFloat) {
                     // Duo: dock icons smaller than the grid (≈ 48 instead of 60 pt, lots of glass around) [MEASURED] 21:29, 44 s
                     if (geo.duo) Box(Modifier.graphicsLayer {
                         val sc = geo.dockIconScale; scaleX = sc; scaleY = sc
                         transformOrigin = TransformOrigin(0.5f, DesignTokens.iconSize.value / 2 / (size.height / density))
                     }) { Item(key, showLabel = false) } else Item(key, showLabel = false)
+                    }
                 }
             }
         }
