@@ -1006,6 +1006,14 @@ object IslandLayout {
     const val MAX_W = 408f             // [SOURCED] widest expanded presentation
     const val WINDOW_H = 260f          // room for the expanded island + its overshoot
     const val PAD = 18f                // expanded: content inset
+    // a system message card [MEASURED ±3 pt] screen recordings of iOS 27, youtube FKIxM9cPJgM 6:44 and 12:35
+    const val CARD_H = 86f
+    const val CARD_TEXT = 16f          // both lines, sp
+    const val CARD_TEXT_X = 31f        // low battery: text from the card's left edge
+    const val CARD_DROP = 8f           // headphones: content sits this far below the middle
+    const val CARD_CAPSULE_W = 89f
+    const val CARD_CAPSULE_H = 58f
+    const val CARD_CAPSULE_END = 13f
     const val ART = 60f                // expanded: artwork / picture
     const val COMPACT_ART = 24f
     const val ROUND = 48f              // call / timer: round buttons and the caller's picture

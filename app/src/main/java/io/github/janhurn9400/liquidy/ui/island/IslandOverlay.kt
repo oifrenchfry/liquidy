@@ -45,6 +45,7 @@ import io.github.janhurn9400.liquidy.data.Haptics
 import io.github.janhurn9400.liquidy.data.LiveActivities
 import io.github.janhurn9400.liquidy.data.OverlayOwner
 import io.github.janhurn9400.liquidy.data.StatusOverlay
+import io.github.janhurn9400.liquidy.data.SystemControls
 import io.github.janhurn9400.liquidy.data.SystemNotices
 import io.github.janhurn9400.liquidy.design.IslandLayout as L
 import io.github.janhurn9400.liquidy.motion.Motion
@@ -193,7 +194,7 @@ object IslandOverlay {
         middle(camera(wm, d)?.let { it.width() / d }, wideGap && !chip) * d
 
     private fun reach(wm: WindowManager, d: Float, count: Int): Float {
-        val half = if (messageShown || SystemNotices.current != null) L.noticeSide.value else if (byChip()) L.sideByChip.value else L.side.value
+        val half = if (messageShown || SystemNotices.current?.card == false) L.noticeSide.value else if (byChip()) L.sideByChip.value else L.side.value
         return middlePx(wm, d) / 2 + max(half, if (count > 1) L.gap.value + L.height.value else 0f) * d
     }
 
@@ -304,6 +305,11 @@ object IslandOverlay {
         val notice = SystemNotices.current
         val said = remember { mutableStateOf<SystemNotices.Notice?>(null) }
         if (notice != null) said.value = notice
+        val card = notice?.card == true
+        val saidCard = remember { mutableStateOf<SystemNotices.Notice?>(null) }
+        if (card) saidCard.value = notice
+        // an activity that expands takes the card's place
+        if (expandedKey != null) saidCard.value = null
         list.firstOrNull()?.let { main.value = it }
         list.getOrNull(1)?.let { second.value = it }
         val chip = byChip(main.value?.kind)
@@ -318,13 +324,15 @@ object IslandOverlay {
         val two = list.size > 1 && notice == null
         LaunchedEffect(filled) { show.animateTo(if (filled) 1f else 0f, Motion.islandShow.spec()) }
         LaunchedEffect(two) { split.animateTo(if (two) 1f else 0f, Motion.islandShow.spec()) }
-        LaunchedEffect(notice != null) {
-            if (notice != null) { messageShown = true; expandedKey = null }
-            message.animateTo(if (notice != null) 1f else 0f, Motion.islandShow.spec())
-            if (notice == null) messageShown = false
+        val words = notice != null && !card
+        LaunchedEffect(words) {
+            if (words) { messageShown = true; expandedKey = null }
+            message.animateTo(if (words) 1f else 0f, Motion.islandShow.spec())
+            if (!words) messageShown = false
         }
-        LaunchedEffect(expandedKey != null) {
-            if (expandedKey != null) {
+        LaunchedEffect(card) { if (card) expandedKey = null }
+        LaunchedEffect(expandedKey != null || card) {
+            if (expandedKey != null || card) {
                 resize(true)
                 launch { tall.animateTo(1f, Motion.islandOpenTall.spec()) }
                 open.animateTo(1f, Motion.islandOpen.spec())
@@ -333,6 +341,7 @@ object IslandOverlay {
                     launch { tall.animateTo(0f, Motion.islandClose.spec()) }
                     open.animateTo(0f, Motion.islandClose.spec())
                 }
+                saidCard.value = null
                 if (large) resize(false)
             }
         }
@@ -369,7 +378,15 @@ object IslandOverlay {
                     val onCircle = split.value > 0.5f && open.value < 0.5f && circle(w).inflate(TOUCH_SLACK * d).contains(down.position)
                     if (!onPill && !onCircle) { expandedKey = null; return@awaitEachGesture }
                     down.consume(); alertJob?.cancel()
-                    if (SystemNotices.current != null) { SystemNotices.dismiss(); return@awaitEachGesture } // a touch puts a message away
+                    val message = SystemNotices.current
+                    if (message != null) { // a touch puts a message away; on the battery card it also saves power, as it says
+                        val s = host
+                        if (message.kind == SystemNotices.Kind.LowBattery && s != null) {
+                            SystemControls.refresh(s)
+                            if (!SystemControls.batterySaver.value) SystemControls.toggleBatterySaver(s)
+                        }
+                        SystemNotices.dismiss(); return@awaitEachGesture
+                    }
                     StatusOverlay.holdFocus(true) // a pull from the island must not become Android's shade
                     val target = if (onCircle && !pill(w).contains(down.position)) second.value else if (open.value > 0.5f) big.value else main.value
                     val isOpen = expandedKey != null
@@ -444,7 +461,7 @@ object IslandOverlay {
             val seen = { ((1f - open.value * 3f).coerceIn(0f, 1f) * ((show.value - 0.5f) * 2f).coerceIn(0f, 1f)) }
             val small = { seen() * (1f - message.value * 2f).coerceIn(0f, 1f) }
             if (open.value < 0.4f) {
-                said.value?.takeIf { notice != null || message.value > 0.5f }?.let { n ->
+                said.value?.takeIf { words || message.value > 0.5f }?.let { n ->
                     val shown = { seen() * ((message.value - 0.5f) * 2f).coerceIn(0f, 1f) }
                     Half(shown, { w -> pill(w).left }, L.noticeSide.value, d, h0, top, Alignment.CenterStart) { NoticeLeading(n) }
                     Half(shown, { w -> pill(w).right - L.noticeSide.value * d }, L.noticeSide.value, d, h0, top, Alignment.CenterEnd) { NoticeTrailing(n) }
@@ -457,8 +474,9 @@ object IslandOverlay {
                     Box(Modifier.at({ w -> circle(w) }).graphicsLayer { alpha = small() * split.value.coerceIn(0f, 1f) }, contentAlignment = Alignment.Center) { Minimal(a) }
                 }
             }
-            val b = big.value
-            if (b != null && (expandedKey != null || open.value > 0.05f)) {
+            val c = saidCard.value
+            val b = big.value.takeIf { c == null }
+            if (c != null || b != null && (expandedKey != null || open.value > 0.05f)) {
                 Box(Modifier
                     .layout { m, c ->
                         // laid out at its final width, revealed by the growing pill
@@ -476,7 +494,10 @@ object IslandOverlay {
                         renderEffect = if (blur > 0.5f) androidx.compose.ui.graphics.BlurEffect(blur, blur) else null
                         clip = true
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(L.expandedCorner.value.dp)
-                    }) { ActivityCard(b, Modifier.padding(L.PAD.dp), island = true) }
+                    }) {
+                        if (c != null) NoticeCard(c, SystemControls.batterySaver.value)
+                        else if (b != null) ActivityCard(b, Modifier.padding(L.PAD.dp), island = true)
+                    }
             }
         }
     }

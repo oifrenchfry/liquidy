@@ -238,7 +238,7 @@ private fun StackedAlert(title: String, message: String?, onCancel: () -> Unit, 
     }
 }
 
-private const val ALERT_START_SCALE_DELTA = 0.1f // [ESTIMATED]
+private const val ALERT_START_SCALE_DELTA = 0.18f // [MEASURED ±0.04] appears larger and shrinks into place, youtube R3X_hAFU38U 0:25
 private const val ALERT_LONE_TITLE_TOP = 8f
 // [MEASURED] title and message sit 23 pt in from the dialog's edge, the title's centre 30 pt below its top (RESEARCH "Delete dialog")
 private const val ALERT_TEXT_INSET = 9f
