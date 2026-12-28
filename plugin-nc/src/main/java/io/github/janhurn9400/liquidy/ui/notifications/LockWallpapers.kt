@@ -79,7 +79,7 @@ object LockWallpapers {
 
     const val WEATHER = "weather"
     const val ASTRONOMY = "astronomy"
-    private val skies = listOf("Moon", "Solar System", "Stars")
+    private val skies = listOf("Moon", "Solar System", "Earth")
 
     /** Code and daylight where you are; without a location a clear sky by the clock. */
     private fun weatherNow(): Pair<Int, Boolean> {
