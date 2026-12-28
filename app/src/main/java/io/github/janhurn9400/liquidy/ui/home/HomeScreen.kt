@@ -1,5 +1,7 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -221,8 +223,9 @@ fun HomeScreen(
         Unit
     } }
     // Nothing open over the Home Screen and nothing moving it: the Clock's second hand may sit on its own surface
+    var fingerDown by remember { mutableStateOf(false) } // a pressed icon dims: the hand has to be in the window then
     val handMayFloat: () -> Boolean = remember(model, pager) { {
-        !pager.isDragging && !pager.position.isRunning && pager.pos == pager.pos.roundToInt().toFloat() &&
+        !fingerDown && !pager.isDragging && !pager.position.isRunning && pager.pos == pager.pos.roundToInt().toFloat() &&
             !model.editing && model.drag == null && model.pickupGhost == null && model.folderFly == null &&
             model.openFolder == null && model.contextMenu == null && model.iconSheet == null && model.iconPickerFor == null &&
             model.widgetConfigKey == null && model.widgetLanding == null && model.stackEditKey == null &&
@@ -238,7 +241,16 @@ fun HomeScreen(
     CompositionLocalProvider(LocalGlassBackdrop provides liveBackdrop, LocalWallpaper provides wallpaper,
         io.github.janhurn9400.liquidy.glass.LocalWallpaperBlur provides wallpaperBlur,
         io.github.janhurn9400.liquidy.glass.LocalGlassSlide provides glassSlide) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) {
+        // only watches (first pass, nothing consumed)
+        awaitEachGesture {
+            try {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                fingerDown = true
+                while (awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }) Unit
+            } finally { fingerDown = false }
+        }
+    }) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val navBarPx = androidx.compose.foundation.layout.WindowInsets.navigationBars

@@ -51,13 +51,15 @@ fun LiveIcon(kind: LiveIcons.Kind, label: String, colors: LiveIcons.Colors, modi
     val floating by remember(onSurface, focused, mayFloat, shown) {
         derivedStateOf { onSurface && focused && mayFloat?.invoke() == true && shown() }
     }
-    if (moving) LaunchedWhileStarted(kind, floating) {
+    // true while the surface has the hand on screen: the window draws it until then, and again before it is taken away
+    var onScreen by remember { mutableStateOf(false) }
+    if (moving) LaunchedWhileStarted(kind, onScreen) {
         val power = context.getSystemService(PowerManager::class.java)
         while (true) {
             // no ticking on a page out of view: each step would still ask for a frame
             if (!shown()) snapshotFlow { shown() }.first { it }
             now = LocalDateTime.now()
-            if (floating) { delay(10_000L - System.currentTimeMillis() % 10_000L); continue } // only the face
+            if (onScreen) { delay(10_000L - System.currentTimeMillis() % 10_000L); continue } // only the face
             val step = if (power.isPowerSaveMode) Motion.CLOCK_ICON_SAVER_STEP_MS else Motion.CLOCK_ICON_STEP_MS
             delay(step - System.currentTimeMillis() % step)
         }
@@ -80,13 +82,16 @@ fun LiveIcon(kind: LiveIcons.Kind, label: String, colors: LiveIcons.Colors, modi
         Canvas(Modifier.matchParentSize().graphicsLayer()) {
             drawIntoCanvas { LiveIcons.draw(it.nativeCanvas, size.width, kind, face, colors, withSecond = false) }
         }
-        if (onSurface) SurfaceHand(colors, Modifier.matchParentSize()) { floating }
-        if (!floating) Canvas(Modifier.matchParentSize().graphicsLayer()) {
+        if (onSurface) SurfaceHand(colors, Modifier.matchParentSize(), { floating }) { onScreen = it }
+        if (!onScreen) Canvas(Modifier.matchParentSize().graphicsLayer()) {
             val degrees = time().let { (it.second + it.nano / 1e9f) * 6f }
             drawIntoCanvas { LiveIcons.secondHand(it.nativeCanvas, size.width, degrees, colors) }
         }
     }
 }
+
+/** How long both the window and the surface draw the hand while it changes over: two frames at 60 Hz. */
+private const val HANDOVER_MS = 34L
 
 /**
  * Set around the icons of the Home Screen pages and the dock: whether nothing covers or moves them right now. null
@@ -108,12 +113,13 @@ private val handOnSurface: Boolean by lazy {
 }
 
 @Composable
-private fun SurfaceHand(colors: LiveIcons.Colors, modifier: Modifier, floating: () -> Boolean) {
+private fun SurfaceHand(colors: LiveIcons.Colors, modifier: Modifier, floating: () -> Boolean, onScreen: (Boolean) -> Unit) {
     val context = LocalContext.current
     val view = remember {
         SurfaceView(context).apply { setZOrderOnTop(true); holder.setFormat(PixelFormat.TRANSLUCENT) }
     }
     val on by androidx.compose.runtime.rememberUpdatedState(floating)
+    val report by androidx.compose.runtime.rememberUpdatedState(onScreen)
     LaunchedWhileStarted(view, colors) {
         val power = context.getSystemService(PowerManager::class.java)
         withContext(Dispatchers.Default) {
@@ -130,14 +136,20 @@ private fun SurfaceHand(colors: LiveIcons.Colors, modifier: Modifier, floating: 
             }
             try {
                 snapshotFlow { on() }.collectLatest { float ->
-                    if (!float) post(false)
+                    if (!float) {
+                        report(false) // the window draws the hand again; only then empty the surface, or it blinks
+                        delay(HANDOVER_MS)
+                        post(false)
+                    }
+                    var up = false
                     while (float) {
                         post(true)
+                        if (!up) { delay(HANDOVER_MS); report(true); up = true }
                         val step = if (power.isPowerSaveMode) Motion.CLOCK_ICON_SAVER_STEP_MS else Motion.CLOCK_ICON_STEP_MS
                         delay(step - System.currentTimeMillis() % step)
                     }
                 }
-            } finally { post(false) } // the window behind stops: nothing of the hand stays behind
+            } finally { report(false); post(false) } // the window behind stops: nothing of the hand stays behind
         }
     }
     AndroidView({ view }, modifier)
