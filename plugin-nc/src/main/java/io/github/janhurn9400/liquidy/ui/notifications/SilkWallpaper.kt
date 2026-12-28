@@ -168,7 +168,8 @@ object SilkWallpaper {
         val out = IntArray(w * h)
         val perShadow = FloatArray(n) { 64f / ((if (it == FRONT) 0.034f else 0.022f) * h) }
         val perGlow = 64f / (0.006f * h)
-        for (y in 0 until h) {
+        // rows don't depend on each other: all cores, this is waited for while the Lock Screen comes up
+        java.util.stream.IntStream.range(0, h).parallel().forEach { y ->
             val v = (y + 0.5f) / h
             val calm = 1f - 0.55f * step(0.66f, 1f, v)
             for (x in 0 until w) {
@@ -244,11 +245,11 @@ object SilkWallpaper {
         val map = maps.get(id) ?: map(mw, mh, at).also { maps.put(id, it) }
         val table = table(look)
         val pixels = IntArray(mw * mh)
-        for (y in 0 until mh) for (x in 0 until mw) {
+        java.util.stream.IntStream.range(0, mh).parallel().forEach { y -> for (x in 0 until mw) {
             val p = map[y * mw + x]
             val c = table[((p and 0x3FFF) shl 2) or ((x and 1) or (y and 1 shl 1))]
             pixels[y * mw + x] = if (front) (c and 0xFFFFFF) or ((p ushr 14) shl 24) else c
-        }
+        } }
         var out = Bitmap.createBitmap(pixels, mw, mh, Bitmap.Config.ARGB_8888)
         if (mw != w || mh != h) out = Bitmap.createScaledBitmap(out, w, h, true)
         cache.put(key, out)

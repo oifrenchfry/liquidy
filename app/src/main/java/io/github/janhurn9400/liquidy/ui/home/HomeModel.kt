@@ -406,9 +406,11 @@ class HomeModel(
             "android" -> androidWidgetOffersXl(w.appWidgetId)
             else -> w.type in io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.extraLarge
         }
-        // one already placed larger keeps its size as a step, so it can be taken down to small
-        widgets[key]?.takeIf { it.type in io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.smallOnly }
-            ?.let { return listOf(WIDGET_SIZES.first(), it.cols to it.rows).distinct() }
+        // one already placed larger keeps its size as a step, so it can be taken down
+        widgets[key]?.let { w ->
+            io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.limited[w.type]
+                ?.let { n -> return (WIDGET_SIZES.take(n) + (w.cols to w.rows)).distinct() }
+        }
         return if (widgets[key]?.let(::xl) == true) WIDGET_SIZES + WIDGET_XL else WIDGET_SIZES
     }
 

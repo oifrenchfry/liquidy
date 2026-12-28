@@ -86,8 +86,12 @@ object SpaceCamera {
         return if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).let { it * it * it } / 2f
     }
 
+    /**
+     * Whether the flight is going on, i.e. frames are wanted at full rate. Goes by the clock: with the zoom switched off
+     * nothing reads [progress] to its end, and the wallpaper stayed at 60 frames a second from the first unlock on.
+     */
     @get:Synchronized
-    val flying: Boolean get() = since != 0L
+    val flying: Boolean get() = mode != OFF && since != 0L && SystemClock.uptimeMillis() - since < Motion.astronomyZoom.value * 1000f
 
     /**
      * The camera that shows the scene point ([x0], [y0]) at ([x1], [y1]) on screen, [zoom] times as large, [progress] of

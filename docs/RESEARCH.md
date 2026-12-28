@@ -331,15 +331,17 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
   whenever System UI reports the shade while a panel is open.
 - No zones on the lock screen, in apps switched off, below 600 dp screen height (landscape), or while an app hides the status bar.
 
-## Keeping Android's shade out of the pull (2026-12-26, from AOSP source, not yet tried on a phone)
+## Keeping Android's shade out of the pull (2026-12-26, revised 12-28; from AOSP source)
 - Without root / Shizuku `statusbar-expansion` can't be disabled. The takeover comes from
-  `DisplayPolicy.requestTransientBars`: on a swipe from the top edge, when the window controlling the bars does not use
+  `DisplayPolicy.requestTransientBars`: on a swipe from the top edge, when the focused window does not use
   `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`, it calls `transferTouch()` on the status bar (android16-release and main).
-- The controlling window is the focused one. So the pull zones take focus while a finger is on them, and our panels
-  and the search page take it only after asking for transient bars (`StatusOverlay.keepShadeAway` / `holdFocus`).
-  Without that, a swipe from the top of an open Control Center or Notification Center also pulled the shade.
-- The focus change has to reach the window manager before the finger passes Android's swipe distance; the earlier
-  fallback (dismiss the shade) stays for when it doesn't. A pull on the Dynamic Island itself is not covered.
+  The swipe counts after 24 dp (`system_gestures_distance_threshold`).
+- First try (zone changes its own flags on touch) passed on the Pixel with simulated swipes but not with a finger:
+  the focus change waits for the next frame. Now a 1 px guard window is ADDED on touch-down (`StatusOverlay.holdFocus`);
+  adding moves the focus within the call. The request travels in the added parameters
+  (`SYSTEM_UI_FLAG_IMMERSIVE_STICKY`, mapped by ViewRootImpl), also for our panels and the search page.
+- Not covered: Lock Screen and phone landscape (no pull zones there), and root-free Android may still win if the
+  system is stalled; the fallback that dismisses the shade stays. Not yet tried on a phone.
 
 ## Half-built features finished (2026-12-23)
 | ID | Value | Status |

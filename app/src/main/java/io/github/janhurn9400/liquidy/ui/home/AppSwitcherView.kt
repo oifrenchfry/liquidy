@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -52,6 +53,7 @@ import io.github.janhurn9400.liquidy.data.AppSwitcher
 import io.github.janhurn9400.liquidy.design.SwitcherLayout
 import io.github.janhurn9400.liquidy.motion.Motion
 import io.github.janhurn9400.liquidy.ui.Inter
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -101,7 +103,7 @@ private fun Stack(model: HomeModel, tasks: List<AppSwitcher.Task>, width: Dp, he
     val last = (tasks.size - 1).coerceAtLeast(0).toFloat()
     LaunchedEffect(last) { if (position.value > last) position.animateTo(last, Motion.switcherSnap.spec()) }
     Box(modifier.fillMaxWidth().draggable(
-        rememberDraggableState { d -> scope.launch { position.snapTo((position.value + d / step).coerceIn(0f, last)) } },
+        rememberDraggableState { d -> scope.launch(start = CoroutineStart.UNDISPATCHED) { position.snapTo((position.value + d / step).coerceIn(0f, last)) } },
         Orientation.Horizontal,
         onDragStopped = { velocity ->
             val speed = velocity / step
@@ -146,14 +148,23 @@ private fun Card(model: HomeModel, task: AppSwitcher.Task, width: Dp, height: Dp
     val lift = remember(task.id) { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val quitAt = with(LocalDensity.current) { height.toPx() } * SwitcherLayout.QUIT_AT
+    val gone = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
     Column(modifier.width(width).graphicsLayer { translationY = lift.value }
-        .draggable(rememberDraggableState { d -> scope.launch { lift.snapTo((lift.value + d).coerceAtMost(0f)) } }, Orientation.Vertical,
-            onDragStopped = { velocity ->
-                if (lift.value < -quitAt || velocity < -SwitcherLayout.QUIT_FLING.dp.value * context.resources.displayMetrics.density) {
-                    lift.animateTo(-quitAt / SwitcherLayout.QUIT_AT * 1.5f, Motion.switcherQuit.spec(), velocity)
-                    AppSwitcher.quit(task)
-                } else lift.animateTo(0f, Motion.switcherQuit.spec(), velocity)
-            })) {
+        .draggable(rememberDraggableState { d ->
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { lift.snapTo((lift.value + d).coerceAtMost(0f)) }
+        }, Orientation.Vertical, onDragStopped = { velocity ->
+            if (lift.value < -quitAt || velocity < -SwitcherLayout.QUIT_FLING.dp.value * context.resources.displayMetrics.density) {
+                // The card leaves the list once it is off the screen, not when the spring has come to rest: that
+                // left a gap for most of a second. A touch on the flying card must not keep it either.
+                var quit = false
+                fun quitOnce() { if (!quit) { quit = true; AppSwitcher.quit(task) } }
+                try {
+                    lift.animateTo(-gone * 1.5f, Motion.switcherQuit.spec(), velocity) { if (value <= -gone) quitOnce() }
+                } finally {
+                    quitOnce()
+                }
+            } else lift.animateTo(0f, Motion.switcherQuit.spec(), velocity)
+        })) {
         Row(Modifier.height(SwitcherLayout.HEADER.dp).padding(start = SwitcherLayout.HEADER_INSET.dp), verticalAlignment = Alignment.CenterVertically) {
             app?.let { Image(it.icon, null, Modifier.size(SwitcherLayout.ICON.dp)); Spacer(Modifier.width(8.dp)) }
             // An older card's name would run under the newer one's: only its icon stays.

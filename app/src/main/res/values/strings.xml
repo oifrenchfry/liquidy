@@ -866,4 +866,5 @@
     <string name="notes_no_more">No additional text</string>
     <string name="widget_contacts_call">Call</string>
     <string name="widget_contacts_message">Message</string>
+    <string name="widget_world_clock">World Clock</string>
 </resources>

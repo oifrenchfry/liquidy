@@ -34,7 +34,7 @@ class AppWidgets(private val context: Context, private val host: AndroidWidgetHo
 
     fun sizes(app: AppEntry): List<Pair<Int, Int>> {
         val type = ownType(app)
-        val offered = if (type in IosWidgetTypes.smallOnly) WIDGET_SIZES.take(1) else if (type != null) WIDGET_SIZES + (if (type in IosWidgetTypes.extraLarge) listOf(WIDGET_XL) else emptyList())
+        val offered = if (type in IosWidgetTypes.limited) WIDGET_SIZES.take(IosWidgetTypes.limited.getValue(type!!)) else if (type != null) WIDGET_SIZES + (if (type in IosWidgetTypes.extraLarge) listOf(WIDGET_XL) else emptyList())
             else providers(app).flatMap(host::iosSizes)
         return (WIDGET_SIZES + WIDGET_XL).filter { it in offered }
     }

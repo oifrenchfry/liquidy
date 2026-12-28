@@ -51,7 +51,7 @@ object SmartRotate {
                 (if (rainSoon) 6f else 0f) + (if (hour in 6..9) 4f else 1f)
             }
             IosWidgetTypes.PHOTOS -> if (hour in 19..22) 3f else 1f
-            IosWidgetTypes.CLOCK -> 1f
+            IosWidgetTypes.CLOCK, IosWidgetTypes.WORLD_CLOCK -> 1f
             else -> {
                 // Android widget: how in-demand its app is right now (rank in the app suggestions)
                 val pkg = w.provider?.substringBefore('/') ?: return 0f
