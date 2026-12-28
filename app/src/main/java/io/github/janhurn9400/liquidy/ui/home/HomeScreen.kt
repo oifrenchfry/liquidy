@@ -348,6 +348,8 @@ fun HomeScreen(
 
         // ── Dragging an icon (shared by home gestures and App Library category) ──────────
         val dragEdgeJob = remember { arrayOfNulls<Job>(1) }
+        // Page an edge flip is on its way to: a release during the flip lands there
+        val dragFlipPage = remember { arrayOfNulls<Int>(1) }
         /** Finger moves while dragging: update target, at the edge page on after M-EDGE or create a new page. */
         fun iconDragMove(pos: Offset) {
             // unfolded (Duo): page under the finger — two pages are visible at once
@@ -390,14 +392,18 @@ fun HomeScreen(
                         if (dir < 0 && cur <= 0) {
                             if (model.insertPageFront()) {
                                 pager.position.snapTo(pager.position.value + 1f)
+                                dragFlipPage[0] = 0
                                 pager.animateTo(0, 0f)
+                                dragFlipPage[0] = null
                                 model.drag?.let { dr -> model.updateDrag(dr.pointer, geo, 0, pageOffsetPx(0)) }
                             }
                             break
                         }
                         val target = (cur + dir).coerceIn(0, pager.pageCount - 1)
                         if (target == cur) break
+                        dragFlipPage[0] = target
                         pager.animateTo(target, 0f)
+                        dragFlipPage[0] = null
                         model.drag?.let { dr -> model.updateDrag(dr.pointer, geo, target, pageOffsetPx(target)) }
                         delay((Motion.edgeFlipRepeat.value - Motion.edgeFlipDelay.value).coerceAtLeast(0f).toLong())
                     }
@@ -423,6 +429,15 @@ fun HomeScreen(
         }
         fun iconDragEnd() {
             dragEdgeJob[0]?.cancel(); dragEdgeJob[0] = null
+            // The item lands where the finger lets go, also when that is quicker than the reflow delay (user: it jumped
+            // back to where it came from after a quick drag to another page)
+            val flip = dragFlipPage[0]; dragFlipPage[0] = null
+            model.drag?.let { dr ->
+                if (flip == null && pager.pos < -0.5f) return@let // Today view: no home page under the finger
+                val left = flip ?: pager.pos.roundToInt().coerceAtLeast(0)
+                val page = if (geo.unfolded && dr.pointer.x > w / 2) left + 1 else left
+                model.releaseDrag(geo, page, geo.pageShift((page - left).toFloat()), flipped = flip != null)
+            }
             // Dropping on a folder/app: icon flies into its mini slot (M-MERGE-DROP) instead of disappearing
             val d = model.drag
             val target = d?.mergeTarget
@@ -444,6 +459,7 @@ fun HomeScreen(
                 }
             } else null
             model.drop(geo, pager.pos)
+            flip?.let { scope.launch { pager.animateTo(it) } }
             // new folder from two apps: target is now the folder that appeared in place of the target app
             fly?.let { f -> model.flyIntoFolder(FolderFly(f.key, model.folderContaining(f.key) ?: f.folder, f.from, f.to)) }
         }

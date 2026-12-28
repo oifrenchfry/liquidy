@@ -1368,6 +1368,19 @@ class HomeModel(
         }
     }
 
+    /**
+     * The finger lets go over [page]: the target is taken from here, not from the last reflow, which lags behind by
+     * M-REFLOW.delay and stays behind over an icon. [flipped]: a page change was still running, so a folder hint is from
+     * the page before.
+     */
+    fun releaseDrag(geo: HomeGeometry, page: Int, pagerOffsetPx: Float, flipped: Boolean = false) {
+        val d = drag ?: return
+        if (flipped) d.mergeTarget = null
+        // never over the home screen yet (just pulled from the App Library) → stays as it was
+        if (d.mergeTarget != null || d.hover == null) return
+        computeTarget(d, geo, page, pagerOffsetPx)?.let { d.hover = it }
+    }
+
     /** Widget dragged over an equally sized widget (centres close together) → stack target (iOS). */
     private fun findStackCandidate(d: DragState, geo: HomeGeometry, page: Int, pagerOffsetPx: Float): String? {
         val spec = widgets[d.key] ?: return null
