@@ -19,9 +19,9 @@ import android.os.HandlerThread
 import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
+import io.github.janhurn9400.liquidy.glass.MovingWallpaper
 import io.github.janhurn9400.liquidy.glass.SpaceCamera
 import io.github.janhurn9400.liquidy.glass.SpaceScene
-import io.github.janhurn9400.liquidy.motion.Motion
 
 /**
  * Draws one [SpaceScene]; Android wants one service class per wallpaper, listed below. Like the video wallpaper it moves only while it can be seen: not behind apps, with the display
@@ -39,6 +39,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         private var picture: SpaceScene.Picture? = null
         private var copy: GpuCopy? = null // sky thread
         @Volatile private var copyFailed = false
+        @Volatile private var restMs = 50L // between frames while the camera rests
         @Volatile private var play = false
         private var width = 0
         private var height = 0
@@ -77,7 +78,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
             override fun run() {
                 draw()
                 // smooth while the camera flies (a second or so), then back to the slow pace
-                if (play) handler.postDelayed(this, if (SpaceCamera.flying) FLIGHT_FRAME_MS else (1000 / Motion.spaceFps.value).toLong())
+                if (play) handler.postDelayed(this, if (SpaceCamera.flying) FLIGHT_FRAME_MS else restMs)
             }
         }
 
@@ -127,6 +128,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
 
         private fun update() {
             play = isVisible && power.isInteractive && !power.isPowerSaveMode
+            if (play) restMs = MovingWallpaper.spaceRestMs()
             if (play) moving.add(this) else moving.remove(this)
             SpaceScene.setPlaying(moving.isNotEmpty())
             handler.removeCallbacks(frame)
