@@ -59,7 +59,8 @@ object MovingWallpaper {
     suspend fun runSpace(context: Context, sky: SpaceScene.Sky, screenW: Int, screenH: Int) {
         val limit = measuring("glasscopy")
         if (limit == 0) return
-        val rest = spaceRestMs()
+        // the glass needs fewer frames than the picture: each one redraws the whole window over it
+        val rest = max(spaceRestMs(), (1000 / Motion.spaceGlassFps.value).toLong())
         copy(context, screenW, screenH, max(screenW, screenH) / SPACE_DOWNSCALE,
             { SpaceWallpaperService.frameSource(sky)?.takeUnless { limit == 1 && available } }) {
             if (SpaceCamera.flying) FLIGHT_FRAME_MS else rest

@@ -39,6 +39,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         private var picture: SpaceScene.Picture? = null
         private var copy: GpuCopy? = null // sky thread
         @Volatile private var copyFailed = false
+        private var copyMisses = 0 // sky thread
         @Volatile private var restMs = 50L // between frames while the camera rests
         @Volatile private var play = false
         private var width = 0
@@ -57,7 +58,13 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
                 done(runCatching {
                     val c = copy?.takeIf { it.width == w && it.height == h }
                         ?: run { copy?.close(); GpuCopy(w, h).also { copy = it } }
-                    c.draw(paint, fullW, fullH)
+                    c.draw(paint, fullW, fullH).also {
+                        // a frame that doesn't arrive now and then is just skipped (the glass keeps the one before)
+                        if (it != null) copyMisses = 0 else if (++copyMisses >= MAX_MISSES) {
+                            android.util.Log.w("SpaceWallpaper", "no copy for the glass: nothing drawn $MAX_MISSES times")
+                            copyFailed = true
+                        }
+                    }
                 }.onFailure {
                     android.util.Log.w("SpaceWallpaper", "no copy for the glass", it)
                     copyFailed = true // from then on the frame is read off the surface instead
@@ -164,7 +171,8 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         private val renderer = HardwareRenderer().apply { setSurface(reader.surface); setContentRoot(node) }
         private val held = ArrayDeque<Image>() // still drawn from: not to be rendered into again
 
-        fun draw(paint: Paint, fullWidth: Int, fullHeight: Int): Bitmap {
+        /** null = no frame came out this time (seen on a Pixel right after the start). */
+        fun draw(paint: Paint, fullWidth: Int, fullHeight: Int): Bitmap? {
             while (held.size >= COPIES) held.removeFirst().close()
             val canvas = node.beginRecording()
             // the same picture with fewer pixels: the shader keeps working in the screen's coordinates
@@ -172,7 +180,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
             canvas.drawRect(0f, 0f, fullWidth.toFloat(), fullHeight.toFloat(), paint)
             node.endRecording()
             renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
-            val image = reader.acquireNextImage()
+            val image = reader.acquireLatestImage() ?: return null
             held.addLast(image)
             return image.hardwareBuffer!!.use { Bitmap.wrapHardwareBuffer(it, null)!! }
         }
@@ -188,6 +196,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
     companion object {
         /** Frames the glass may still be drawing: the one it shows and the ones before. */
         private const val COPIES = 4
+        private const val MAX_MISSES = 20
 
         /** Which of ours a service class name is, or null. */
         fun skyOf(serviceName: String?): SpaceScene.Sky? = when (serviceName) {

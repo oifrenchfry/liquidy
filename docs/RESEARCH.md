@@ -1151,3 +1151,8 @@ still a guess (the recordings hold the frame). Not phone-checked.
 Source: a 60 fps screen recording of iOS 27 in youtube.com/watch?v=R3X_hAFU38U at 0:25. [MEASURED ±1 frame] the menu's
 words fade first; the dialog fades in about 1.18x its size and shrinks into place in about 0.2 s without overshoot.
 Closing is not measured (same spring). Button order and layout match the earlier measurement.
+
+Measured after it (build 2424169805b9, ticks in 30 s, lower is better): as it was 1436, glass keeping one still picture 333,
+no copy 235, wallpaper at 10 frames 812. So redrawing the window for each new glass frame is the cost. At rest the glass now
+takes 10 frames a second (M-SPACE.glassFps [ESTIMATED]), the wallpaper stays at 20. The GPU copy had failed on the Pixel
+(no frame on the first try, then given up for good); missing frames are now skipped. Not measured yet.
