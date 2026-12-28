@@ -33,6 +33,16 @@ object MovingWallpaper {
     private const val KEPT = 3
     private const val SPACE_DOWNSCALE = 2 // their picture is sharp and the glass over it clear [ESTIMATED]
 
+    // For measuring what the moving wallpaper costs on a phone (`adb shell setprop debug.liquidy.…`, then leave Home and
+    // come back): spacefps = frames a second at rest; glasscopy 1 = the glass keeps one still copy, 0 = gets none.
+    private fun measuring(name: String): Int? = runCatching {
+        (Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+            .invoke(null, "debug.liquidy.$name") as String).toInt()
+    }.getOrNull()
+
+    /** Time between two frames of a space wallpaper at rest, of the picture and of the glass's copy. */
+    internal fun spaceRestMs(): Long = (1000 / (measuring("spacefps")?.coerceIn(1, 60)?.toFloat() ?: Motion.spaceFps.value)).toLong()
+
     /** The newest copy, stretched over the screen like Android shows the video. Read while drawing only. */
     internal var frame: Shader? by mutableStateOf(null, neverEqualPolicy())
         private set
@@ -46,10 +56,15 @@ object MovingWallpaper {
         copy(context, screenW, screenH, VIDEO_LONG_SIDE_PX, { VideoWallpaper.frameSource() }) { VIDEO_FRAME_MS }
 
     /** The same for the space wallpapers, at their own pace. */
-    suspend fun runSpace(context: Context, sky: SpaceScene.Sky, screenW: Int, screenH: Int) =
-        copy(context, screenW, screenH, max(screenW, screenH) / SPACE_DOWNSCALE, { SpaceWallpaperService.frameSource(sky) }) {
-            if (SpaceCamera.flying) FLIGHT_FRAME_MS else (1000 / Motion.spaceFps.value).toLong()
+    suspend fun runSpace(context: Context, sky: SpaceScene.Sky, screenW: Int, screenH: Int) {
+        val limit = measuring("glasscopy")
+        if (limit == 0) return
+        val rest = spaceRestMs()
+        copy(context, screenW, screenH, max(screenW, screenH) / SPACE_DOWNSCALE,
+            { SpaceWallpaperService.frameSource(sky)?.takeUnless { limit == 1 && available } }) {
+            if (SpaceCamera.flying) FLIGHT_FRAME_MS else rest
         }
+    }
 
     // Unlike the still-picture wallpaper, Android doesn't zoom a live wallpaper's surface: it only does for services that
     // ask for it (WallpaperService.Engine.shouldZoomOutWallpaper, hidden, false by default), so the copy is drawn 1:1.
