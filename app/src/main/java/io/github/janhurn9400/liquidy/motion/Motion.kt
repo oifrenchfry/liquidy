@@ -175,8 +175,8 @@ object Motion {
     val edgeNudge = iosSpring("M-EDGE.nudge", "Edge: jolt", response = 0.1f, dampingFraction = 1f)
     val edgeFlipRepeat = tunable("M-EDGE.repeat", "Next page change after", "Editing", 900f, 200f, 2000f, "ms")
 
-    // M-ALERT — delete dialog open/close. [ESTIMATED]
-    val alert = iosSpring("M-ALERT", "Dialog", response = 0.35f, dampingFraction = 0.85f)
+    // M-ALERT — delete dialog: settles in about 0.2 s without overshoot [MEASURED, a 60 fps screen recording of iOS 27]
+    val alert = iosSpring("M-ALERT", "Dialog", response = 0.25f, dampingFraction = 1.0f)
 
     // ── Phase 3: folders ─────────────────────────────────────────────────────────────
     // M-FOLDER — opening AND closing. [MEASURED] response 0.34 s, ζ 1.0, out of the folder icon

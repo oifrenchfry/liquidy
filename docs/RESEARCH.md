@@ -1145,3 +1145,9 @@ Source: screen recordings of iOS 27 in youtube.com/watch?v=FKIxM9cPJgM (6:44 hea
 Ours names Android's Battery Saver, turns it on by a tap (where a launcher may), and has no charge ring for headphones
 (their level needs the Nearby devices permission). Other messages stay words beside the camera; how long a card stays is
 still a guess (the recordings hold the frame). Not phone-checked.
+
+### Delete dialog motion (M-ALERT, 2026-12-28)
+
+Source: a 60 fps screen recording of iOS 27 in youtube.com/watch?v=R3X_hAFU38U at 0:25. [MEASURED ±1 frame] the menu's
+words fade first; the dialog fades in about 1.18x its size and shrinks into place in about 0.2 s without overshoot.
+Closing is not measured (same spring). Button order and layout match the earlier measurement.
