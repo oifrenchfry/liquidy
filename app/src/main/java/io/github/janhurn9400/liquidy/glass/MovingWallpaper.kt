@@ -31,7 +31,7 @@ object MovingWallpaper {
     private const val VIDEO_LONG_SIDE_PX = 480
     private const val FLIGHT_FRAME_MS = 16L // as the space wallpapers draw while their camera flies
     private const val KEPT = 3
-    private const val SPACE_DOWNSCALE = 2 // their picture is sharp and the glass over it clear [ESTIMATED]
+    private const val SPACE_DOWNSCALE = 2 // if their frame has to be read off the surface after all [ESTIMATED]
 
     // For measuring what the moving wallpaper costs on a phone (`adb shell setprop debug.liquidy.…`, then leave Home and
     // come back): spacefps = frames a second at rest; glasscopy 1 = the glass keeps one still copy, 0 = gets none.
@@ -100,7 +100,9 @@ object MovingWallpaper {
                 // a paused wallpaper needs one copy only, plus the one it stopped on
                 if (!busy && source != null && (source.playing || wasPlaying || !available)) {
                     wasPlaying = source.playing
-                    val scale = longSide.toFloat() / max(source.width, source.height)
+                    // a picture drawn again costs the processor the same at any size: full size, as sharp as the wallpaper
+                    // around the glass. Only a copy read off the surface is made small.
+                    val scale = if (source.grab != null) 1f else longSide.toFloat() / max(source.width, source.height)
                     val w = (source.width * scale).roundToInt().coerceAtLeast(1)
                     val h = (source.height * scale).roundToInt().coerceAtLeast(1)
                     busy = true

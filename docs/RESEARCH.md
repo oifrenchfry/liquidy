@@ -1159,3 +1159,5 @@ Measured after it (build 2424169805b9, ticks in 30 s, lower is better): as it wa
 no copy 235, wallpaper at 10 frames 812. So redrawing the window for each new glass frame is the cost. At rest the glass now
 takes 10 frames a second (M-SPACE.glassFps [ESTIMATED]), the wallpaper stays at 20. The GPU copy had failed on the Pixel
 (no frame on the first try, then given up for good); missing frames are now skipped. Not measured yet.
+The GPU copy (ImageReader surface) is full size: at half size the glass looked soft next to the sharp wallpaper (user, on the
+Pixel). This costs graphics work, not processor time (not measured).
