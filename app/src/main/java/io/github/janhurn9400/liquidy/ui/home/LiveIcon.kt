@@ -100,16 +100,16 @@ private const val HANDOVER_MS = 34L
 val LocalHandMayFloat = androidx.compose.runtime.staticCompositionLocalOf<(() -> Boolean)?> { null }
 
 /**
- * Under test, off unless `adb shell setprop debug.liquidy.surfaceclock 1` was set before Liquidy started: at rest the
- * second hand is drawn on a surface of its own, so that its steps don't redraw the window (about half the processor time
- * on the Pixel). The surface lies on top of the whole window, so it is emptied the moment anything opens or moves
- * ([LocalHandMayFloat]) and the hand is drawn in the window again.
+ * At rest the second hand is drawn on a surface of its own, so that its steps don't redraw the window (Pixel, Clock page
+ * idle: about 20 % → 8 % of one core). The surface lies on top of the whole window, so it is emptied the moment anything
+ * touches, opens or moves ([LocalHandMayFloat]) and the hand is drawn in the window again.
+ * `adb shell setprop debug.liquidy.surfaceclock 0` before Liquidy starts turns it off, to compare.
  */
 private val handOnSurface: Boolean by lazy {
     runCatching {
         Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
-            .invoke(null, "debug.liquidy.surfaceclock") == "1"
-    }.getOrDefault(false)
+            .invoke(null, "debug.liquidy.surfaceclock") != "0"
+    }.getOrDefault(true)
 }
 
 @Composable
