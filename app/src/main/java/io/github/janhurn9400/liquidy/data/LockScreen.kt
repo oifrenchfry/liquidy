@@ -60,6 +60,13 @@ object LockScreen {
     var search: Pull? = null
     var widgets: Pull? = null
 
+    /** Liquidy's lock screen is in front, so the home screen behind it can't be resumed yet. */
+    var up = false
+    /** When the lock screen last slid away to whatever is behind it (uptime ms): the home zoom needn't wait then. */
+    var slidAwayAt = Long.MIN_VALUE / 2
+    /** Set by the home screen: an app was opened from the lock screen, so home isn't what gets revealed. */
+    var onLeftForApp: (() -> Unit)? = null
+
     /** Set by the lock screen: asks Android to unlock, then runs the action. */
     var unlocker: ((() -> Unit) -> Unit)? = null
 
@@ -111,5 +118,17 @@ object LockScreen {
         }.onFailure { android.util.Log.w("LockScreen", "can't show", it) }
     }
 
+    /**
+     * Android keeps the bottom edge for its own swipe, also over our lock screen: that one starts Home, which can't
+     * show while locked, so Android's lock screen appeared. The home screen hands such a swipe back here.
+     */
+    fun swipedHome(home: Context) {
+        runCatching {
+            home.startActivity(Intent().setClassName(home, ACTIVITY).putExtra(EXTRA_SWIPED, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        }.onFailure { android.util.Log.w("LockScreen", "can't come back", it) }
+    }
+
+    const val EXTRA_SWIPED = "swipedUp"
     const val ACTIVITY = "io.github.janhurn9400.liquidy.ui.lock.LockScreenActivity"
 }

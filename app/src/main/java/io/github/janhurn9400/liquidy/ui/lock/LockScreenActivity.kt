@@ -5,6 +5,11 @@ import io.github.janhurn9400.liquidy.plugins.CcModel
 import io.github.janhurn9400.liquidy.design.StatusOverlayLayout
 import io.github.janhurn9400.liquidy.design.DesignTokens
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import android.os.SystemClock
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.pointerInput
@@ -61,7 +66,16 @@ class LockScreenActivity : ComponentActivity() {
 
     /** Unlocked by fingerprint or face while we were up. */
     private val unlocked = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { if (!customising) close() }
+        override fun onReceive(c: Context, i: Intent) { if (!customising) leave() }
+    }
+    /** Unlocked: the sheet is on its way up, and the activity finishes once it has gone. */
+    private var leaving by mutableStateOf(false)
+
+    /** Unlocked: slide up like after a swipe, then make way. A fingerprint used to cut straight to what is behind. */
+    private fun leave() {
+        val m = model ?: return close()
+        leaving = true
+        if (m.open) m.hide()
     }
     /** Unlocked from here to change the Lock Screen: it stays up for that. */
     private var customising = false
@@ -105,6 +119,7 @@ class LockScreenActivity : ComponentActivity() {
         io.github.janhurn9400.liquidy.data.AppLocks.load(this)
         io.github.janhurn9400.liquidy.data.AppSearch.load(this)
         lock()
+        LockScreen.up = true
         LockScreen.unlocker = { action -> unlock(action) }
         LockScreen.customise = { customise() }
         LockScreen.search = search; LockScreen.widgets = today
@@ -184,8 +199,15 @@ class LockScreenActivity : ComponentActivity() {
                 LaunchedEffect(m) { snapshotFlow { m.customising }.collect { editorBars(it) } }
                 LaunchedEffect(m) {
                     m.showNow()
-                    // swiped away: unlock (and come back down if the PIN screen is cancelled)
-                    snapshotFlow { !m.open && m.shown <= 0.001f }.filter { it }.collect { unlock(null) }
+                    // swiped away: unlock as soon as the swipe commits, so the PIN screen doesn't wait for the spring to
+                    // settle (and come back down if it is cancelled)
+                    snapshotFlow { !m.open }.filter { it }.collect { if (!leaving) unlock(null) }
+                }
+                LaunchedEffect(leaving) {
+                    if (!leaving) return@LaunchedEffect
+                    withTimeoutOrNull(LEAVE_MAX_MS) { snapshotFlow { m.shown <= GONE }.first { it } }
+                    LockScreen.slidAwayAt = SystemClock.uptimeMillis()
+                    close()
                 }
             }
         }
@@ -194,26 +216,37 @@ class LockScreenActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent) // the screen went off again: fresh, fully down
         customising = false
+        leaving = false
         // still in the gallery or an editor from before: those need the passcode again
         model?.leaveEditing(this)
         LockScreen.load(this)
         lock()
+        // Android's swipe up from the bottom edge: it closes what is open on top, otherwise it unlocks like ours
+        val swiped = intent.getBooleanExtra(LockScreen.EXTRA_SWIPED, false)
+        val covered = control?.open == true || search.back() || today.back()
         control?.takeIf { it.open }?.hide()
         search.hide(); today.hide()
         model?.showNow()
+        swipeUp = swiped && !covered
     }
+
+    /** A swipe Android took: play it once we are in front again, as asking to unlock needs a visible activity. */
+    private var swipeUp = false
 
     override fun onResume() {
         super.onResume()
         NotificationStore.ensureBound(this)
         // woken within Android's "lock after" delay: there is no lock screen to stand in front of
         if (!customising && !keyguard.isKeyguardLocked && getSystemService(PowerManager::class.java).isInteractive) close()
+        else if (swipeUp) model?.hide()
+        swipeUp = false
     }
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(unlocked) }
         LockScreen.restricted = false; LockScreen.unlocker = null; LockScreen.customise = null
         StatusOverlay.setLockEditing(false)
+        LockScreen.up = false
         LockScreen.search = null; LockScreen.widgets = null
         super.onDestroy()
     }
@@ -229,14 +262,20 @@ class LockScreenActivity : ComponentActivity() {
         keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
             override fun onDismissSucceeded() {
                 LockScreen.restricted = false
-                action?.invoke()
-                close()
+                finishUnlock(action)
             }
             override fun onDismissCancelled() { model?.showNow() }
             override fun onDismissError() {
-                if (keyguard.isKeyguardLocked) model?.showNow() else { LockScreen.restricted = false; action?.invoke(); close() }
+                if (keyguard.isKeyguardLocked) model?.showNow() else { LockScreen.restricted = false; finishUnlock(action) }
             }
         })
+    }
+
+    private fun finishUnlock(action: (() -> Unit)?) {
+        if (action == null) return leave()
+        LockScreen.onLeftForApp?.invoke()
+        action()
+        close()
     }
 
     private fun close() {
@@ -252,6 +291,9 @@ class LockScreenActivity : ComponentActivity() {
 
     private companion object {
         const val ICON_PT = 40f
+        /** How much of the sheet may be left (share of its travel) when the activity finishes. */
+        const val GONE = 0.02f
+        const val LEAVE_MAX_MS = 1000L
         /** How far down from the top a pull for the Control Center may start: below Android's status bar. */
         const val CC_ZONE_PT = 90
     }

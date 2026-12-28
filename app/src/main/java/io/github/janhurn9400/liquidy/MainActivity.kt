@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         // home task — otherwise a second instance runs with its own state and an empty card shows
         // in recent apps.
         if (redirectToHomeTask()) return
+        io.github.janhurn9400.liquidy.data.LockScreen.onLeftForApp = { unlockArmed = false; model?.cancelUnlock() }
         applyOrientation(resources.configuration)
         Tunables.init(this)
 
@@ -650,7 +651,8 @@ class MainActivity : ComponentActivity() {
                 Intent.ACTION_USER_PRESENT -> {
                     log("user present resumed=${isResumed()} armed=$unlockArmed")
                     // unlocked, but not to us (an app was on top) → reset, so returning home later doesn't play it
-                    if (unlockArmed && !isResumed()) { unlockArmed = false; model?.cancelUnlock() } else startUnlockPoll()
+                    // Liquidy's own lock screen still in front is not "another app": home comes after it
+                    if (unlockArmed && !isResumed() && !io.github.janhurn9400.liquidy.data.LockScreen.up) { unlockArmed = false; model?.cancelUnlock() } else startUnlockPoll()
                 }
             }
         }
@@ -670,7 +672,10 @@ class MainActivity : ComponentActivity() {
     private fun playUnlockIfReady() {
         if (!unlockArmed || !isResumed() || keyguard.isKeyguardLocked || !power.isInteractive) return
         if (display?.state != android.view.Display.STATE_ON) return
-        if (android.os.SystemClock.uptimeMillis() - resumedAt < io.github.janhurn9400.liquidy.motion.Motion.unlockRevealDelay.value * 1000) return
+        val now = android.os.SystemClock.uptimeMillis()
+        // the wait is for Android's own reveal; after our lock screen has slid away there is none
+        val ownLockScreen = now - io.github.janhurn9400.liquidy.data.LockScreen.slidAwayAt < OWN_REVEAL_MS
+        if (!ownLockScreen && now - resumedAt < io.github.janhurn9400.liquidy.motion.Motion.unlockRevealDelay.value * 1000) return
         log("play"); unlockArmed = false; unlockHandler.removeCallbacks(unlockPoll); model?.playUnlock()
     }
     private fun log(msg: String) = android.util.Log.d("Unlock", msg)
@@ -687,6 +692,7 @@ class MainActivity : ComponentActivity() {
         // Home button/gesture while the launcher is in front → go to the first page (like iOS)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             io.github.janhurn9400.liquidy.data.AppSwitcher.close()
+            if (handBackToLockScreen()) return
             // Android's switcher gesture, handed over by the accessibility service: no way back into an icon to animate
             if (openSwitcher(intent)) return
             // Already on the home screen (focused, not brought to the front from outside) → home button: first page.
@@ -699,6 +705,16 @@ class MainActivity : ComponentActivity() {
             else { if (contract != null) returnAnimating = true; model?.onReturnFromApp(contract) }
         }
         handleDebugIntent(intent)
+    }
+
+    /** Home while Liquidy's lock screen is up and the phone locked: that was the swipe to unlock. */
+    private fun handBackToLockScreen(): Boolean {
+        val lock = io.github.janhurn9400.liquidy.data.LockScreen
+        if (!lock.up || !keyguard.isKeyguardLocked || !power.isInteractive) return false
+        // home is what gets unlocked into: let it zoom in
+        unlockArmed = true; model?.prepareUnlock()
+        lock.swipedHome(this)
+        return true
     }
 
     private fun openSwitcher(intent: Intent?): Boolean {
@@ -857,6 +873,7 @@ class MainActivity : ComponentActivity() {
         if (::repository.isInitialized) {
             io.github.janhurn9400.liquidy.data.FocusState.stop(this); io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = null
             repository.stop()
+            io.github.janhurn9400.liquidy.data.LockScreen.onLeftForApp = null
             android.app.WallpaperManager.getInstance(this).removeOnColorsChangedListener(colorsListener)
         }
         super.onDestroy()
@@ -871,4 +888,5 @@ private const val RETURN_WAIT_MS = 700L
 /** How long after resume/focus we keep checking whether the keyguard is gone and the display is on. */
 private const val UNLOCK_POLL_MAX_MS = 3000L
 private const val UNLOCK_POLL_MS = 8L
+private const val OWN_REVEAL_MS = 1500L
 private const val TAP_MS = 30L
