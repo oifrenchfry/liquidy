@@ -1,5 +1,8 @@
 package io.github.janhurn9400.liquidy.data
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,4 +22,20 @@ fun LaunchedWhileStarted(vararg keys: Any?, block: suspend CoroutineScope.() -> 
     val owner = LocalLifecycleOwner.current
     val current by rememberUpdatedState(block)
     LaunchedEffect(owner, *keys) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { current() } }
+}
+
+/**
+ * The pause between two rounds of a widget's polling loop. Home pages, Today View and the App Library stay composed
+ * while off screen, so after [kotlinx.coroutines.delay] this also waits until the widget's page shows again: a hidden
+ * widget does no work, and one that is overdue catches up the moment its page comes in.
+ */
+@Composable
+fun rememberPageDelay(): suspend (Long) -> Unit {
+    val shown = io.github.janhurn9400.liquidy.glass.LocalPageShown.current
+    return remember(shown) {
+        { ms: Long ->
+            kotlinx.coroutines.delay(ms)
+            if (!shown()) snapshotFlow { shown() }.first { it }
+        }
+    }
 }

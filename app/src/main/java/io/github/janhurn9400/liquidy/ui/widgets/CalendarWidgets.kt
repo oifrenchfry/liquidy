@@ -269,8 +269,9 @@ private fun clock(t: LocalTime, is24: Boolean) = androidx.compose.ui.text.buildA
 internal fun CalendarDays(modifier: Modifier, config: String?) {
     val context = LocalContext.current
     var now by remember { mutableStateOf(LocalDateTime.now()) }
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
     io.github.janhurn9400.liquidy.data.LaunchedWhileStarted {
-        while (true) { now = LocalDateTime.now(); kotlinx.coroutines.delay(L.tickMs) }
+        while (true) { now = LocalDateTime.now(); pause(L.tickMs) }
     }
     val events by produceState(emptyList<CalEvent>(), now.toLocalDate(), now.hour, config) {
         value = loadEvents(context, config, days = 2, max = L.listMax * 2)

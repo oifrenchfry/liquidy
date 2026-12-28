@@ -35,7 +35,6 @@ import io.github.janhurn9400.liquidy.R
 import io.github.janhurn9400.liquidy.data.NewsRepository
 import io.github.janhurn9400.liquidy.design.NewsWidgetLayout as L
 import io.github.janhurn9400.liquidy.ui.Inter
-import kotlinx.coroutines.delay
 
 private fun style(size: Float, colour: Color = Color.White, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = Inter, fontSize = size.sp, lineHeight = (size * 1.22f).sp, color = colour, fontWeight = weight)
@@ -45,11 +44,12 @@ private fun style(size: Float, colour: Color = Color.White, weight: FontWeight =
 internal fun NewsWidget(cols: Int, rows: Int, modifier: Modifier, config: String? = null) {
     val context = LocalContext.current
     val count = newsCount(cols, rows)
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
     LaunchedWhileStarted(config, count) {
         while (true) {
             NewsRepository.refresh(context, config)
             if (cols >= 4) NewsRepository.loadPictures(context, config, count)
-            delay(L.checkMs)
+            pause(L.checkMs)
         }
     }
     NewsContent(NewsRepository.stories(config), cols, rows, modifier)

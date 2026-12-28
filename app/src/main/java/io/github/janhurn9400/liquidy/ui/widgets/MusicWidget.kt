@@ -60,7 +60,6 @@ import java.io.ByteArrayOutputStream
 import io.github.janhurn9400.liquidy.data.SystemControls
 import io.github.janhurn9400.liquidy.design.MusicWidgetLayout as L
 import io.github.janhurn9400.liquidy.ui.Inter
-import kotlinx.coroutines.delay
 
 /**
  * What played lately, newest first. Android gives a launcher no other app's library, so it is what this widget saw itself.
@@ -127,6 +126,7 @@ internal object RecentlyPlayed {
 internal fun MusicWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
     remember { RecentlyPlayed.load(context) }
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
     LaunchedWhileStarted {
         while (true) {
             SystemControls.refreshMedia(context)
@@ -135,7 +135,7 @@ internal fun MusicWidget(cols: Int, rows: Int, modifier: Modifier) {
                 if (AppLocks.of(context, it.controller.packageName, Process.myUserHandle()) == AppLocks.State.Open)
                     RecentlyPlayed.note(context, it.title, it.artist, it.art, it.controller.packageName)
             }
-            delay(L.refreshMs)
+            pause(L.refreshMs)
         }
     }
     val m by SystemControls.media

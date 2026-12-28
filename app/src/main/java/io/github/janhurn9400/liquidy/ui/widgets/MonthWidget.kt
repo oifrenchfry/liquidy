@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import io.github.janhurn9400.liquidy.ui.Inter
-import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle as JTextStyle
@@ -59,7 +58,8 @@ internal fun monthWeeks(month: YearMonth, locale: Locale): List<List<LocalDate?>
 internal fun MonthWidget(cols: Int, rows: Int, modifier: Modifier) {
     val locale = Locale.getDefault()
     var today by remember { mutableStateOf(LocalDate.now()) }
-    LaunchedWhileStarted(Unit) { while (true) { today = LocalDate.now(); delay(60_000L) } }
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
+    LaunchedWhileStarted(Unit) { while (true) { today = LocalDate.now(); pause(60_000L) } }
     val month = YearMonth.from(today)
     val large = rows >= 4
     val size = if (large) 15f else 10f

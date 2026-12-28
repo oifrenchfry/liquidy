@@ -51,7 +51,6 @@ import io.github.janhurn9400.liquidy.data.FavoriteContacts.Person
 import io.github.janhurn9400.liquidy.design.ContactsWidgetLayout as L
 import io.github.janhurn9400.liquidy.ui.Inter
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private fun style(size: Float, colour: Color = Color.White, weight: FontWeight = FontWeight.Normal) =
@@ -64,8 +63,9 @@ internal fun ContactsWidget(cols: Int, rows: Int, modifier: Modifier) {
     val count = if (rows >= 4) L.columnsLarge * L.rowsLarge else if (cols >= 4) L.columns else 1
     // empty while loading, null = no permission
     var people by remember(count) { mutableStateOf<List<Person>?>(emptyList()) }
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
     LaunchedWhileStarted(count) {
-        while (true) { people = withContext(Dispatchers.IO) { FavoriteContacts.load(context, count) }; delay(L.refreshMs) }
+        while (true) { people = withContext(Dispatchers.IO) { FavoriteContacts.load(context, count) }; pause(L.refreshMs) }
     }
     ContactsContent(people, cols, rows, modifier)
 }
