@@ -1613,8 +1613,10 @@ fun HomeScreen(
                                             scope.launch { model.dockScroll.animateTo(to.coerceIn(0f, geo.dockMaxScroll(model.display.dock.size)), Motion.reflow.spec(), v) }
                                         }
                                         Mode.Vertical -> model.searchRelease()
-                                        Mode.Control -> model.control?.release(tracker.calculateVelocity().y / density)
-                                        Mode.Notifications -> model.notifications?.release(tracker.calculateVelocity().y / density, h / density)
+                                        Mode.Control -> model.control?.release(Motion.releaseVelocity(tracker.calculateVelocity().y / density,
+                                            (change.position.y - down.position.y) / density, change.uptimeMillis - down.uptimeMillis))
+                                        Mode.Notifications -> model.notifications?.release(Motion.releaseVelocity(tracker.calculateVelocity().y / density,
+                                            (change.position.y - down.position.y) / density, change.uptimeMillis - down.uptimeMillis), h / density)
                                         Mode.LibPull -> model.libListRelease()
                                         Mode.Resize -> model.endResize(geo)
                                         Mode.StackScroll -> (hit as? Hit.Icon)?.let { hk -> model.widgets[hk.key]?.let { sp ->
@@ -2607,7 +2609,8 @@ private fun Modifier.controlCenterPull(model: HomeModel, geo: HomeGeometry, w: F
                 tracker.addPointerInputChange(ch)
                 val d = ch.position - down.position
                 if (!ch.pressed) {
-                    val v = tracker.calculateVelocity().y / density
+                    // a very quick flick has too few samples for the tracker (M-FLICK)
+                    val v = Motion.releaseVelocity(tracker.calculateVelocity().y / density, d.y / density, ch.uptimeMillis - down.uptimeMillis)
                     if (pulling) { control?.release(v); nc?.release(v, h / density) }
                     else if (inStatus && d.getDistance() < slop) { ch.consume(); control?.show() }
                     break
