@@ -24,8 +24,11 @@ import io.github.janhurn9400.liquidy.motion.Motion
 object SystemNotices {
     enum class Kind { Charging, LowBattery, Silent, Ring, FocusOn, FocusOff, Headphones, TorchOn, TorchOff }
 
-    /** [percent] is the battery level for the two battery messages. */
-    data class Notice(val kind: Kind, val percent: Int? = null, val focus: Focus? = null)
+    /** [percent] is the battery level for the two battery messages, [name] what a wireless headphone calls itself. */
+    data class Notice(val kind: Kind, val percent: Int? = null, val focus: Focus? = null, val name: String? = null) {
+        /** Low battery and wireless headphones are cards below the camera, not words beside it. */
+        val card get() = kind == Kind.LowBattery || (kind == Kind.Headphones && !name.isNullOrBlank())
+    }
 
     /** What stands in the island now, null = nothing. */
     var current by mutableStateOf<Notice?>(null)
@@ -82,7 +85,8 @@ object SystemNotices {
     private val audio = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
             val new = added.filter { it.isSink && it.type in HEADPHONES && devices.add(it.id) }
-            if (new.isNotEmpty()) show(Notice(Kind.Headphones))
+            if (new.isNotEmpty()) show(Notice(Kind.Headphones,
+                name = new.firstOrNull { it.type in WIRELESS }?.productName?.toString()))
         }
         override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) { removed.forEach { devices.remove(it.id) } }
     }
@@ -129,6 +133,7 @@ object SystemNotices {
     }
 
     private val LOW = listOf(20, 10)
+    private val WIRELESS = setOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET)
     private val HEADPHONES = setOf(
         AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET,
         AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET,

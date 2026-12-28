@@ -583,6 +583,8 @@
     <string name="island_on">Ein</string>
     <string name="island_off">Aus</string>
     <string name="island_output">Ausgabe</string>
+    <string name="island_battery_title">%1$d%% Akku</string>
+    <string name="island_battery_hint">Tippen für Energiesparmodus</string>
     <string name="island_volume">Lautstärke</string>
     <string name="island_end">Beenden</string>
     <string name="island_answer">Annehmen</string>

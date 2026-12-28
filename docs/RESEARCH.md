@@ -1136,3 +1136,12 @@ Source: the picture in Apple's iPhone User Guide for iOS 27, "Use StandBy" (supp
 [SOURCED] a numbered dial with minute ticks beside the month, on black, without plates. [MEASURED ±3 pt] dial 300 pt,
 day columns 45 pt, rows 48 pt, today's disc 38 pt. The other pages and pairs stay estimates.
 Not built: the same guide shows the unfolded foldable with the date, month and a large square dial.
+
+### Dynamic Island message cards (T-ISLAND.card, 2026-12-28)
+
+Source: screen recordings of iOS 27 in youtube.com/watch?v=FKIxM9cPJgM (6:44 headphones, 12:35 low battery).
+[MEASURED ±3 pt] low battery and wireless headphones are cards below the camera, 86 pt high: "20% Battery" with
+"Tap to turn on Low Power Mode" and a red battery in a capsule 89 x 58 pt; "Connected" over the headphones' name.
+Ours names Android's Battery Saver, turns it on by a tap (where a launcher may), and has no charge ring for headphones
+(their level needs the Nearby devices permission). Other messages stay words beside the camera; how long a card stays is
+still a guess (the recordings hold the frame). Not phone-checked.

@@ -1,5 +1,18 @@
 package io.github.janhurn9400.liquidy.ui.island
 
+import io.github.janhurn9400.liquidy.design.IslandLayout as L
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -96,3 +109,44 @@ private fun p(d: String) = PathParser().parsePathString(d).toPath()
 private val BELL = p("M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z")
 private val HEADPHONES = p("M12,1c-4.97,0 -9,4.03 -9,9v7c0,1.66 1.34,3 3,3h3v-8H5v-2c0,-3.87 3.13,-7 7,-7s7,3.13 7,7v2h-4v8h3c1.66,0 3,-1.34 3,-3v-7c0,-4.97 -4.03,-9 -9,-9z")
 private val TORCH = p("M6,2h12v3H6zM6,6v2l2,3v11h8V11l2,-3V6H6zM12,15.5c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5 1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z")
+
+/**
+ * A message with more to say than two words, below the camera (T-ISLAND.card, measured on screen recordings of
+ * iOS 27): "20 % Battery" with the red battery in its capsule, or "Connected" and the headphones' name.
+ */
+@Composable
+internal fun NoticeCard(n: Notice, saverOn: Boolean) {
+    val tint = tintOf(n.kind)
+    Box(Modifier.fillMaxWidth().height(L.CARD_H.dp)) {
+        if (n.kind == Kind.LowBattery) {
+            Column(Modifier.align(Alignment.CenterStart).padding(start = L.CARD_TEXT_X.dp, end = (L.CARD_CAPSULE_W + L.CARD_CAPSULE_END + 8f).dp)) {
+                Line(stringResource(R.string.island_battery_title, n.percent ?: 0), Color.White, FontWeight.SemiBold)
+                if (!saverOn) Line(stringResource(R.string.island_battery_hint), Color.White.copy(alpha = 0.45f), FontWeight.Normal)
+            }
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = L.CARD_CAPSULE_END.dp).size(L.CARD_CAPSULE_W.dp, L.CARD_CAPSULE_H.dp)
+                .background(tint.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(52.dp, 23.dp)) {
+                    val cap = 3.dp.toPx(); val w = size.width - cap - 2.dp.toPx(); val r = CornerRadius(7.dp.toPx())
+                    drawRoundRect(tint.copy(alpha = 0.75f), size = Size(w, size.height), cornerRadius = r)
+                    drawRoundRect(tint.copy(alpha = 0.75f), Offset(w + 2.dp.toPx(), size.height / 2 - 4.dp.toPx()), Size(cap, 8.dp.toPx()), CornerRadius(cap / 2))
+                    // what is left, lighter
+                    val inset = 4.dp.toPx()
+                    drawRoundRect(Color(0xFFFF8A80), Offset(inset, inset), Size(maxOf((w - 2 * inset) * (n.percent ?: 0) / 100f, 6.dp.toPx()), size.height - 2 * inset), CornerRadius(4.dp.toPx()))
+                }
+            }
+        } else {
+            Row(Modifier.align(Alignment.CenterStart).padding(start = 22.dp, top = L.CARD_DROP.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(48.dp)) { val s = size.minDimension / 24f; scale(s, s, pivot = Offset.Zero) { drawPath(HEADPHONES, Color.White) } }
+                Spacer(Modifier.width(26.dp))
+                Column(Modifier.padding(end = 16.dp)) {
+                    Line(stringResource(R.string.island_connected), Color.White.copy(alpha = 0.55f), FontWeight.Medium)
+                    Line(n.name.orEmpty(), Color.White, FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Line(t: String, c: Color, w: FontWeight) =
+    BasicText(t, style = TextStyle(fontFamily = Inter, fontWeight = w, fontSize = L.CARD_TEXT.sp, color = c), maxLines = 1, overflow = TextOverflow.Ellipsis)
