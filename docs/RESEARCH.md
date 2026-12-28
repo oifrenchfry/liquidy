@@ -1088,3 +1088,12 @@ puts the peak 42 % down the screen where the picture allows it.
 Large screens (2026-12-26): the clock has a fixed size in points, so Silk's folds are moved up or down until the front
 one crosses the tall clock two thirds down, on phones, open foldables and tablets [ESTIMATED]. Rendered only.
 After Reset the timer stays in the clock app at its full length (seen on a Pixel). Android has no public way to delete another app's running or paused timer, so that is a limit.
+
+### Wallpaper editor: the Lock Screen too (2026-12-28)
+
+"Done" on a changed wallpaper asks "Set as Wallpaper Pair" or "Set Home Screen Only", with both screens previewed. The
+pair wording and flow are the original's after adding a wallpaper [MEASURED visually, same as the Lock Screen's Add
+New]; the second button's wording and the card's look are ours [ESTIMATED]. A pair writes Android's home and lock
+wallpaper (Android keeps the old picture on the lock screen when only the home one is written) and Liquidy's Lock Screen
+then shows the Home Screen's picture as a new face; the old face stays in the gallery. Android limit: for live and video
+wallpapers only Android's own preview screen can choose the lock screen. Not yet run on a device.

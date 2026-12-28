@@ -34,6 +34,10 @@
     <string name="wp_gradient">Gradient</string>
     <string name="wp_photo">Photo</string>
     <string name="wp_blur">Blur</string>
+    <string name="wp_lock_screen">Lock Screen</string>
+    <string name="wp_home_screen">Home Screen</string>
+    <string name="wp_set_pair">Set as Wallpaper Pair</string>
+    <string name="wp_set_home">Set Home Screen Only</string>
     <string name="choose_colour">Choose Colour</string>
     <string name="photos_tab">Photos</string>
     <string name="collections_tab">Collections</string>
