@@ -45,7 +45,7 @@ Measurement scripts: see `tools/measure/`.
 | Search | swipe down → search with "Siri Suggestions" at the top, search field above the keyboard at the bottom (IMG_3131) | [SOURCED] + screenshot | [Macworld](https://www.macworld.com/article/3236198/ios-27-is-driving-my-fingers-insane.html) |
 | Edit menu | Add Widget / Customise / Edit Wallpaper / Edit Pages — **no undo/redo** in the shipped version | [MEASURED] IMG_3125 | — |
 
-Basic structure (4×6, dock of 4, pages, folders, App Library) unchanged. We do **not** build tilt parallax.
+Basic structure (4×6, dock of 4, pages, folders, App Library) unchanged. Tilt parallax: see "Perspective Zoom".
 
 ---
 
@@ -280,7 +280,7 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
 | ID | Value | Status |
 |---|---|---|
 | M-PUSH | Settings › General: the new page slides in from the right, exponential ease-out (≈ 55 % after 50 ms, 80 % after 100 ms, 90 % after 150 ms, at rest ≈ 330 ms); the old page does not fade — it moves ≈ ⅓ left and dims slightly; the new page casts a soft edge shadow. Back = reverse. Used by the setup pages, the switch guides and the Settings category and subpages. The user found the measured 330 ms too fast (the screen recording likely drops early frames) → 500 ms, ease 4.5 | [MEASURED] 1.83–2.22 s, then adjusted by the user (dim and shadow strength [ESTIMATED]) |
-| M-FLICK | Swipe up that closes Control Center / Notification Center: a swipe of at most 250 ms and at least 24 pt also counts by its average speed, because a very short flick can read as 0 in the velocity tracker (M-CC.flick / M-NC.flick still decide). | [ESTIMATED] |
+| M-FLICK | Swipe up that closes Control Center / Notification Center, and since 12-28 the pull down that opens them on the Home Screen: a swipe of at most 250 ms and at least 24 pt also counts by its average speed, because a very short flick can read as 0 in the velocity tracker (M-CC.flick / M-NC.flick still decide). | [ESTIMATED] |
 
 ### Control Center resize and pages — user's iPhone recording 2026-11-26 (17-41-57)
 
@@ -330,6 +330,18 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
   panel; the service dismisses it (`GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE`) after 60 / 350 / 900 ms [ESTIMATED] and
   whenever System UI reports the shade while a panel is open.
 - No zones on the lock screen, in apps switched off, below 600 dp screen height (landscape), or while an app hides the status bar.
+
+## Keeping Android's shade out of the pull (2026-12-26, revised 12-28; from AOSP source)
+- Without root / Shizuku `statusbar-expansion` can't be disabled. The takeover comes from
+  `DisplayPolicy.requestTransientBars`: on a swipe from the top edge, when the focused window does not use
+  `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`, it calls `transferTouch()` on the status bar (android16-release and main).
+  The swipe counts after 24 dp (`system_gestures_distance_threshold`).
+- First try (zone changes its own flags on touch) passed on the Pixel with simulated swipes but not with a finger:
+  the focus change waits for the next frame. Now a 1 px guard window is ADDED on touch-down (`StatusOverlay.holdFocus`);
+  adding moves the focus within the call. The request travels in the added parameters
+  (`SYSTEM_UI_FLAG_IMMERSIVE_STICKY`, mapped by ViewRootImpl), also for our panels and the search page.
+- Not covered: Lock Screen and phone landscape (no pull zones there), and root-free Android may still win if the
+  system is stalled; the fallback that dismisses the shade stays. Not yet tried on a phone.
 
 ## Half-built features finished (2026-12-23)
 | ID | Value | Status |
@@ -612,6 +624,9 @@ Buttons on the iPhone's left edge; the bar sits beside them. Values in T-VOL / M
 - **Held button** [MEASURED]: a black crescent bulges ≈ 4 pt in from the screen edge at that button (up: 704–952 px,
   i.e. 0.32 × the bar's length above its centre, ≈ 83 pt long) and pushes the bar ≈ 6.3 pt inwards; in ≈ 3 frames,
   out again on release.
+- **Held button, repeat** [ANDROID]: one step on the press, then Android's key-repeat timing (by default after 400 ms,
+  every 50 ms). The recordings weren't fitted for the original's step rate. The plugin makes the repeats itself:
+  Android creates them after the accessibility key filter, so a filtered key arrives as one press and one release.
 - **Held at full / silent** [MEASURED 9.9–11.6 s]: the bar stretches that way while the button stays down — top
   758 → 672 px (+29 pt), bottom −5 pt, i.e. +24 pt longer, and thinner 22 → 12 px (4 pt); approaches over ≈ 1.2 s,
   springs back on release in ≈ 0.4 s.
@@ -731,6 +746,9 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 ## Lock Screen and notifications
 
 - Display As (Count / Stack / List) and Scheduled Summary follow the original's Settings › Notifications [from memory, not measured]. Liquidy keeps List as its default (the layout it had); the original's default is Stack.
+- Stack or Count, on the Lock Screen and in Notification Center: a swipe up (not from the bottom edge, which closes) opens the pile under the finger (the pull that brings a hidden list back); a
+  tap still opens it too. [ESTIMATED: from memory; Apple's guide page "View and respond to notifications" names the three
+  layouts but not how a pile opens. Motion not measured]
 - The summary snoozes a chosen app's notifications with Android until the next delivery time (the same way "Mute" does), so Android may still play their sound when they are posted. Calls, alarms, reminders, directions and ongoing ones pass. The delivered ones share one stack. Default times 8:00 and 18:00 [ESTIMATED].
 - Photo Shuffle: chosen photos; changes each opening, hourly or daily. The original also changes on tap; not built.
 - Focus link: one Lock Screen, shown while Do Not Disturb is on (Android's counterpart of a Focus); the earlier one comes back afterwards.
@@ -749,7 +767,7 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 - Clear / Tinted: an icon whose plate cannot be removed is masked by contrast against its most common brightness, so it is not a blank or pale square [ESTIMATED].
 - Dark / Clear / Tinted take an adaptive icon's foreground layer as the motif. Seen on real apps before: a white figure on black came out inverted, a white drawing on a light plate nearly vanished.
 - Depth Effect: DeepLab v3 (TensorFlow/MediaPipe model, Apache-2.0, `app/src/main/assets/depth_subject.tflite`) run on the device with LiteRT (Apache-2.0); people, animals and vehicles only, mask sharpened with a guided filter; drawn over the clock for photo wallpapers, switchable in the editor. Thresholds [ESTIMATED].
-- Weather and Astronomy lock-screen wallpapers: drawn in code (SkyWallpapers.kt). Weather follows the app's Open-Meteo data; Astronomy shows the Moon's mean phase, the planets' mean longitudes (not their exact positions) or stars. Looks [ESTIMATED].
+- Weather and Astronomy lock-screen wallpapers: drawn in code (SkyWallpapers.kt). Weather follows the app's Open-Meteo data; Astronomy shows the Moon, the Solar System or the Earth with the live wallpapers' NASA maps (2026-12-28; before that flat drawings). Weather's clouds are layered noise. Looks [ESTIMATED].
 - Shortcuts widget (ShortcutsWidget.kt): shows apps' own shortcuts, most used apps first; unlike the original you can't choose them yet. Layout [ESTIMATED].
 - Notes widget (NotesWidget.kt): the launcher's own notes, plain text. Layout [ESTIMATED].
 - Spatial photos: with Depth Effect on, tilting the phone moves the cut-out subject a few dp against the photo (TiltParallax.kt). The original builds a 3D scene; this is two layers. Values [ESTIMATED].
@@ -951,8 +969,9 @@ Access When Locked switches, pinching notifications to change the layout (the gu
 ## App switcher (2026-12-24)
 - [SOURCED] It shows the open apps; you swipe right to browse, tap one to return to it, and swipe an app up to quit it (iPhone User Guide, "Switch between open apps on iPhone" and "Quit and reopen an app on iPhone").
 - [ESTIMATED] Card size, spacing, no overlap, icon and name above the card, dimmed blurred wallpaper, tap beside the cards to leave, and M-SWITCHER.
-- Android: the swipe up and pause from the bottom edge belongs to the system and cannot be taken over, so Liquidy's opens with a swipe up on the lower quarter of the Home Screen (or the "Recent apps" gesture action). Other apps' tasks and pictures need Shizuku (IActivityTaskManager as the shell user); without it Android's own switcher opens through the accessibility service.
-- Privacy: off by default; pictures are held in memory while the switcher is open and dropped when it closes or the home screen is left. Stand-in snapshots (apps that block screenshots) are not shown. Hidden apps are left out, locked apps get no picture and ask to be unlocked. This lock only covers Liquidy: Android's own switcher still shows them.
+- Android limit: the swipe up and pause from the bottom edge belongs to the system. Liquidy's opens with a swipe up on the lower quarter of the Home Screen or the "Recent apps" gesture action. Optionally (on with the feature), the accessibility service sees Android's switcher come up (`com.android.quickstep.RecentsActivity`, third-party home) and brings Liquidy's over it, so the original's gesture works from inside apps; Android's shows for a moment first.
+- Android limit (2026-12-26): a launcher sees no other app's tasks or pictures. Liquidy lists the apps its accessibility service saw come to the front (usage access, if on, fills in older ones) and takes a screenshot 0.9 s after one comes up. A picture as the app is left is not possible: window screenshots need the event's window id, which Android removes for services that may not read screen content. Swiping a card away only removes the card; no app can be quit. Shizuku, optional, gives the real task list, pictures and quitting.
+- Privacy: off by default; list and pictures (half size, at most 8) are held in memory only. Black screenshots (windows that block them) are dropped, locked apps get no picture, hidden apps no card. This lock only covers Liquidy: Android's own switcher still shows them.
 
 
 ## What the Lock Screen reaches, 2026-12-25
@@ -1014,3 +1033,86 @@ Android limit: Liquidy can only press what the clock's notification offers. Goog
 - A held control's small menu (there: stop timer, stopwatch, alarm) has no heading. Its place beside the control and its glass are not copied yet.
 - The end times behind the three dots are still a [GUESS].
 After Reset the timer stays in the clock app at its full length (seen on a Pixel). Android has no public way to delete another app's running or paused timer, so that is a limit.
+
+## Perspective Zoom (2026-12-25)
+
+- Apple, "Reduce screen motion" (support.apple.com/en-us/111781, not tied to one iOS version): Reduce Motion stops "Parallax: Wallpaper, apps, and alerts that move or shift slightly as you tilt the device". [SOURCED]
+- Apple, "Change your wallpaper" (support.apple.com/en-us/102638): spatial scenes move on the Lock Screen only. [SOURCED]
+- Whether iOS 27 still offers Perspective Zoom for the Home Screen is unconfirmed. Built because the user asked for it; off by default (Settings › Appearance).
+- Still wallpapers only (we draw the enlarged picture ourselves). Zoom 1.05, shift 8 pt, direction and smoothing (data/TiltParallax) [ESTIMATED].
+- Off while Android's "Remove animations" is on (read when the sensor starts); the sensor runs only while the home screen is started.
+
+## Zoom on unlock for the space wallpapers (2026-12-25)
+
+- The original's Astronomy wallpaper shows the whole body on the Lock Screen and flies in on unlock (from memory, not measured). [ESTIMATED]
+- The five views follow the user's sketch: right edge, left edge, horizon, overhead, close-up, plus "Change Each Time". Positions and sizes (T-ASTRO) and the 1.8 s flight (M-ASTRO.zoom) are estimates; none are the original's.
+- Solar System: the five choices are composed film-style shots (AstronomyViews.shots: sunrise over Earth, Saturn's rings, Jupiter eclipse, Mars crescent, from Neptune) with backlight, rim light and sun glare. Asked for by the user; not the original's behaviour. All [ESTIMATED].
+- One camera (glass/SpaceCamera) for the wallpaper service, the glass and the stills. It runs at 60 fps only during the flight, then 20 fps as before. Off in battery saver and with animations removed (the close view is shown without flying).
+
+## Wallpaper editor: Extend, crop, emoji (video of iOS 27, 2026-12-26)
+
+Source: a filmed iOS 27 walkthrough provided by the user. [MEASURED visually] the order of screens and their text;
+[ESTIMATED] every size and time.
+
+- Extend stays a plain switch (the user does not want the preview and progress screens).
+- "Pinch Photo to Crop" hint under the clock (M-NC-CROPHINT). Two fingers zoom and move the photo, up to 4x.
+- Add New: Photos, Photo Shuffle, Image Playground (left out), Emoji, Color. Emoji wallpaper layouts follow the
+  original's names (small / medium / large grid, rings, spiral); spacing and grounds are guesses. The picker is a
+  fixed grid, not the emoji keyboard.
+
+## Live Clock and Calendar icons (T-ICON-LIVE, M-ICON-CLOCK)
+- Only these two app icons are live: the clock shows the time with a second hand, the calendar the weekday and date. [SOURCED] lmnt.me/blog/got-a-second.html
+- The second hand sweeps; in Low Power Mode it ticks once a second (iOS 26.1). [SOURCED] 9to5mac.com/2025/11/26/ios-26-1-makes-a-clever-and-subtle-clock-icon-animation-change. Here: battery saver.
+- App Library search results show the clock at 10:09:30. [SOURCED] lmnt.me (same page)
+- Clock face proportions: [MEASURED] on the "iOS 18 icons" pack's clock art, not on a real device. Calendar proportions, the Dark/Clear/Tinted versions and the live minis in closed folders: [ESTIMATED].
+- Please check on the iPhone: the clock face and calendar page in all four icon styles, and whether the clock moves inside a closed folder.
+
+## Silk wallpaper (video of iOS 27, 2026-12-26)
+
+Source: the same filmed walkthrough. Our own folds in that manner, no artwork from Apple.
+
+- [MEASURED visually] three styles swiped between (fixed night blue, changing with the time of day, any colour), the new
+  one coming in from the side (M-NC-VARIANT); the colour panel's layout and its 18 swatches (sampled); the slider goes
+  from light to dark; the tall clock stands behind the middle fold.
+- The folds are our own composition: translucent sheets gathered beyond the right edge, thin edges that fade along
+  their length, two neighbouring hues, dithered. Worked out once per size, then recoloured by table lookup.
+- [ESTIMATED] the fold shapes and shading, the colours at other times of day than the afternoon, spring timings.
+- Not built: the free colour picker behind the ringed well (the well goes back to grey).
+
+Added 2026-12-26 from two pictures the user sent: Silk has a Dark and a Light style in their colourways
+[MEASURED visually], and a second built-in "Dunes" (light and dark).
+
+Dunes (2026-12-26): the drawn version looked artificial to the user, so it is now a public domain NPS photo of Great
+Sand Dunes (commons.wikimedia.org/wiki/File:Great_Sand_Dunes_National_Park_%26_Preserve_(29941070041).jpg) with a
+painted calm sky and a night grade [ESTIMATED]. One 1920 x 1966 picture per style covers every screen shape; the crop
+puts the peak 42 % down the screen where the picture allows it.
+
+Large screens (2026-12-26): the clock has a fixed size in points, so Silk's folds are moved up or down until the front
+one crosses the tall clock two thirds down, on phones, open foldables and tablets [ESTIMATED]. Rendered only.
+
+### Wallpaper editor: the Lock Screen too (2026-12-28)
+
+"Done" on a changed wallpaper asks "Set as Wallpaper Pair" or "Set Home Screen Only", with both screens previewed. The
+pair wording and flow are the original's after adding a wallpaper [MEASURED visually, same as the Lock Screen's Add
+New]; the second button's wording and the card's look are ours [ESTIMATED]. A pair writes Android's home and lock
+wallpaper (Android keeps the old picture on the lock screen when only the home one is written) and Liquidy's Lock Screen
+then shows the Home Screen's picture as a new face; the old face stays in the gallery. Android limit: for live and video
+wallpapers only Android's own preview screen can choose the lock screen. Not yet run on a device.
+
+### Venus and Mars maps (2026-12-28)
+
+Both globes showed the joins of the source mosaics (a grid on Venus, rectangular blocks on Mars). The Mars quadrangle
+joins were levelled, Venus was de-striped and one repeated patch covered with terrain from elsewhere on the same map.
+The pictures are retouched, so they are no longer exact data. Rendered only, not run on a device.
+
+### Uranus, Neptune, Earth at night (2026-12-28)
+
+Uranus got its brighter polar hood and faint belts, Neptune its darker southern belt and white cloud streaks, after what
+Voyager and Keck saw; where exactly they lie is made up [ESTIMATED]. Earth's night side lifts the faint city lights.
+Weather moves over its still picture (M-NC-WEATHER) [ESTIMATED]. Rendered only, not run on a device.
+
+### Glass copy of the space wallpapers (2026-12-28)
+
+Phone (build 07298ffa69cd, Solar System, Clear): 53 % of a core idle on Home; RenderThread, GrallocUpload and the copy thread
+were the glass copy's read-back off the wallpaper surface and re-upload, in part. The frame is now rendered a second time at
+half size into a GPU buffer the glass samples directly (same uniforms, same look). Saving not measured yet.

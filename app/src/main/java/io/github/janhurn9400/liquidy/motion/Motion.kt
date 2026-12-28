@@ -8,6 +8,12 @@ import io.github.janhurn9400.liquidy.tuning.tunable
  */
 object Motion {
 
+    // M-ICON-CLOCK — the live Clock icon's second hand sweeps; drawn in steps small enough to look continuous at icon
+    // size (the tip moves about a pixel per step) so the screen is not redrawn every frame. [ESTIMATED]
+    const val CLOCK_ICON_STEP_MS = 100L
+    /** With battery saver on it ticks once a second, like the original in Low Power Mode (iOS 26.1). [SOURCED] 9to5Mac */
+    const val CLOCK_ICON_SAVER_STEP_MS = 1000L
+
     // M-NC-PINCH — pinch on the Lock Screen's notifications changes the layout once the fingers' distance has changed to
     // this share (or its inverse when spreading). [ESTIMATED]
     val ncPinch = tunable("M-NC-PINCH.ratio", "Pinch changes the layout from", "Motion", 0.75f, 0.4f, 0.95f, "×")
@@ -125,6 +131,9 @@ object Motion {
     val moonSway = tunable("M-MOON.sway", "Moon wallpaper – one sway", "Motion", 40f, 10f, 120f, "s")
     val solarDrift = tunable("M-SOLAR.drift", "Solar system wallpaper – inner planet", "Motion", 6f, 1f, 30f, "°/s")
     val planetTurn = tunable("M-PLANET.turn", "Planet wallpapers – one turn", "Motion", 240f, 60f, 900f, "s")
+    /** Zoom on unlock of the space wallpapers: the flight from the Lock Screen's picture to the close view [ESTIMATED]. */
+    val astronomyZoom = tunable("M-ASTRO.zoom", "Space wallpapers – zoom on unlock", "Motion", 1.8f, 0.4f, 3f, "s")
+    val solarPush = tunable("M-SOLAR.push", "Solar system wallpaper – one slow push in a shot", "Motion", 36f, 10f, 120f, "s")
     val spaceFps = tunable("M-SPACE.fps", "Space wallpapers – frames per second", "Motion", 20f, 5f, 60f, "1/s")
 
     /**
@@ -497,6 +506,17 @@ object Motion {
     val ncPair = iosSpring("M-NC-PAIR", "Wallpaper pair panel in", response = 0.41f, dampingFraction = 0.96f)
     // Featured card → new-face editor: the card zooms to full screen (18.0–18.4 s; the first frames are missing) [ESTIMATED]
     val ncNewZoom = iosSpring("M-NC-NEWZOOM", "Featured card zooms into the editor", response = 0.35f, dampingFraction = 1f)
+    // swiping between a wallpaper's styles: the new one follows the finger in from the side, then settles [ESTIMATED]
+    val ncVariant = iosSpring("M-NC-VARIANT", "Wallpaper style swipe settles", response = 0.3f, dampingFraction = 1f)
+    // the Weather wallpaper in motion [ESTIMATED]
+    val ncRainFall = tunable("M-NC-WEATHER.rain", "Rain: screen heights per second", "Notification Center", 1.1f, 0.3f, 2.5f)
+    val ncSnowFall = tunable("M-NC-WEATHER.snow", "Snow: screen heights per second", "Notification Center", 0.07f, 0.02f, 0.3f)
+    val ncCloudDrift = tunable("M-NC-WEATHER.drift", "Cloud: widths per second", "Notification Center", 0.008f, 0f, 0.05f)
+    val ncCloudFps = tunable("M-NC-WEATHER.fps", "Cloud alone: frames per second", "Notification Center", 20f, 5f, 60f, "1/s")
+    val ncLightning = tunable("M-NC-WEATHER.lightning", "Lightning: every", "Notification Center", 7f, 3f, 20f, "s")
+    // the edit view's "Pinch Photo to Crop" hint (video of iOS 27) [ESTIMATED]
+    val ncCropHintDelay = tunable("M-NC-CROPHINT.delay", "Crop hint after", "Notification Center", 1200f, 0f, 3000f, "ms")
+    val ncCropHint = tunable("M-NC-CROPHINT", "Crop hint stays", "Notification Center", 2500f, 500f, 6000f, "ms")
     // the editor's clock, boxes and buttons fade in after the zoom (18.58–18.7 s) [MEASURED visually]
     val ncNewChromeDelay = tunable("M-NC-NEWZOOM.chrome", "Editor chrome after the zoom", "Notification Center", 380f, 0f, 800f, "ms")
     // M-NC-LIST — the notification list pushed out of view / pulled back in [user's iPhone recording 12-01, 6 fps:

@@ -20,6 +20,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -201,8 +202,10 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
     override fun leaveEditing(c: android.content.Context) {
         if (editing || adding) before?.let { io.github.janhurn9400.liquidy.data.LockStyle.restore(it) }
         editing = false; adding = false; pairOpen = false; sheet = null; deleteStep = 0
+        // a freshly locked screen: an opened stack is a stack again, a list pushed out of view is back
+        actionsKey = null; replyKey = null; expanded = emptySet(); revealed = false; listHidden = false
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-            gallery.snapTo(0f); addNew.snapTo(0f); addNewBg.snapTo(0f); pair.snapTo(0f); editFade.snapTo(0f)
+            listDrop.snapTo(0f); gallery.snapTo(0f); addNew.snapTo(0f); addNewBg.snapTo(0f); pair.snapTo(0f); editFade.snapTo(0f)
         }
     }
 
@@ -256,6 +259,8 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { editFade.snapTo(0f); gallery.snapTo(0f); galleryPage.snapTo(0f) }
         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { newZoom.snapTo(0f); newZoom.animateTo(1f, Motion.ncNewZoom.spec()) }
         adding = true; editing = true
+        // Silk starts with a tall clock reaching behind its front fold, like the stock wallpaper in the video
+        if (id == SilkWallpaper.ID) io.github.janhurn9400.liquidy.data.LockStyle.height = SILK_CLOCK_HEIGHT
         zoomFrom = from
         scope.launch { delay(Motion.ncNewChromeDelay.value.toLong()); editFade.animateTo(1f, Motion.ncChrome.spec()) }
         scope.launch { addNew.snapTo(0f); addNewBg.animateTo(0f, Motion.ncAddNewBg.spec()) }
@@ -274,7 +279,8 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
         io.github.janhurn9400.liquidy.data.LockStyle.addFace(fresh, c)
         if (pairHome) {
             val dm = c.resources.displayMetrics
-            LockWallpapers.bitmap(c, fresh.wallpaper, fresh.variant, dm.widthPixels, dm.heightPixels, fresh.extend)?.let { setHome(it.asAndroidBitmap()) }
+            LockWallpapers.bitmap(c, fresh.wallpaper, fresh.variant, dm.widthPixels, dm.heightPixels, fresh.extend,
+                LockWallpapers.look(fresh))?.let { setHome(it.asAndroidBitmap()) }
         }
         adding = false; editing = false; sheet = null
         dismissPair()
@@ -299,6 +305,9 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
      */
     var homeHidden by mutableStateOf(false)
         private set
+
+    /** A style swipe in the edit view: -1…1 of the width, negative = the next style coming in from the right. */
+    val variantDrag = Animatable(0f)
 
     /** Edit view chrome (Cancel / Done / boxes) 0…1 (M-NC-CHROME). */
     val editFade = Animatable(0f)
@@ -435,10 +444,61 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
 }
 
 /** Plugin entry (docs/PLUGINS.md): bundled into debug builds, downloaded as liquidy-nc.zip in release builds. */
+/**
+ * The moving part of the Weather wallpaper. Frames are only asked for while the sheet is open and Android's animations
+ * are on; the time is read while drawing, so nothing recomposes.
+ */
+@Composable
+private fun WeatherMotion(running: () -> Boolean, offset: () -> Float, alpha: () -> Float) {
+    val context = LocalContext.current
+    var time by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val open = running()
+    val (code, day) = LockWallpapers.weatherNow()
+    val sky = SkyWallpapers.skyOf(code)
+    LaunchedWhileStarted(open, sky) {
+        // a clear sky has nothing that moves
+        if (!open || sky == SkyWallpapers.Sky.Clear ||
+            android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f)
+            return@LaunchedWhileStarted
+        // cloud alone creeps: a few steps a second look the same and leave the screen alone in between
+        val calm = sky == SkyWallpapers.Sky.Cloudy || sky == SkyWallpapers.Sky.Fog
+        var last = androidx.compose.runtime.withFrameNanos { it }
+        while (true) {
+            if (calm) kotlinx.coroutines.delay((1000 / Motion.ncCloudFps.value).toLong())
+            androidx.compose.runtime.withFrameNanos { now ->
+                time += ((now - last) / 1e9f).coerceAtMost(0.1f)
+                last = now
+            }
+        }
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val a = alpha()
+        if (a <= 0f) return@Canvas
+        // fading with the sheet as one picture, not drop by drop
+        // (only while it fades: a layer the size of the screen is costly)
+        if (a < 1f) drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint().apply { this.alpha = a })
+        translate(0f, offset()) {
+            with(SkyWallpapers) {
+                val speed = if (sky == SkyWallpapers.Sky.Snow) Motion.ncSnowFall.value else Motion.ncRainFall.value
+                weatherMotion(code, day, time, time * Motion.ncCloudDrift.value, time * speed, Motion.ncLightning.value)
+            }
+        }
+        if (a < 1f) drawContext.canvas.restore()
+    }
+}
+
 class NotificationCenterPlugin : io.github.janhurn9400.liquidy.plugins.NcPlugin {
     override val id = io.github.janhurn9400.liquidy.plugins.NcPlugin.ID
     override fun createModel(scope: CoroutineScope, onHideFromOpen: () -> Unit, onUnlock: () -> Unit) =
         NotificationCenterModel(scope).also { it.onHideFromOpen = onHideFromOpen; it.onUnlock = onUnlock }
+    override fun lockShowsHome(c: android.content.Context) {
+        val style = io.github.janhurn9400.liquidy.data.LockStyle
+        style.ensureLoaded(c)
+        if (style.wallpaper == "home") return
+        // a new face with the same clock and widgets; the old one stays in the gallery, as after Add New
+        val face = style.snapshot().toJson().put("wallpaper", "home").put("variant", 0)
+        style.addFace(io.github.janhurn9400.liquidy.data.LockStyle.Snapshot.fromJson(face), c)
+    }
     @Composable override fun Content(host: io.github.janhurn9400.liquidy.plugin.PluginHost) {}
 }
 
@@ -482,12 +542,19 @@ fun NotificationCenter(
     }
     val shuffled = LockWallpapers.shuffleKey(lockId, lockVariant)
     val extend = io.github.janhurn9400.liquidy.data.LockStyle.extend
-    val lockWall = remember(lockId, lockVariant, shuffled, extend, screenW, screenH) { LockWallpapers.bitmap(context, lockId, lockVariant, screenW.toInt(), screenH.toInt(), extend) }
+    val crop = LockWallpapers.Crop(io.github.janhurn9400.liquidy.data.LockStyle.cropZoom, io.github.janhurn9400.liquidy.data.LockStyle.cropX,
+        io.github.janhurn9400.liquidy.data.LockStyle.cropY, io.github.janhurn9400.liquidy.data.LockStyle.silkColour,
+        io.github.janhurn9400.liquidy.data.LockStyle.silkLevel)
+    val lockWall = remember(lockId, lockVariant, shuffled, extend, screenW, screenH, crop) {
+        LockWallpapers.bitmap(context, lockId, lockVariant, screenW.toInt(), screenH.toInt(), extend, crop, moving = true)
+    }
     val homeWall = wallpaper
     // Depth Effect: only a photo has a subject to cut out; the compact clock is too small to stand behind anything
     val depthPhoto = lockWall?.takeIf { io.github.janhurn9400.liquidy.data.LockStyle.depth && !io.github.janhurn9400.liquidy.data.LockStyle.compact && (lockId.startsWith("photo:") || lockId.startsWith(LockWallpapers.SHUFFLE)) }
     val cutout by androidx.compose.runtime.produceState<ImageBitmap?>(null, depthPhoto) {
         value = null
+        // pinching remakes the photo every frame: only cut out the one it comes to rest on
+        if (depthPhoto != null && model.editing) kotlinx.coroutines.delay(DEPTH_SETTLE_MS)
         if (depthPhoto != null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             io.github.janhurn9400.liquidy.data.DepthCutout.of(context, depthPhoto.asAndroidBitmap())?.asImageBitmap()
         }
@@ -503,6 +570,12 @@ fun NotificationCenter(
                 (top + NcLayout.clockHeight.value * density * lock.heightFor(lock.font, lock.height)).toInt()) <= io.github.janhurn9400.liquidy.data.DepthCutout.MAX_CLOCK_COVER
         }
     }
+    // the Silk wallpaper's front folds are drawn, not found: they stand in front of the clock without a cut-out
+    val silkFront = if (lockId != SilkWallpaper.ID || !io.github.janhurn9400.liquidy.data.LockStyle.depth || io.github.janhurn9400.liquidy.data.LockStyle.compact) null
+        else remember(lockWall) {
+            SilkWallpaper.bitmap(SilkWallpaper.look(lockVariant, crop.silkColour, crop.silkLevel,
+                java.time.LocalTime.now().let { it.hour * 60 + it.minute }), screenW.toInt(), screenH.toInt(), front = true).asImageBitmap()
+        }
     @Suppress("NAME_SHADOWING") val wallpaper = lockWall ?: wallpaper
     LaunchedEffect(Unit) {
         io.github.janhurn9400.liquidy.data.LockStyle.ensureLoaded(context); SystemControls.refresh(context)
@@ -665,7 +738,7 @@ fun NotificationCenter(
                         if (!taking && ev.changes.count { it.pressed } > 1) break
                         if (!taking && (abs(d.y) > slop || abs(d.x) > slop)) {
                             val fromBottom = down.position.y > size.height - NcLayout.edgeZone.value * density
-                            if (d.y < 0 && abs(d.y) > abs(d.x) && model.replyKey == null && (fromBottom || (!LockScreen.restricted && !model.listHidden && !listState.canScrollForward))) {
+                            if (d.y < 0 && abs(d.y) > abs(d.x) && model.replyKey == null && (fromBottom || (!LockScreen.restricted && !model.listHidden && !closedPile(model) && !listState.canScrollForward))) {
                                 taking = true
                                 model.beginClose()
                             } else break // the list / a card handles it
@@ -762,6 +835,9 @@ fun NotificationCenter(
                     val cv = sheetCover()
                     if (cv > 0f) drawImage(wallpaper, alpha = cv)
                 })
+            if (model.editing) VariantWipe(model, lockId, extend, crop, screenW.toInt(), screenH.toInt())
+            // the Weather wallpaper is live: what falls and drifts is drawn over its still picture, behind the clock
+            if (lockId == LockWallpapers.WEATHER && !model.editing) WeatherMotion({ model.open }, { -(p() - 1f) * sheetH }, sheetCover)
             ClockAndDate(density, screenW, screenH, wallpaper, wallTop = { -(p() - 1f) * sheetH },
                 edit = { if (model.editing) model.editFade.value.coerceIn(0f, 1f) else 0f },
                 // while pulled the digits bend the app / home behind, then the lock wallpaper as it covers (user 11-30)
@@ -779,6 +855,8 @@ fun NotificationCenter(
             }
             // the subject of the photo, exactly where the wallpaper has it, over the clock and under everything else
             subject?.let { cut -> SpatialSubject(cut, model.open, density, { -(p() - 1f) * sheetH }, sheetCover) }
+            // flat with the wallpaper (no tilt: the folds would slide off their own edges)
+            silkFront?.let { folds -> Canvas(Modifier.fillMaxSize()) { drawImage(folds, Offset(0f, -(p() - 1f) * sheetH), alpha = sheetCover()) } }
             // under the clock the widgets scroll away with it; at the bottom they stay put
             if (!model.editing && LockScreen.allows(LockScreen.Access.Widgets)) LockWidgetRow(model, widgetsTopPt, scroll = { if (low) 0f else listScrollPx() })
             if (!model.editing) Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - g()).coerceIn(0f, 1f) }) {
@@ -852,7 +930,7 @@ fun NotificationCenter(
         val faceTints = remember(style.faces, style.current, lockWall) {
             style.faces.mapIndexed { i, f ->
                 if (i == style.current) LockWallpapers.bottomTint(lockWall ?: homeWall)
-                else LockWallpapers.bottomTint(LockWallpapers.bitmap(context, f.wallpaper, f.variant, TINT_W, TINT_H, f.extend) ?: homeWall)
+                else LockWallpapers.bottomTint(LockWallpapers.bitmap(context, f.wallpaper, f.variant, TINT_W, TINT_H, f.extend, LockWallpapers.look(f)) ?: homeWall)
             } + listOf<Color?>(null) // the ADD NEW card
         }
         val rimTint = {
@@ -869,6 +947,22 @@ fun NotificationCenter(
         LockSheets(model)
     }
     }
+    }
+}
+
+/** The neighbouring style, uncovered from the side as the finger swipes (video of iOS 27, 10 s). */
+@Composable
+private fun VariantWipe(model: NotificationCenterModel, id: String, extend: Boolean, crop: LockWallpapers.Crop, w: Int, h: Int) {
+    val context = LocalContext.current
+    val variant = io.github.janhurn9400.liquidy.data.LockStyle.variant
+    val side by remember { androidx.compose.runtime.derivedStateOf { kotlin.math.sign(model.variantDrag.value).toInt() } }
+    val next = variant - side
+    if (side == 0 || next !in LockWallpapers.variants(id).indices) return
+    val image = remember(id, next, extend, crop, w, h) { LockWallpapers.bitmap(context, id, next, w, h, extend, crop) } ?: return
+    Canvas(Modifier.fillMaxSize()) {
+        val shown = size.width * kotlin.math.abs(model.variantDrag.value)
+        val left = if (side < 0) size.width - shown else 0f
+        clipRect(left, 0f, left + shown, size.height) { drawImage(image) }
     }
 }
 
@@ -1080,9 +1174,10 @@ private fun NotificationList(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 if (!model.open || model.editing || model.gallery.value > 0f || nothing) return@awaitEachGesture
-                // a closed pile has nothing to push down
-                if (piled(model)) return@awaitEachGesture
-                val hidden = model.listHidden
+                // Display As Stack / Count: a swipe up opens the pile under the finger, like pulling a hidden list back
+                // (from the bottom edge it closes the sheet); a closed pile has nothing to push down
+                val pile = closedPile(model)
+                val hidden = model.listHidden || pile
                 val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
                 // the bottom edge belongs to closing the sheet
                 if (hidden && down.position.y > size.height - NcLayout.edgeZone.value * density) return@awaitEachGesture
@@ -1100,6 +1195,11 @@ private fun NotificationList(
                     val d = c.position - down.position
                     if (!taking && (abs(d.y) > slop || abs(d.x) > slop)) {
                         if (abs(d.y) > abs(d.x) && ((!hidden && atTop && d.y > 0) || (hidden && d.y < 0))) taking = true else break
+                        if (pile) {
+                            // out of sight first, then listed: no frame with the whole list in place
+                            scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { model.listDrop.snapTo(hiddenDrop) }
+                            model.revealed = true
+                        }
                     }
                     if (taking) {
                         c.consume()
@@ -1114,8 +1214,12 @@ private fun NotificationList(
                 val drop = model.listDrop.value
                 val hide = if (!hidden) drop > Motion.ncListHideAt.value || v > Motion.ncListFling.value
                     else !(hiddenDrop - drop > Motion.ncListShowAt.value || v < -Motion.ncListFling.value)
-                model.listHidden = hide
-                scope.launch { model.listDrop.animateTo(if (hide) hiddenDrop else 0f, (if (hide) Motion.ncListHide else Motion.ncListShow).spec(), v) }
+                model.listHidden = hide && !pile
+                scope.launch {
+                    model.listDrop.animateTo(if (hide) hiddenDrop else 0f, (if (hide) Motion.ncListHide else Motion.ncListShow).spec(), v)
+                    // not pulled far enough: the pile is back
+                    if (hide && pile) { model.revealed = false; model.listDrop.snapTo(0f) }
+                }
             }
         }, contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -1257,6 +1361,9 @@ private fun NotificationList(
 private fun piled(model: NotificationCenterModel) = !model.revealed && io.github.janhurn9400.liquidy.data.NotificationOptions.displayAs !=
     io.github.janhurn9400.liquidy.data.NotificationOptions.DisplayAs.List
 
+/** A pile with something in it, still closed. */
+private fun closedPile(model: NotificationCenterModel) = piled(model) && NotificationStore.items.isNotEmpty()
+
 /** A Live Activity / Now Playing on the lock screen: the island's expanded contents on notification glass; tap = its app. */
 @Composable
 private fun LiveCard(model: NotificationCenterModel, a: LiveActivities.Activity) {
@@ -1372,6 +1479,9 @@ private fun Modifier.tuck(state: androidx.compose.foundation.lazy.LazyListState,
         }
     }
     graphicsLayer {
+        // the two layer moves of a card: tell its glass to draw again where it now is
+        io.github.janhurn9400.liquidy.glass.GlassMoved.at(lag.value, drop())
+    }.graphicsLayer {
         val info = state.layoutInfo
         val items = info.visibleItemsInfo
         val me = items.firstOrNull { it.key == key } ?: return@graphicsLayer
@@ -1852,6 +1962,7 @@ private fun timeLabel(t: Long): String {
 
 // drawing constants (look, not layout) [ESTIMATED]
 private const val GALLERY_FLICK = 0.35f     // pages/s: faster than this turns a page [ESTIMATED]
+private const val DEPTH_SETTLE_MS = 300L
 private const val TINT_W = 16                // px: small wallpaper copies are enough for the rim colour
 private const val TINT_H = 32
 private const val GALLERY_TURN = 0.25f      // pages dragged that turn a page without a flick [ESTIMATED]
@@ -1912,3 +2023,4 @@ internal fun galleryScaleFor(sheetHeightPt: Float): Float =
 private const val SHRINK_STEP_PT = 1f // glass clock mask rebuilt per this much squeeze
 
 private const val HOME_OUT_EXP = 1.8 // the home's zoom accelerates: scale − 1 ∝ t^1.8 [MEASURED fit 12-01 23:13]
+private const val SILK_CLOCK_HEIGHT = 1.25f

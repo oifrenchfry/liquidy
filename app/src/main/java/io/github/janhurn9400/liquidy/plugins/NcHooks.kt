@@ -16,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 interface NcPlugin : LiquidyPlugin {
     /** One model per home screen. [onHideFromOpen]/[onUnlock]: the home icons zoom in like unlocking. */
     fun createModel(scope: CoroutineScope, onHideFromOpen: () -> Unit, onUnlock: () -> Unit): NcModel
+    /** A wallpaper pair was set on the home side: the Lock Screen shows the Home Screen's picture. */
+    fun lockShowsHome(c: Context) {}
 
     companion object {
         const val ID = "nc"
@@ -39,7 +41,7 @@ interface NcModel {
     fun showNow()
     /** The Lock Screen gallery, where faces are switched and customised. */
     fun openGallery() {}
-    /** Out of the gallery and the editors at once, unsaved changes dropped: the Lock Screen is locked again. */
+    /** The Lock Screen is locked again: out of the gallery and the editors at once (unsaved changes dropped), list as new. */
     fun leaveEditing(c: Context) {}
     fun hide(vp: Float = 0f, unlock: Boolean = true)
     /** Back: sheet → edit view → gallery → closed. */

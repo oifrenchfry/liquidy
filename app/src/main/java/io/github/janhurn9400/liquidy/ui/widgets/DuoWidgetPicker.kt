@@ -59,7 +59,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -249,7 +251,7 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
             contentAlignment = androidx.compose.ui.Alignment.Center) { WeatherIcon(2, true, null, (sizePt * 0.7f).dp) }
         return
     }
-    val bg = when (e.iosType) { IosWidgetTypes.BATTERY -> Color(0xFF34C759); IosWidgetTypes.CLOCK -> Color(0xFF1C1C1E); else -> Color.White }
+    val bg = when (e.iosType) { IosWidgetTypes.BATTERY -> Color(0xFF34C759); IosWidgetTypes.CLOCK, IosWidgetTypes.WORLD_CLOCK -> Color(0xFF1C1C1E); else -> Color.White }
     Box(Modifier.size(sizePt.dp).clip(shape).background(bg)) {
         Canvas(Modifier.fillMaxSize()) {
             val s = size.width
@@ -263,7 +265,7 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                     drawRoundRect(Color.White, Offset(s * 0.25f, s * 0.41f), Size(s * 0.44f, s * 0.18f), androidx.compose.ui.geometry.CornerRadius(s * 0.04f))
                     drawRoundRect(Color.White, Offset(s * 0.76f, s * 0.45f), Size(s * 0.04f, s * 0.1f), androidx.compose.ui.geometry.CornerRadius(s * 0.02f))
                 }
-                IosWidgetTypes.CLOCK -> {
+                IosWidgetTypes.CLOCK, IosWidgetTypes.WORLD_CLOCK -> {
                     drawCircle(Color.White, s * 0.36f, center)
                     drawLine(Color.Black, center, center + Offset(0f, -s * 0.22f), s * 0.05f, StrokeCap.Round)
                     drawLine(Color.Black, center, center + Offset(s * 0.15f, s * 0.06f), s * 0.05f, StrokeCap.Round)
@@ -306,6 +308,11 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                     drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.68f), Offset(s * 0.46f, s * 0.26f), s * 0.06f)
                     drawLine(Color(0xFFFF2D55), Offset(s * 0.46f, s * 0.28f), Offset(s * 0.66f, s * 0.38f), s * 0.09f)
                 }
+                IosWidgetTypes.REMINDERS -> listOf(Color(0xFF007AFF), Color(0xFFFF3B30), Color(0xFFFF9F0A)).forEachIndexed { i, dot ->
+                    val y = s * (0.28f + 0.22f * i) // three coloured dots, each with its line
+                    drawCircle(dot, s * 0.075f, Offset(s * 0.27f, y))
+                    drawLine(Color(0xFFC7C7CC), Offset(s * 0.44f, y), Offset(s * 0.8f, y), s * 0.05f, StrokeCap.Round)
+                }
                 else -> { // calendar: red header bar + day number
                     drawRect(Color(0xFFFF3B30), Offset.Zero, Size(s, s * 0.28f))
                     drawCircle(Color(0xFF1C1C1E), s * 0.05f, Offset(s * 0.35f, s * 0.6f))
@@ -336,8 +343,14 @@ private fun DetailSheet(
     val e = entries[pager.currentPage.coerceIn(0, entries.lastIndex)]
     val accent = addColour(e.iosType)
     val density = LocalDensity.current.density
+    var textBottom by remember { mutableStateOf(0f) } // pt below the sheet edge
     // Button: 448 pt below the sheet edge (Duo), kept above the bottom edge on short displays
-    val buttonY = minOf(BUTTON_Y, screenH - top - BUTTON_H - BUTTON_BOTTOM)
+    // On a phone the button sits at the bottom of the screen and the preview gets the room above it (gallery recordings,
+    // youtube sedrLI2zuWI and A_TeCE68G4g); the fixed heights are the Duo's
+    val config = LocalConfiguration.current
+    val phone = config.screenWidthDp < SHEET_W && config.screenHeightDp > config.screenWidthDp * PHONE_SHAPE
+    val buttonY = if (phone) screenH - top - BUTTON_H - PHONE_BUTTON_BOTTOM else minOf(BUTTON_Y, screenH - top - BUTTON_H - BUTTON_BOTTOM)
+    val dotsY = if (phone) buttonY - (BUTTON_Y - DOTS_Y) else DOTS_Y
     Box(
         Modifier
             .offset { IntOffset((left * density).roundToInt(), ((top + (1f - appear.value) * (screenH - top)) * density + drag.value).roundToInt()) }
@@ -364,7 +377,7 @@ private fun DetailSheet(
         }
         // the preview below sits at a measured height: the headline keeps the drawn size
         io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
-            Column(Modifier.fillMaxWidth().padding(top = TITLE_Y.dp, start = SIDE.dp, end = SIDE.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().onSizeChanged { textBottom = it.height / density }.padding(top = TITLE_Y.dp, start = SIDE.dp, end = SIDE.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 BasicText(e.subtitle, maxLines = 2, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black, textAlign = TextAlign.Center))
                 Spacer(Modifier.height(6.dp))
                 // Android widgets have one text only: not the same line twice
@@ -376,12 +389,15 @@ private fun DetailSheet(
         val small = DesignTokens.widgetSmall.value
         // With a large size in the carousel it gets taller; the large widget is shown shrunk at its real aspect ratio
         val hasLarge = entries.any { it.rows >= 4 }
-        val pagerH = if (hasLarge) small * LARGE_PAGER_GROW else small
+        val nominal = if (hasLarge) small * LARGE_PAGER_GROW else small
+        // a title or description that runs longer pushes the preview down, rather than lying under it
+        val pagerTop = if (phone) textBottom + PREVIEW_GAP else maxOf(PREVIEW_CY - nominal / 2, textBottom + PREVIEW_GAP)
+        val pagerH = maxOf(PREVIEW_MIN, (if (phone) dotsY - PREVIEW_GAP else minOf(PREVIEW_CY + nominal / 2, buttonY - PREVIEW_BOTTOM)) - pagerTop)
         HorizontalPager(
             state = pager,
             pageSize = PageSize.Fill,
             contentPadding = PaddingValues(horizontal = PAGER_PEEK.dp),
-            modifier = Modifier.fillMaxWidth().padding(top = (PREVIEW_CY - pagerH / 2).dp).height(pagerH.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = pagerTop.dp).height(pagerH.dp),
         ) { i ->
             val pe = entries[i]
             val wide = DesignTokens.widgetWide.value
@@ -395,7 +411,7 @@ private fun DetailSheet(
                     .graphicsLayer { alpha = if (PickerLaunch.added && i == pager.currentPage) 0f else 1f })
             }
         }
-        if (entries.size > 1) Row(Modifier.align(Alignment.TopCenter).padding(top = DOTS_Y.dp), horizontalArrangement = Arrangement.spacedBy((DOT_PITCH - DOT_D).dp)) {
+        if (entries.size > 1) Row(Modifier.align(Alignment.TopCenter).padding(top = dotsY.dp), horizontalArrangement = Arrangement.spacedBy((DOT_PITCH - DOT_D).dp)) {
             entries.indices.forEach { k ->
                 Box(Modifier.size(DOT_D.dp).clip(CircleShape).background(if (k == pager.currentPage) Color.Black else Color(0x4D000000)))
             }
@@ -424,7 +440,8 @@ private fun DetailSheet(
 private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
     io.github.janhurn9400.liquidy.ui.home.STACK -> stringResource(R.string.widget_smart_stack_desc)
     IosWidgetTypes.BATTERY -> stringResource(R.string.widget_batteries_long)
-    IosWidgetTypes.CLOCK -> stringResource(R.string.widget_clock_long)
+    IosWidgetTypes.CLOCK, IosWidgetTypes.WORLD_CLOCK -> stringResource(R.string.widget_clock_long)
+    IosWidgetTypes.CALENDAR_LIST -> stringResource(R.string.widget_calendar_list_desc)
     IosWidgetTypes.CALENDAR -> stringResource(R.string.widget_calendar_long)
     IosWidgetTypes.WEATHER -> stringResource(R.string.widget_weather_long)
     IosWidgetTypes.PHOTOS -> stringResource(R.string.widget_photos_long)
@@ -464,6 +481,9 @@ private const val HEAD_ICON = 29f
 private const val CLOSE_RIGHT = 32f
 private const val TITLE_Y = 92f
 private const val PREVIEW_CY = 295f
+private const val PREVIEW_GAP = 10f      // at least this far below the text
+private const val PREVIEW_BOTTOM = 30f   // and above the button (dots in between)
+private const val PREVIEW_MIN = 80f
 private const val LARGE_PAGER_GROW = 1.45f
 private const val XL_ASPECT = 550f / 334f // [SOURCED] foldable simulator, extra large portrait 334 × 550 pt
 private const val LARGE_ASPECT = 830f / 796f // iPhone large [MEASURED docs/reference/widgets/03]
@@ -475,6 +495,8 @@ private const val BUTTON_Y = 448f
 private const val BUTTON_H = 49f
 private const val BUTTON_SIDE = 24f
 private const val BUTTON_BOTTOM = 24f
+private const val PHONE_BUTTON_BOTTOM = 34f
+private const val PHONE_SHAPE = 1.7f    // height to width, from where a screen counts as a phone
 private const val DIM = 0.12f
 private val SHEET_BG = Color(0xFFF2F2F2)
 private const val FIELD_BLUR = 8f
@@ -489,7 +511,7 @@ private val GREEN = Color(0xFF34C759)
 
 /** The button takes the app's own colour: calendar and music are red (review video 3:30), the rest keep the measured green. */
 private fun addColour(type: String?) = when (type) {
-    IosWidgetTypes.CALENDAR -> Color(0xFFFF3B30)
+    IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST -> Color(0xFFFF3B30)
     IosWidgetTypes.MUSIC -> Color(0xFFFA2D48)
     else -> GREEN
 }

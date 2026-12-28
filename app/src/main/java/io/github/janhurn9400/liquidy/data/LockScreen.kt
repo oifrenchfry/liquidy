@@ -66,6 +66,13 @@ object LockScreen {
     /** Set by the lock screen: asks Android to unlock and then stays up with the gallery open. */
     var customise: (() -> Unit)? = null
 
+    /**
+     * StandBy stands over the lock screen without being it, so it asks the keyguard itself: whether to keep photos and
+     * personal widgets back, by the same "Show Previews" choice as [redact].
+     */
+    fun hidesPersonal(locked: Boolean, secure: Boolean): Boolean =
+        locked && (previews == Previews.Never || secure && previews == Previews.WhenUnlocked)
+
     fun unlockThen(action: () -> Unit) {
         val u = unlocker
         if (!restricted || u == null) action() else u(action)

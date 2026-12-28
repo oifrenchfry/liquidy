@@ -1799,7 +1799,12 @@ private fun ChevronUpDown(m: Modifier, color: Color) = Canvas(m) {
 }
 
 private fun launch(context: Context, intent: Intent) {
-    io.github.janhurn9400.liquidy.data.LockScreen.unlockThen { runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    // the phone's lock first, then the app's own
+    io.github.janhurn9400.liquidy.data.LockScreen.unlockThen {
+        io.github.janhurn9400.liquidy.data.AppLocks.open(context, intent) {
+            runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
 }
 
 /** Translucent module glass: light veil, hairline and the object light rim (the blurred home screen shows through). */

@@ -1,0 +1,6 @@
+# Compile the launcher's own code ahead of time. A sideloaded release otherwise starts out interpreted and stutters
+# until Android has collected its own profile (seen on a Pixel: 42 % late frames uncompiled, 2026-12-26).
+# Android applies this in its background optimisation, not at the moment of installing. Plugins downloaded at run time
+# are not covered.
+HSPLio/github/janhurn9400/liquidy/**->**(**)**
+Lio/github/janhurn9400/liquidy/**;

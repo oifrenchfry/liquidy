@@ -27,10 +27,12 @@ class WallpaperBackdrop(
         val m = Matrix()
         if (coordinates != null && coordinates.isAttached) coordinates.transformFrom(coordinates.findRootCoordinates(), m)
         withTransform({ transform(m) }) {
+            with(WallpaperParallax) { shifted(wallpaper.width, wallpaper.height) {
             drawImage(wallpaper)
             val a = blurAmount()
             // may be smaller than the wallpaper (softBlur): stretched over it
             if (blurred != null && a > 0f) drawImage(blurred, dstSize = IntSize(wallpaper.width, wallpaper.height), alpha = a.coerceIn(0f, 1f))
+            } }
         }
     }
 }

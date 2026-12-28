@@ -60,6 +60,7 @@ fun GlassSurface(
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) } // only a trigger for redrawing on position change
     val coords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val slide = LocalGlassSlide.current
     Box(modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
         Box(Modifier.matchParentSize().clip(shape)) {
             val blurPx = blur
@@ -73,6 +74,7 @@ fun GlassSurface(
                     }
             ) {
                 origin // read → redraw on position change
+                slide() // read → redraw in the same frame as a swipe or scroll
                 counterTransform?.invoke() // read → redraw on every jiggle frame
                 // Current mapping screen → this surface (incl. rotation/offset of all graphicsLayers above):
                 // the wallpaper is drawn with it and so stands exactly still, however the element moves.
@@ -80,7 +82,7 @@ fun GlassSurface(
                 val m = androidx.compose.ui.graphics.Matrix()
                 if (c != null && c.isAttached) c.transformFrom(c.findRootCoordinates(), m)
                 else m.translate(-origin.x, -origin.y)
-                withTransform({ transform(m) }) { drawImage(wallpaper) }
+                withTransform({ transform(m) }) { with(WallpaperParallax) { shifted(wallpaper.width, wallpaper.height) { drawImage(wallpaper) } } }
                 drawRect(Color.Black.copy(alpha = tint))
                 drawRect(Color.White.copy(alpha = whiteTint))
             }

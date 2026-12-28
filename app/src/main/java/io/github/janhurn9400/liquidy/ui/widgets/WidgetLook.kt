@@ -141,8 +141,11 @@ half4 main(float2 p) {
     }
     // writing close to the plate's colour still has to show, and as solid letters
     // a few levels off the plate is still the plate (anti-aliasing, faint fills that would show as outlines)
-    if (away < 0.035) return half4(0.0);
-    float low = clamp((away - 0.035) / 0.185, 0.0, 1.0);
+    // In Clear and Tinted more is dropped: Claude's card sits about 0.06 off the plate sampled here, so it came out as
+    // a faint fill in which the anti-aliased button corners showed as dark arcs
+    float least = mode > 0.5 ? 0.08 : 0.035;
+    if (away < least) return half4(0.0);
+    float low = clamp((away - least) / (0.22 - least), 0.0, 1.0);
     if (mode > 0.5) {
         // one ink, so shades carry the picture: the further in brightness from the plate, the stronger. A filled button
         // and the symbol on it then differ, instead of both turning into one white disc.

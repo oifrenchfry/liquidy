@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
@@ -99,8 +100,15 @@ val LocalWallpaper = androidx.compose.runtime.staticCompositionLocalOf<ImageBitm
  */
 @Composable
 fun StyledAppIcon(app: AppEntry, modifier: Modifier, shape: androidx.compose.ui.graphics.Shape? = null, pressDark: () -> Float = { 0f },
-    glass: Boolean = true) {
+    glass: Boolean = true, still: Boolean = false) {
     val wp = LocalWallpaper.current
+    if (app.live != null) {
+        val m = (if (shape != null) modifier.clip(shape) else modifier).iconGlass()
+            .drawWithContent { drawContent(); val d = pressDark(); if (d > 0f) drawRect(Color.Black.copy(alpha = d)) }
+        if (wp == null) LiveIcon(app.live, app.label, io.github.janhurn9400.liquidy.data.LiveIcons.DEFAULT, m, still)
+        else StyledIcon(app, wp, m, glass = glass, still = still)
+        return
+    }
     val plain = wp == null || io.github.janhurn9400.liquidy.data.IconLayerCache.map[app.key] == null ||
         io.github.janhurn9400.liquidy.design.IconAppearance.effective == io.github.janhurn9400.liquidy.design.IconStyle.Default
     if (shape != null && plain) {
@@ -137,7 +145,9 @@ fun StyledIcon(
     style: io.github.janhurn9400.liquidy.design.IconStyle = io.github.janhurn9400.liquidy.design.IconAppearance.effective,
     dark: Boolean = io.github.janhurn9400.liquidy.design.IconAppearance.dark,
     glass: Boolean = true,
+    still: Boolean = false,
 ) {
+    app.live?.let { StyledLiveIcon(app, it, wallpaper, modifier, style, dark, glass, still); return }
     val layers = io.github.janhurn9400.liquidy.data.IconLayerCache.map[app.key]
     if (layers == null || style == io.github.janhurn9400.liquidy.design.IconStyle.Default) {
         Image(bitmap = app.icon, contentDescription = app.label, modifier = modifier)
@@ -180,6 +190,42 @@ fun StyledIcon(
                 Image(layers.shadow, null, Modifier.matchParentSize(), colorFilter = SHADOW_BLACK)
                 Image(layers.monoGlass, app.label, Modifier.matchParentSize(),
                     colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ia.tint(1f, tokens.TINT_DARK_FG_S)))
+            }
+        }
+    }
+}
+
+/** [StyledIcon] for Clock and Calendar: the same plates, with the live drawing in the style's ink. */
+@Composable
+private fun StyledLiveIcon(
+    app: AppEntry, kind: io.github.janhurn9400.liquidy.data.LiveIcons.Kind, wallpaper: ImageBitmap, modifier: Modifier,
+    style: io.github.janhurn9400.liquidy.design.IconStyle, dark: Boolean, glass: Boolean, still: Boolean,
+) {
+    val ia = io.github.janhurn9400.liquidy.design.IconAppearance
+    val tokens = io.github.janhurn9400.liquidy.design.DesignTokens
+    val base = io.github.janhurn9400.liquidy.data.LiveIcons.DEFAULT
+    fun oneInk(ink: Color, top: Color = Color.Transparent, bottom: Color = Color.Transparent) =
+        io.github.janhurn9400.liquidy.data.LiveIcons.Colors(top.toArgb(), bottom.toArgb(), ink.toArgb(),
+            ink.copy(alpha = ink.alpha * tokens.LIVE_MINOR_ALPHA).toArgb(), ink.toArgb(), ink.toArgb(), ink.toArgb())
+    when (style) {
+        io.github.janhurn9400.liquidy.design.IconStyle.Default -> LiveIcon(kind, app.label, base, modifier, still)
+        io.github.janhurn9400.liquidy.design.IconStyle.Dark -> LiveIcon(kind, app.label, base.copy(
+            plateTop = DARK_TOP.toArgb(), plateBottom = DARK_BOTTOM.toArgb(), ink = android.graphics.Color.WHITE,
+            minorTick = tokens.LIVE_DARK_MINOR, hub = DARK_BOTTOM.toArgb()), modifier, still)
+        io.github.janhurn9400.liquidy.design.IconStyle.Clear -> Box(modifier) {
+            IconPlate(wallpaper, glass, tokens.glassTint.value, tokens.glassWhiteTint.value, Modifier.matchParentSize())
+            LiveIcon(kind, app.label, oneInk(if (dark) CLEAR_GLYPH_DARK else CLEAR_GLYPH_LIGHT), Modifier.matchParentSize(), still)
+        }
+        else -> if (!dark) {
+            LiveIcon(kind, app.label, oneInk(ia.tintGlyph(), ia.tintPlate(top = true), ia.tintPlate(top = false)), modifier, still)
+        } else {
+            val bg = ia.tint(tokens.TINT_DARK_BG_V, tokens.TINT_DARK_BG_S)
+            io.github.janhurn9400.liquidy.glass.GlassSurface(
+                wallpaper = wallpaper, shape = androidx.compose.ui.graphics.RectangleShape, modifier = modifier,
+                tint = 0f, whiteTint = 0f, rim = false,
+            ) {
+                LiveIcon(kind, app.label, oneInk(ia.tint(1f, tokens.TINT_DARK_FG_S),
+                    bg.copy(alpha = tokens.TINT_GLASS_TOP), bg.copy(alpha = tokens.TINT_GLASS_BOTTOM)), Modifier.matchParentSize(), still)
             }
         }
     }

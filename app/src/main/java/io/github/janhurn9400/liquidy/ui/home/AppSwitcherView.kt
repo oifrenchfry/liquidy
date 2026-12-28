@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -49,11 +50,10 @@ import androidx.compose.ui.unit.sp
 import io.github.janhurn9400.liquidy.R
 import io.github.janhurn9400.liquidy.data.AppLocks
 import io.github.janhurn9400.liquidy.data.AppSwitcher
-import io.github.janhurn9400.liquidy.data.PowerButtonService
-import io.github.janhurn9400.liquidy.data.ShizukuShell
 import io.github.janhurn9400.liquidy.design.SwitcherLayout
 import io.github.janhurn9400.liquidy.motion.Motion
 import io.github.janhurn9400.liquidy.ui.Inter
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -75,7 +75,7 @@ fun AppSwitcherView(model: HomeModel, wallpaper: ImageBitmap) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = SwitcherLayout.DIM)))
         val tasks = AppSwitcher.tasks
         when {
-            !ShizukuShell.ready -> NoAccess()
+            !AppSwitcher.canList(context) -> NoAccess()
             tasks == null -> Unit
             tasks.isEmpty() -> Message(stringResource(R.string.switcher_empty), Modifier.align(Alignment.Center))
             else -> {
@@ -103,7 +103,7 @@ private fun Stack(model: HomeModel, tasks: List<AppSwitcher.Task>, width: Dp, he
     val last = (tasks.size - 1).coerceAtLeast(0).toFloat()
     LaunchedEffect(last) { if (position.value > last) position.animateTo(last, Motion.switcherSnap.spec()) }
     Box(modifier.fillMaxWidth().draggable(
-        rememberDraggableState { d -> scope.launch { position.snapTo((position.value + d / step).coerceIn(0f, last)) } },
+        rememberDraggableState { d -> scope.launch(start = CoroutineStart.UNDISPATCHED) { position.snapTo((position.value + d / step).coerceIn(0f, last)) } },
         Orientation.Horizontal,
         onDragStopped = { velocity ->
             val speed = velocity / step
@@ -148,14 +148,23 @@ private fun Card(model: HomeModel, task: AppSwitcher.Task, width: Dp, height: Dp
     val lift = remember(task.id) { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val quitAt = with(LocalDensity.current) { height.toPx() } * SwitcherLayout.QUIT_AT
+    val gone = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
     Column(modifier.width(width).graphicsLayer { translationY = lift.value }
-        .draggable(rememberDraggableState { d -> scope.launch { lift.snapTo((lift.value + d).coerceAtMost(0f)) } }, Orientation.Vertical,
-            onDragStopped = { velocity ->
-                if (lift.value < -quitAt || velocity < -SwitcherLayout.QUIT_FLING.dp.value * context.resources.displayMetrics.density) {
-                    lift.animateTo(-quitAt / SwitcherLayout.QUIT_AT * 1.5f, Motion.switcherQuit.spec(), velocity)
-                    AppSwitcher.quit(task)
-                } else lift.animateTo(0f, Motion.switcherQuit.spec(), velocity)
-            })) {
+        .draggable(rememberDraggableState { d ->
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { lift.snapTo((lift.value + d).coerceAtMost(0f)) }
+        }, Orientation.Vertical, onDragStopped = { velocity ->
+            if (lift.value < -quitAt || velocity < -SwitcherLayout.QUIT_FLING.dp.value * context.resources.displayMetrics.density) {
+                // The card leaves the list once it is off the screen, not when the spring has come to rest: that
+                // left a gap for most of a second. A touch on the flying card must not keep it either.
+                var quit = false
+                fun quitOnce() { if (!quit) { quit = true; AppSwitcher.quit(task) } }
+                try {
+                    lift.animateTo(-gone * 1.5f, Motion.switcherQuit.spec(), velocity) { if (value <= -gone) quitOnce() }
+                } finally {
+                    quitOnce()
+                }
+            } else lift.animateTo(0f, Motion.switcherQuit.spec(), velocity)
+        })) {
         Row(Modifier.height(SwitcherLayout.HEADER.dp).padding(start = SwitcherLayout.HEADER_INSET.dp), verticalAlignment = Alignment.CenterVertically) {
             app?.let { Image(it.icon, null, Modifier.size(SwitcherLayout.ICON.dp)); Spacer(Modifier.width(8.dp)) }
             // An older card's name would run under the newer one's: only its icon stays.
@@ -164,8 +173,8 @@ private fun Card(model: HomeModel, task: AppSwitcher.Task, width: Dp, height: Dp
         }
         Box(Modifier.width(width).height(height).clip(RoundedCornerShape(SwitcherLayout.CORNER.dp)).background(Color(0xFF1C1C1E))
             .tapAway {
-                if (locked) { AppSwitcher.close(); AppLocks.unlock(context, label) { AppSwitcher.resume(task) } }
-                else AppSwitcher.resume(task)
+                if (locked) { AppSwitcher.close(); AppLocks.unlock(context, label) { AppSwitcher.resume(context, task) } }
+                else AppSwitcher.resume(context, task)
             }, contentAlignment = Alignment.Center) {
             val picture = AppSwitcher.pictures[task.id].takeIf { !locked }
             if (picture != null) Image(picture, label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
@@ -174,7 +183,7 @@ private fun Card(model: HomeModel, task: AppSwitcher.Task, width: Dp, height: Dp
     }
 }
 
-/** No Shizuku: say what it would be for and offer Android's own switcher instead. */
+/** Nothing tells us which apps were opened: say what the accessibility service would be for. */
 @Composable
 private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.NoAccess() {
     val context = LocalContext.current
@@ -182,13 +191,9 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.NoAccess(
         Message(stringResource(R.string.switcher_no_access), Modifier)
         Spacer(Modifier.height(20.dp))
         Choice(stringResource(R.string.switcher_allow)) {
-            if (!ShizukuShell.requestPermission()) context.packageManager.getLaunchIntentForPackage(ShizukuShell.PACKAGE)
-                ?.let { context.startActivity(it) }
+            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             AppSwitcher.close()
-        }
-        if (PowerButtonService.enabled(context)) {
-            Spacer(Modifier.height(12.dp))
-            Choice(stringResource(R.string.switcher_android)) { AppSwitcher.close(); openAndroidSwitcher() }
         }
     }
 }
@@ -203,12 +208,5 @@ private fun Choice(label: String, onTap: () -> Unit) = Box(Modifier.clip(Rounded
     BasicText(label, style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Color.White))
 }
 
-private fun openAndroidSwitcher() =
-    PowerButtonService.perform(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS)
-
-/** The gesture or action: Liquidy's switcher with Shizuku, else Android's, else the explanation. */
-fun openAppSwitcher(context: android.content.Context) {
-    ShizukuShell.refresh()
-    if (!ShizukuShell.ready && openAndroidSwitcher()) return
-    AppSwitcher.show(context)
-}
+/** The gesture or action. */
+fun openAppSwitcher(context: android.content.Context) = AppSwitcher.show(context)

@@ -34,6 +34,10 @@
     <string name="wp_gradient">Verlauf</string>
     <string name="wp_photo">Foto</string>
     <string name="wp_blur">Blur</string>
+    <string name="wp_lock_screen">Sperrbildschirm</string>
+    <string name="wp_home_screen">Home-Bildschirm</string>
+    <string name="wp_set_pair">Als Hintergrundpaar festlegen</string>
+    <string name="wp_set_home">Nur Home-Bildschirm</string>
     <string name="choose_colour">Farbe wählen</string>
     <string name="photos_tab">Fotos</string>
     <string name="collections_tab">Sammlungen</string>
@@ -374,7 +378,7 @@
     <string name="cc_power_needs_access">Um das Ausschaltmenü ohne Root zu öffnen, schalte den Liquidy-Dienst für die Ein/Aus-Taste ein</string>
     <string name="power_service_label">Liquidy Ein/Aus-Taste &amp; Statussymbole</string>
     <string name="power_service_summary">Öffnet das Ausschaltmenü aus dem Kontrollzentrum sowie Kontrollzentrum und Mitteilungszentrale über Apps</string>
-    <string name="power_service_description">Damit die Ein/Aus-Taste im Kontrollzentrum von Liquidy das Ausschaltmenü von Android öffnen kann, die unter „Tweaks“ eingerichteten Gesten funktionieren (Sperren, Screenshot, letzte Apps) und Kontrollzentrum und Mitteilungszentrale auch über anderen Apps aufgehen, im Duo-Stil mit den Statussymbolen. Der Dienst liest keine Bildschirminhalte: Er erfährt nur, welche App vorne ist. Wenn ein Panel oder die Symbole erscheinen, nimmt er ein einziges Bild von dem auf, was dahinter liegt – für das Glas und um die Symbole schwarz oder weiß zu zeichnen. Nichts wird gespeichert oder gesendet.</string>
+    <string name="power_service_description">Damit die Ein/Aus-Taste im Kontrollzentrum von Liquidy das Ausschaltmenü von Android öffnen kann, die unter „Tweaks“ eingerichteten Gesten funktionieren (Sperren, Screenshot, letzte Apps) und Kontrollzentrum und Mitteilungszentrale auch über anderen Apps aufgehen, im Duo-Stil mit den Statussymbolen. Der Dienst liest keinen Text auf dem Bildschirm: Er erfährt, welche App vorne ist. Wenn ein Panel oder die Symbole erscheinen, nimmt er ein einziges Bild von dem auf, was dahinter liegt – für das Glas und um die Symbole schwarz oder weiß zu zeichnen. Nichts wird gespeichert oder gesendet. Mit eingeschaltetem App-Umschalter macht er außerdem kurz nach dem Öffnen einer App ein Bild vom Bildschirm, nur im Speicher, und kann anstelle des Umschalters von Android öffnen.</string>
     <string name="settings_sec_switches">Kontrollzentrum</string>
     <string name="settings_switches">Systemschalter</string>
     <string name="settings_switches_why">WLAN, Bluetooth, Mobile Daten, Flugmodus, Dunkelmodus, Energiesparen … Android lässt diese nur Apps mit Root oder Shizuku schalten; ohne öffnet ein Tippen Androids eigenes Panel oder die passende Einstellung.</string>
@@ -629,10 +633,11 @@
     <string name="focus_work">Arbeiten</string>
     <string name="cc_focus_end">Endzeitpunkt</string>
     <string name="settings_sec_switcher">App-Umschalter</string>
-    <string name="settings_switcher_footer">Im unteren Teil des Home-Bildschirms, zum Beispiel vom Dock aus, nach oben streichen zeigt die geöffneten Apps. Mit Shizuku zeigt Liquidy sie mit je einem Bild und kann dann sehen, was auf diesen Bildschirmen steht. Die Bilder bleiben nur im Speicher, solange der Umschalter offen ist, und werden nie gesichert oder gesendet. Apps, die Bildschirmfotos sperren, haben kein Bild. Ohne Shizuku öffnet sich der Umschalter von Android (braucht die Bedienungshilfe). Am untersten Rand und über anderen Apps bleibt die Geste von Android.</string>
-    <string name="switcher_allow">Shizuku-Zugriff erlauben</string>
-    <string name="switcher_android">Umschalter von Android verwenden</string>
-    <string name="switcher_no_access">Für die geöffneten Apps braucht Liquidy Shizuku. Es kann dann sehen, was auf ihren Bildschirmen steht; die Bilder bleiben im Speicher und werden nie gesichert oder gesendet.</string>
+    <string name="settings_switcher_footer">Im unteren Teil des Home-Bildschirms, zum Beispiel vom Dock aus, nach oben streichen zeigt die geöffneten Apps. Die Bedienungshilfe von Liquidy meldet, welche App vorn ist, und macht kurz nach dem Öffnen ein Bild vom Bildschirm. Eine Karte kann deshalb älter aussehen als die App, wie man sie verlassen hat. Die Bilder bleiben nur im Speicher und werden nie gesichert oder gesendet. Gesperrte Apps und Apps, die Bildschirmfotos sperren, haben kein Bild. Eine Karte wegzustreichen entfernt sie nur aus dieser Liste; Android lässt keinen Launcher eine andere App beenden, außer mit Shizuku. Das Hochstreichen und Halten vom unteren Rand gehört Android. Mit dem zweiten Schalter öffnet diese Geste den Umschalter von Liquidy statt den von Android, auch aus Apps heraus.</string>
+    <string name="switcher_allow">Bedienungshilfe einschalten</string>
+    <string name="switcher_replace">Statt des Umschalters von Android öffnen</string>
+    <string name="switcher_shizuku">Zusätzlich Shizuku verwenden (optional)</string>
+    <string name="switcher_no_access">Für die geöffneten Apps muss die Bedienungshilfe von Liquidy eingeschaltet sein. Bilder der Apps bleiben im Speicher und werden nie gesichert oder gesendet.</string>
     <string name="switcher_empty">Keine geöffneten Apps</string>
     <string name="cc_torch_bright">Hell</string>
     <string name="cc_torch_medium">Mittel</string>
@@ -645,7 +650,7 @@
     <string name="widget_screen_time_desc">Deine Zeit in Apps heute.</string>
     <string name="widget_screen_time_access">Tippen, um Nutzungszugriff zu erlauben</string>
     <string name="widget_music">Musik</string>
-    <string name="widget_music_desc">Abspielen und skippen.</string>
+    <string name="widget_music_desc">Was läuft und was davor lief.</string>
     <string name="widget_music_idle">Keine Wiedergabe</string>
     <string name="widget_music_recent">Zuletzt gespielt</string>
     <string name="widget_shortcuts">Kurzbefehle</string>
@@ -671,7 +676,7 @@
     <string name="wcfg_news_title">Nachrichtenfeed</string>
     <string name="wcfg_feed">Feed</string>
     <string name="wcfg_feed_hint">RSS- oder Atom-Adresse</string>
-    <string name="wcfg_news_long">Schlagzeilen von Global Voices (frei nutzbar unter CC BY) oder aus einem eigenen Feed.</string>
+    <string name="wcfg_news_long">Schlagzeilen von Global Voices (frei nutzbar unter CC BY) oder aus einem eigenen Feed. Bilder zu Meldungen werden nur von der Seite des Feeds geladen.</string>
     <string name="widget_news_waiting">Warte auf Schlagzeilen</string>
     <string name="widget_contacts">Kontakte</string>
     <string name="widget_smart_stack">Smart-Stapel</string>
@@ -794,6 +799,8 @@
     <string name="settings_previews_always">Vorschauen: Immer</string>
     <string name="settings_previews_unlocked">Vorschauen: Wenn entsperrt</string>
     <string name="settings_previews_never">Vorschauen: Nie</string>
+    <string name="settings_perspective_zoom">Perspektivzoom</string>
+    <string name="settings_perspective_zoom_footer">Das Hintergrundbild des Homescreens bewegt sich leicht, wenn du das Telefon neigst. Nur bei unbewegten Bildern und nicht, wenn Android-Animationen entfernt sind.</string>
     <string name="settings_search_on_home">Suche auf dem Homescreen zeigen</string>
     <string name="settings_sec_lock_access">Im Sperrzustand Zugriff erlauben</string>
     <string name="settings_lock_access_footer">Ohne Bildschirmsperre ist alles erreichbar. Ist die Mitteilungszentrale aus, wird nur gezeigt, was während der Sperre ankommt. Widgets zeigen ihren Inhalt, zum Beispiel Termine und Notizen.</string>
@@ -842,4 +849,22 @@
     <string name="widget_today">Heute</string>
     <string name="widget_yesterday">Gestern</string>
     <string name="widget_hours">%sSTD.</string>
+    <string name="widget_music_now">Läuft gerade</string>
+    <string name="widget_music_play">Wiedergabe</string>
+    <string name="widget_music_pause">Pause</string>
+    <string name="space_zoom">Zoom beim Entsperren</string>
+    <string name="space_zoom_off">Aus</string>
+    <string name="space_zoom_right">Rechter Rand</string>
+    <string name="space_zoom_left">Linker Rand</string>
+    <string name="space_zoom_horizon">Horizont</string>
+    <string name="space_zoom_overhead">Von oben</string>
+    <string name="space_zoom_close">Nahaufnahme</string>
+    <string name="space_zoom_changing">Jedes Mal anders</string>
+    <string name="space_zoom_footer">Für die Weltraum-Hintergründe unten. Beim Sonnensystem sind es fünf Einstellungen wie im Film. Damit es am Sperrbildschirm beginnt, das Hintergrundbild für Home- und Sperrbildschirm setzen.</string>
+    <string name="widget_all_day_word">ganztägig</string>
+    <string name="widget_calendar_list_desc">Kompakte Übersicht deiner nächsten Termine.</string>
+    <string name="notes_no_more">Kein weiterer Text</string>
+    <string name="widget_contacts_call">Anrufen</string>
+    <string name="widget_contacts_message">Nachricht</string>
+    <string name="widget_world_clock">Weltuhr</string>
 </resources>

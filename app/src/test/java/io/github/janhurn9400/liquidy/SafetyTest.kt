@@ -1,8 +1,13 @@
 package io.github.janhurn9400.liquidy
 
 import io.github.janhurn9400.liquidy.data.ScreenTime
+import io.github.janhurn9400.liquidy.data.readTextCapped
+import io.github.janhurn9400.liquidy.data.NewsRepository
+import io.github.janhurn9400.liquidy.data.LockScreen
 import io.github.janhurn9400.liquidy.data.shellQuote
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -35,4 +40,23 @@ class SafetyTest {
         for (p in listOf("app_locks", "search", "suggestions", "recents", "muted_apps", "notification_options", "weather"))
             assertTrue(p, p !in included)
     }
+
+    @Test fun `an endless answer is dropped`() {
+        assertEquals("abc", "abc".byteInputStream().readTextCapped(3))
+        assertNull("abcd".byteInputStream().readTextCapped(3))
+    }
+
+    @Test fun `a feed that defines its own entities is not read`() {
+        val bomb = """<!DOCTYPE rss [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;">]>
+            <rss><channel><item><title>&b;</title><link>https://example.org/a</link></item></channel></rss>"""
+        assertTrue(NewsRepository.parse(bomb).isEmpty())
+    }
+
+    @Test fun `without previews StandBy keeps personal things back only while locked`() {
+        // the default is "When Unlocked": a phone without a screen lock has nothing to keep them behind
+        assertTrue(LockScreen.hidesPersonal(locked = true, secure = true))
+        assertFalse(LockScreen.hidesPersonal(locked = true, secure = false))
+        assertFalse(LockScreen.hidesPersonal(locked = false, secure = true))
+    }
 }
+

@@ -362,7 +362,7 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     LinkRow(stringResource(R.string.live_wallpaper)) { openSub(SubPage.LiveWallpapers) }
                     Divider()
                     // Align Glass: only for a readable still wallpaper (a live wallpaper can't be refracted anyway)
-                    if (io.github.janhurn9400.liquidy.glass.SystemWallpaper.canRead()) {
+                    if (io.github.janhurn9400.liquidy.glass.SystemWallpaper.canRead() && !io.github.janhurn9400.liquidy.glass.SystemWallpaper.isLive) {
                         LinkRow(stringResource(R.string.glass_align_title)) { model.closeSettings(); io.github.janhurn9400.liquidy.glass.GlassAlign.open = true }
                         Divider()
                     }
@@ -384,6 +384,11 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                         t > 0.75f -> R.string.settings_glass_tinted
                         else -> R.string.settings_glass_between
                     })) { openSub(SubPage.Glass) }
+                }
+                Section(null, footer = stringResource(R.string.settings_perspective_zoom_footer)) {
+                    ToggleRow(stringResource(R.string.settings_perspective_zoom), io.github.janhurn9400.liquidy.data.HomeOptions.perspectiveZoom) {
+                        io.github.janhurn9400.liquidy.data.HomeOptions.setPerspectiveZoom(context, it)
+                    }
                 }
                 Section(stringResource(R.string.settings_sec_statusbar),
                     footer = stringResource(if (FoldableStyle.duoStyle) R.string.settings_statusbar_footer_duo else R.string.settings_statusbar_footer)) {
@@ -486,9 +491,20 @@ private fun DetailBody(c: Category, model: HomeModel, tick: Int, inlineTitle: Bo
                     val shizuku = io.github.janhurn9400.liquidy.data.ShizukuShell
                     remember(tick) { shizuku.refresh() }
                     ToggleRow(stringResource(R.string.settings_sec_switcher), switcher.enabled) { switcher.set(context, it) }
-                    if (switcher.enabled && !shizuku.ready) {
+                    if (switcher.enabled && !io.github.janhurn9400.liquidy.data.PowerButtonService.enabled(context)) {
                         Divider()
                         LinkRow(stringResource(R.string.switcher_allow)) {
+                            open(context, android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }
+                    }
+                    if (switcher.enabled) {
+                        Divider()
+                        ToggleRow(stringResource(R.string.switcher_replace), switcher.replaceSystem) { switcher.setReplace(context, it) }
+                    }
+                    // Shizuku is an extra for those who already have it: never ask anyone to install it for this
+                    if (switcher.enabled && !shizuku.ready && context.packageManager.getLaunchIntentForPackage(shizuku.PACKAGE) != null) {
+                        Divider()
+                        LinkRow(stringResource(R.string.switcher_shizuku)) {
                             if (!shizuku.requestPermission()) context.packageManager.getLaunchIntentForPackage(shizuku.PACKAGE)
                                 ?.let { open(context, it) }
                         }
@@ -1181,6 +1197,14 @@ private fun LiveWallpaperPage(backLabel: String, onBack: () -> Unit) {
             style = LABEL.copy(color = Color(0xFF007AFF)))
         BasicText(stringResource(R.string.live_wallpaper), Modifier.padding(bottom = 18.dp),
             style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Color.Black))
+        Section(stringResource(R.string.space_zoom), stringResource(R.string.space_zoom_footer)) {
+            val camera = io.github.janhurn9400.liquidy.glass.SpaceCamera
+            listOf(R.string.space_zoom_off, R.string.space_zoom_right, R.string.space_zoom_left, R.string.space_zoom_horizon,
+                R.string.space_zoom_overhead, R.string.space_zoom_close, R.string.space_zoom_changing).forEachIndexed { i, name ->
+                if (i > 0) Divider()
+                CheckRow(stringResource(name), camera.mode == i) { camera.choose(context, i) }
+            }
+        }
         // ours are pictures the glass can draw too; another app's can't be read (see glass/MovingWallpaper)
         val (ours, others) = list.orEmpty().partition { it.packageName == context.packageName }
         @Composable

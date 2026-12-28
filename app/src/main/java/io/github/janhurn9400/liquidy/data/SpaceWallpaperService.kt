@@ -5,13 +5,21 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.HardwareRenderer
 import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RenderNode
+import android.hardware.HardwareBuffer
+import android.media.Image
+import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
+import io.github.janhurn9400.liquidy.glass.SpaceCamera
 import io.github.janhurn9400.liquidy.glass.SpaceScene
 import io.github.janhurn9400.liquidy.motion.Motion
 
@@ -29,32 +37,69 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         private val power by lazy { getSystemService(PowerManager::class.java) }
         private val paint = Paint()
         private var picture: SpaceScene.Picture? = null
+        private var copy: GpuCopy? = null // sky thread
+        @Volatile private var copyFailed = false
         @Volatile private var play = false
+        private var width = 0
+        private var height = 0
+        /** What the glass copies (glass/MovingWallpaper): this engine's surface while it is on screen. Main thread. */
+        private val source = source@{
+            if (isPreview || width == 0 || !isVisible || !surfaceHolder.surface.isValid) return@source null
+            VideoWallpaper.FrameSource(surfaceHolder.surface, width, height, play, if (copyFailed) null else grab)
+        }
+        /** The frame on screen once more, small, for the glass: same uniforms, so the same moment. */
+        private val grab = { w: Int, h: Int, done: (Bitmap?) -> Unit ->
+            handler.post {
+                val fullW = width
+                val fullH = height
+                if (paint.shader == null || fullW == 0) return@post done(null)
+                done(runCatching {
+                    val c = copy?.takeIf { it.width == w && it.height == h }
+                        ?: run { copy?.close(); GpuCopy(w, h).also { copy = it } }
+                    c.draw(paint, fullW, fullH)
+                }.onFailure {
+                    android.util.Log.w("SpaceWallpaper", "no copy for the glass", it)
+                    copyFailed = true // from then on the frame is read off the surface instead
+                }.getOrNull())
+            }
+        }
         private val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = update()
+            override fun onReceive(context: Context, intent: Intent) {
+                when (intent.action) {
+                    Intent.ACTION_SCREEN_OFF -> SpaceCamera.lock(context)
+                    Intent.ACTION_USER_PRESENT -> SpaceCamera.unlock(context)
+                    Intent.ACTION_SCREEN_ON -> if (!isPreview) SpaceCamera.sync(context)
+                }
+                update()
+            }
         }
         private val frame = object : Runnable {
             override fun run() {
                 draw()
-                if (play) handler.postDelayed(this, (1000 / Motion.spaceFps.value).toLong())
+                // smooth while the camera flies (a second or so), then back to the slow pace
+                if (play) handler.postDelayed(this, if (SpaceCamera.flying) FLIGHT_FRAME_MS else (1000 / Motion.spaceFps.value).toLong())
             }
         }
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
+            SpaceCamera.load(this@SpaceWallpaperService)
+            frameSources[source] = sky
             registerReceiver(receiver, IntentFilter().apply {
                 addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
-                addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
             })
         }
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
+            this.width = width; this.height = height
             handler.post { picture = null }
             update()
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            width = 0
             stop()
             // wait until a frame in flight is done: the surface goes away when this returns
             val done = java.util.concurrent.CountDownLatch(1)
@@ -63,11 +108,16 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
             super.onSurfaceDestroyed(holder)
         }
 
-        override fun onVisibilityChanged(visible: Boolean) = update()
+        override fun onVisibilityChanged(visible: Boolean) {
+            if (visible && !isPreview) SpaceCamera.sync(this@SpaceWallpaperService)
+            update()
+        }
 
         override fun onDestroy() {
+            frameSources.remove(source)
             stop()
             runCatching { unregisterReceiver(receiver) }
+            handler.post { copy?.close(); copy = null }
             thread.quitSafely()
             super.onDestroy()
         }
@@ -104,7 +154,39 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         }
     }
 
+    /** Renders into buffers that the glass draws directly: nothing comes back to the processor. One thread only. */
+    private class GpuCopy(val width: Int, val height: Int) {
+        private val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, COPIES + 1,
+            HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
+        private val node = RenderNode("sky-copy").apply { setPosition(0, 0, width, height) }
+        private val renderer = HardwareRenderer().apply { setSurface(reader.surface); setContentRoot(node) }
+        private val held = ArrayDeque<Image>() // still drawn from: not to be rendered into again
+
+        fun draw(paint: Paint, fullWidth: Int, fullHeight: Int): Bitmap {
+            while (held.size >= COPIES) held.removeFirst().close()
+            val canvas = node.beginRecording()
+            // the same picture with fewer pixels: the shader keeps working in the screen's coordinates
+            canvas.scale(width.toFloat() / fullWidth, height.toFloat() / fullHeight)
+            canvas.drawRect(0f, 0f, fullWidth.toFloat(), fullHeight.toFloat(), paint)
+            node.endRecording()
+            renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+            val image = reader.acquireNextImage()
+            held.addLast(image)
+            return image.hardwareBuffer!!.use { Bitmap.wrapHardwareBuffer(it, null)!! }
+        }
+
+        fun close() {
+            renderer.destroy()
+            held.forEach { it.close() }
+            held.clear()
+            reader.close()
+        }
+    }
+
     companion object {
+        /** Frames the glass may still be drawing: the one it shows and the ones before. */
+        private const val COPIES = 4
+
         /** Which of ours a service class name is, or null. */
         fun skyOf(serviceName: String?): SpaceScene.Sky? = when (serviceName) {
             EarthWallpaperService::class.java.name -> SpaceScene.Sky.Earth
@@ -121,8 +203,15 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
             else -> null
         }
 
+        private const val FLIGHT_FRAME_MS = 16L
+
         /** Engines on screen, of all of them: the clock runs while there is one. Main thread only. */
         private val moving = HashSet<Engine>()
+
+        private val frameSources = LinkedHashMap<() -> VideoWallpaper.FrameSource?, SpaceScene.Sky>()
+
+        /** The surface a visible wallpaper of [sky] is drawing on. Main thread only. */
+        internal fun frameSource(sky: SpaceScene.Sky) = frameSources.entries.firstNotNullOfOrNull { if (it.value == sky) it.key() else null }
     }
 }
 

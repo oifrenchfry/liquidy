@@ -70,6 +70,44 @@ object DesignTokens {
     const val TWEAK_SHEET_DIM = 0.35f
     /** Folder inside a folder (Tweaks): drawn size in px, white plate alpha (0…255), size the content grows in from. */
     const val SUBFOLDER_TILE_PX = 192
+
+    // ── Live Clock and Calendar icons (T-ICON-LIVE) ──────────────────────────
+    // Shares of the icon's side. Clock face [MEASURED] on the "iOS 18 icons" pack's clock art (not on a real device);
+    // calendar sizes [ESTIMATED]. Dark / minor-tick colours [ESTIMATED].
+    const val LIVE_PLATE_TOP = -0x1            // 0xFFFFFFFF
+    const val LIVE_PLATE_BOTTOM = -0x131314    // 0xFFECECEC
+    const val LIVE_INK = -0x1000000            // black
+    const val LIVE_MINOR = -0x3b3b3c           // 0xFFC4C4C4
+    const val LIVE_DARK_MINOR = -0x9a9a9b      // 0xFF656565
+    const val LIVE_SECOND = -0x6f00            // 0xFFFF9100
+    const val LIVE_WEEKDAY = -0xc5d0           // 0xFFFF3A30
+    const val LIVE_HUB = -0x1
+    const val LIVE_MINOR_ALPHA = 0.45f         // minor ticks of the one-colour styles
+    const val LIVE_TICK_EDGE = 0.443f          // ticks end here on the axes …
+    const val LIVE_TICK_SQUARENESS = 4f        // … on a rounded square (superellipse exponent)
+    const val LIVE_TICK_CARDINAL_LENGTH = 0.089f
+    const val LIVE_TICK_HOUR_LENGTH = 0.155f
+    const val LIVE_TICK_MINOR_LENGTH = 0.06f
+    const val LIVE_TICK_WIDTH = 0.017f
+    const val LIVE_TICK_MINOR_WIDTH = 0.013f
+    const val LIVE_NUMBER_RADIUS = 0.272f
+    const val LIVE_NUMBER_SIZE = 0.129f
+    const val LIVE_CAP_HEIGHT = 0.727f         // Inter
+    const val LIVE_HAND_NECK = 0.076f
+    const val LIVE_HAND_NECK_WIDTH = 0.018f
+    const val LIVE_HAND_WIDTH = 0.042f
+    const val LIVE_HOUR_LENGTH = 0.237f
+    const val LIVE_MINUTE_LENGTH = 0.376f
+    const val LIVE_SECOND_LENGTH = 0.388f
+    const val LIVE_SECOND_TAIL = 0.065f
+    const val LIVE_SECOND_WIDTH = 0.018f
+    const val LIVE_HUB_OUTER = 0.031f
+    const val LIVE_HUB_MIDDLE = 0.02f
+    const val LIVE_HUB_INNER = 0.009f
+    const val LIVE_CAL_WEEKDAY_Y = 0.23f       // centre of the capitals
+    const val LIVE_CAL_WEEKDAY_SIZE = 0.17f
+    const val LIVE_CAL_DAY_Y = 0.61f
+    const val LIVE_CAL_DAY_SIZE = 0.5f
     const val SUBFOLDER_PLATE = 90
     const val SUBFOLDER_FROM = 0.9f
 
@@ -1024,35 +1062,35 @@ object MusicWidgetLayout {
     val artEmpty = Color(0xFF3A3A3C)
     const val pad = 16f
     const val artSmall = 64f
-    const val artWide = 112f
     const val artCorner = 8f
     const val titleSize = 15f           // sp
     const val artistSize = 13f          // sp
     const val artistAlpha = 0.6f
-    const val button = 36f
-    const val glyph = 22f
     const val refreshMs = 1000L
-    // large and extra large: a "Recently Played" list. Measured off a published iOS 27 screenshot of the extra large
-    // widget (9to5Mac, June 2026); how many rows large holds is a guess
-    val listTop = Color(0xFFF2637A)
+    // large and extra large: a header over a "Recently Played" list. Measured off the extra large widget in the MacStories
+    // iOS 27 review (September 2026); large is inferred from it
+    val listTop = Color(0xFFFF6A7C)
     val listBottom = Color(0xFFF5233F)
-    const val listStart = 15f
-    const val listEnd = 13f
-    const val listHead = 49f            // the first row starts this far down
-    const val rowArt = 72f
-    const val rowCorner = 5f
-    const val rowTextGap = 20f
+    const val headWash = 0.07f
+    const val headBand = 139f           // header height, its padding included
+    const val headAlpha = 0.8f
+    const val listHead = 32f            // "Recently Played" line
+    const val listEnd = 12f
+    const val listBottomPad = 11f
+    const val rowArt = 49f
+    const val rowTextGap = 12f
     const val rowsLarge = 3
     const val rowsXl = 6
-    const val headSize = 17f            // sp
-    const val headGlyph = 18f
-    const val rowTitleSize = 14f        // sp
-    const val rowArtistSize = 13f       // sp
-    const val playCircle = 23f
-    const val playAlpha = 0.25f
+    const val headGlyph = 20f
+    const val playCircle = 27f
     const val recentMax = 9
     const val recentArtPx = 216
     const val recentArtQuality = 85
+    // small to large: the player (pictures of iOS 17)
+    const val plateShade = 0.45f        // the cover's average colour, this far towards black
+    const val caption = 11f             // sp
+    const val capsuleGap = 8f
+    const val capsuleAlpha = 0.18f
 }
 
 /** The Shortcuts widget; [ESTIMATED] except where noted. */
@@ -1065,11 +1103,14 @@ object ShortcutsWidgetLayout {
     const val pad = 6f
     const val gap = 8f
     const val corner = 17f
-    const val tilePad = 11f
+    const val tilePad = 12f
     const val icon = 20f
+    const val tileText = 13f            // sp; off iOS 27 pictures of the medium and extra large widgets
+    const val singlePad = 16f           // the small widget, off its gallery preview in the same recording
+    const val singleIcon = 36f
+    const val singleText = 15f          // sp
     const val platterAlpha = 0.18f      // the see-through panel behind the tiles; the value is a guess
     const val textSize = 12f            // sp
-    const val minTextSize = 8f
     const val hintAlpha = 0.65f
     const val refreshMs = 60_000L
     const val usageWindowMs = 7L * 24 * 60 * 60 * 1000
@@ -1086,9 +1127,10 @@ object NotesLayout {
     const val head = 15f            // sp, like the other text sizes
     const val title = 14f
     const val body = 13f
-    const val listWide = 4
+    const val listWide = 2
     const val listLarge = 6
-    const val listXl = 12
+    const val listXl = 10
+    const val band = 46f
     const val sheetW = 380f
     const val sheetH = 460f
     const val sheetCorner = 38f
@@ -1104,6 +1146,78 @@ object SpatialLayout {
     const val shift = 3f
 }
 
+/** Perspective Zoom on the Home Screen (T-PARALLAX). Neither value is published by Apple [ESTIMATED]. */
+object ParallaxLayout {
+    const val zoom = 1.05f
+    /** pt the wallpaper moves at full tilt; stays inside what [zoom] adds around the screen. */
+    const val shift = 8f
+}
+
+/** Where the space wallpapers' camera ends up after unlocking (T-ASTRO). After the user's sketch; all [ESTIMATED]. */
+object AstronomyViews {
+    /**
+     * The planet's middle: ([x], [y]) of the screen, plus ([radiiX], [radiiY]) of its radius. [radius] is a share of the
+     * screen height. [planet]: which one to fly to when there are several (0 = Mercury … 7 = Neptune).
+     */
+    class Target(val x: Float, val y: Float, val radius: Float, val radiiX: Float = 0f, val radiiY: Float = 0f, val planet: Int = 0,
+        /** where the light comes from there (right, up) */ val sunX: Float = -0.62f, val sunUp: Float = 0.36f)
+
+    val one = mapOf(
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.RightEdge to Target(0.38f, 0.50f, 0.48f, radiiX = 1f),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.LeftEdge to Target(0.62f, 0.50f, 0.48f, radiiX = -1f, sunX = 0.62f),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Horizon to Target(0.50f, 0.68f, 0.75f, radiiY = 1f),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Overhead to Target(0.50f, 0.30f, 0.75f, radiiY = -1f, sunX = -0.40f, sunUp = -0.60f),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.CloseUp to Target(0.50f, 0.50f, 0.66f),
+    )
+    val several = mapOf(
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.RightEdge to Target(0.70f, 0.55f, 0.11f, planet = 5),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.LeftEdge to Target(0.28f, 0.45f, 0.17f, planet = 4),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Horizon to Target(0.50f, 0.74f, 0.16f, planet = 2),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Overhead to Target(0.50f, 0.32f, 0.14f, planet = 3),
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.CloseUp to Target(0.50f, 0.52f, 0.20f, planet = 7),
+    )
+    const val ringedShare = 0.6f
+
+    /** A planet in a shot: [index] 0 = Mercury … 7 = Neptune, middle ([x] of the width, [y] of the height), radius [r]
+     * (of the width), and [back]: how much the light comes from behind it (1) or from our side (-1). */
+    class Body(val index: Int, val x: Float, val y: Float, val r: Float, val back: Float)
+
+    /**
+     * One composed picture of the Solar System. [far] is behind the Sun, [near] in front of it, both farthest first;
+     * [hero] gets its full-size map; [flare] is the glare of the Sun over everything.
+     */
+    class Shot(val sunX: Float, val sunY: Float, val sunR: Float, val flare: Float, val hero: Int,
+               val far: List<Body> = emptyList(), val near: List<Body>)
+
+    val shots = mapOf(
+        // sunrise over the Earth
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.RightEdge to Shot(0.68f, 0.598f, 0.075f, 1f, hero = 2, near = listOf(
+            Body(6, 0.86f, 0.20f, 0.012f, -0.5f), Body(7, 0.93f, 0.25f, 0.010f, -0.5f), Body(5, 0.10f, 0.45f, 0.020f, -0.3f),
+            Body(4, 0.24f, 0.39f, 0.030f, -0.3f), Body(3, 0.40f, 0.30f, 0.010f, -0.3f), Body(0, 0.56f, 0.52f, 0.008f, 0.8f),
+            Body(1, 0.30f, 0.53f, 0.016f, 0.6f), Body(2, 0.50f, 1.135f, 1.20f, 0.55f))),
+        // skimming Saturn's rings
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.LeftEdge to Shot(0.13f, 0.34f, 0.055f, 0.8f, hero = 5, near = listOf(
+            Body(7, 0.88f, 0.20f, 0.018f, 0f), Body(6, 0.66f, 0.27f, 0.026f, 0f), Body(3, 0.30f, 0.44f, 0.012f, 0.3f),
+            Body(2, 0.38f, 0.30f, 0.014f, 0.2f), Body(1, 0.05f, 0.50f, 0.012f, 0.5f), Body(0, 0.22f, 0.37f, 0.006f, 0.7f),
+            Body(4, 0.17f, 0.82f, 0.11f, -0.1f), Body(5, 0.72f, 0.64f, 0.55f, 0.1f))),
+        // Jupiter eclipses the Sun
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Horizon to Shot(0.60f, 0.560f, 0.39f, 0.55f, hero = 4, near = listOf(
+            Body(7, 0.86f, 0.26f, 0.016f, 0.6f), Body(6, 0.14f, 0.31f, 0.022f, 0.6f), Body(5, 0.83f, 0.82f, 0.055f, 0.5f),
+            Body(3, 0.33f, 0.80f, 0.014f, 0.7f), Body(2, 0.24f, 0.845f, 0.022f, 0.7f), Body(1, 0.14f, 0.89f, 0.020f, 0.7f),
+            Body(0, 0.06f, 0.925f, 0.008f, 0.7f), Body(4, 0.47f, 0.575f, 0.47f, 0.93f))),
+        // Mars as a crescent, home a blue point
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.Overhead to Shot(0.90f, 0.36f, 0.062f, 0.9f, hero = 3, near = listOf(
+            Body(7, 0.12f, 0.22f, 0.010f, 0f), Body(6, 0.30f, 0.29f, 0.014f, 0f), Body(5, 0.16f, 0.40f, 0.040f, 0.2f),
+            Body(4, 0.44f, 0.36f, 0.045f, 0.3f), Body(0, 0.80f, 0.40f, 0.007f, 0.8f), Body(1, 0.72f, 0.45f, 0.022f, 0.7f),
+            Body(2, 0.62f, 0.52f, 0.036f, 0.6f), Body(3, 0.02f, 0.80f, 0.92f, 0.45f))),
+        // from Neptune, the whole way back to the Sun
+        io.github.janhurn9400.liquidy.glass.SpaceCamera.View.CloseUp to Shot(0.84f, 0.30f, 0.048f, 0.75f, hero = 7, near = listOf(
+            Body(0, 0.80f, 0.34f, 0.006f, 0.8f), Body(1, 0.73f, 0.37f, 0.012f, 0.7f), Body(2, 0.80f, 0.41f, 0.018f, 0.6f),
+            Body(3, 0.65f, 0.42f, 0.016f, 0.5f), Body(4, 0.67f, 0.49f, 0.095f, 0.45f), Body(5, 0.34f, 0.555f, 0.105f, 0.3f),
+            Body(6, 0.72f, 0.705f, 0.17f, 0.35f), Body(7, 0.08f, 0.915f, 0.80f, 0.3f))),
+    )
+}
+
 /** The Stocks widget, all [ESTIMATED]. */
 object StocksWidgetLayout {
     val background = Color(0xFF1C1C1E)
@@ -1113,7 +1227,7 @@ object StocksWidgetLayout {
     const val pad = 14f
     const val gap = 6f
     const val symbol = 17f          // sp, like the other text sizes
-    const val price = 20f
+    const val bigPrice = 28f
     const val body = 14f
     const val small = 12f
     const val sparkH = 24f
@@ -1150,11 +1264,22 @@ object CalendarWidgetLayout {
     const val textShade = 0.45f     // event text: the calendar colour moved this far towards the ink
     const val faded = 0.5f
     const val line = 0.1f
-    const val listDate = 58f
-    const val listHeading = 26f
-    const val listRow = 36f
+    // the List widget, measured on the iOS 27 extra-large picture (1 px ≈ 1 pt)
+    const val listPad = 18f
+    const val listBottom = 8f
+    const val listHead = 12.5f       // sp
+    const val listHeading = 22f
+    const val listDayGap = 9f
+    const val listTimed = 40f
+    const val listAllDay = 25f
+    const val listSpacing = 3f
+    const val listMore = 16f
+    const val listTitle = 12.5f      // sp
+    const val listHalf = 9.5f        // sp, "AM" / "PM"
+    const val listCorner = 6f
+    const val listAlpha = 0.09f
     const val listDays = 7
-    const val listMax = 8
+    const val listMax = 20
     const val loadSmall = 8
     // extra large: two columns of hours
     const val columnGap = 10f
@@ -1181,14 +1306,25 @@ object NewsWidgetLayout {
     const val linesSmall = 5
     const val listWide = 2
     const val listLarge = 5
-    const val listXl = 8
+    const val listXl = 3
+    // extra large, off the iOS 27 widget
+    const val fullPad = 17f
+    const val fullPadV = 13f
+    const val fullHead = 19f            // sp
+    const val fullTitle = 16f           // sp
+    const val fullPicture = 126f
+    const val fullTopicTop = 10f        // under a dividing line
+    val topic = Color(0xFF9F3BA8)
+    const val lineAlpha = 0.12f
     const val checkMs = 5 * 60_000L
     const val mark = 18f
+    const val picture = 52f         // story picture, from an older News widget picture (iDownloadBlog, 2022)
+    const val pictureCorner = 8f
 }
 
 /** The Contacts widget, all [ESTIMATED]. */
 object ContactsWidgetLayout {
-    val background = Color(0xFF1C1C1E)
+    val background = Color.White
     val grey = Color(0xFF8E8E93)
     val monogramTop = Color(0xFFA5ABB8)
     val monogramBottom = Color(0xFF858994)
@@ -1198,7 +1334,17 @@ object ContactsWidgetLayout {
     const val initials = 20f        // sp, like the other text sizes
     const val name = 12f
     const val hint = 13f
+    const val hintLarge = 18f
     const val columns = 4
-    const val rowsLarge = 3
+    const val columnsLarge = 3
+    const val rowsLarge = 2
+    const val faceBig = 86f             // the circle on small and large
+    const val initialsBig = 36f         // sp
+    const val nameBig = 14f             // sp
+    const val smallTop = 12f            // with call and message under the person
+    const val smallSide = 9f
+    const val smallBottom = 7f
+    const val button = 40f
+    const val buttonAlpha = 0.1f
     const val refreshMs = 60_000L
 }

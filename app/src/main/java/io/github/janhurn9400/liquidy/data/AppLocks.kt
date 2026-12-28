@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Bundle
@@ -68,6 +69,19 @@ object AppLocks {
     fun unlock(c: Context, title: String, then: () -> Unit) {
         val a = c as? Activity
         if (a != null) ask(a, title) { ok -> if (ok) then() } else UnlockActivity.start(c, title, then)
+    }
+
+    /**
+     * Runs [start] for [intent] (camera, timer, calculator buttons …), after the unlock if the app it would open is
+     * locked or hidden. With several candidates and no default (Android would ask which) any locked one counts.
+     */
+    fun open(c: Context, intent: Intent, start: () -> Unit) {
+        val pm = c.packageManager
+        val default = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+        val candidates = if (default != null && default.packageName != "android") listOf(default)
+            else pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo }
+        val locked = candidates.firstOrNull { of(c, it.packageName, android.os.Process.myUserHandle()) != State.Open }
+        if (locked == null) start() else unlock(c, locked.loadLabel(pm).toString(), start)
     }
 
     private fun prompt(a: Activity, title: String, done: (Boolean) -> Unit) {

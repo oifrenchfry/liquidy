@@ -143,11 +143,12 @@ object SearchOverApps {
             tracker?.addMovement(ev)
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downY = ev.rawY; StatusOverlay.blockExpand(true)
+                    downY = ev.rawY; StatusOverlay.blockExpand(true); StatusOverlay.holdFocus(true)
                     tracker?.recycle(); tracker = android.view.VelocityTracker.obtain().also { it.addMovement(ev) }
                 }
                 MotionEvent.ACTION_MOVE -> if (ev.rawY - downY > slop) pull((ev.rawY - downY - slop) / d)
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    StatusOverlay.holdFocus(false)
                     // Android's own top-edge gesture took a clear pull over: open all the same
                     val taken = ev.actionMasked == MotionEvent.ACTION_CANCEL && ev.rawY > downY
                     tracker?.computeCurrentVelocity(1000)
@@ -274,7 +275,9 @@ object SearchOverApps {
             })
         }
         val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply {
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply {
+            StatusOverlay.keepShadeAway(this)
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             @Suppress("DEPRECATION")
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.janhurn9400.liquidy.glass.widgetGlass
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -42,7 +43,10 @@ class AndroidWidgetHost(private val context: Context) {
     val manager: AppWidgetManager = AppWidgetManager.getInstance(context)
     val host = AppWidgetHost(context, HOST_ID)
 
-    fun providers(): List<AppWidgetProviderInfo> = manager.installedProviders.sortedBy { it.loadLabel(context.packageManager).lowercase() }
+    fun providers(): List<AppWidgetProviderInfo> = manager.installedProviders
+        // a hidden app's widgets are not offered
+        .filter { io.github.janhurn9400.liquidy.data.AppLocks.of(context, it.provider.packageName, it.profile) != io.github.janhurn9400.liquidy.data.AppLocks.State.Hidden }
+        .sortedBy { it.loadLabel(context.packageManager).lowercase() }
 
     fun info(id: Int): AppWidgetProviderInfo? = manager.getAppWidgetInfo(id)
 
@@ -86,6 +90,14 @@ class AndroidWidgetHost(private val context: Context) {
     private var pendingSize: Pair<Int, Pair<Int, Int>?>? = null
 
     fun add(activity: Activity, p: AppWidgetProviderInfo, size: Pair<Int, Int>? = null, done: (WidgetSpec?) -> Unit) {
+        val locks = io.github.janhurn9400.liquidy.data.AppLocks
+        // the widget's setup screens show the app's content: unlock first (a declined prompt adds nothing)
+        if (locks.of(activity, p.provider.packageName, p.profile) != io.github.janhurn9400.liquidy.data.AppLocks.State.Open) {
+            locks.unlock(activity, p.loadLabel(activity.packageManager)) { bind(activity, p, size, done) }
+        } else bind(activity, p, size, done)
+    }
+
+    private fun bind(activity: Activity, p: AppWidgetProviderInfo, size: Pair<Int, Int>?, done: (WidgetSpec?) -> Unit) {
         val id = host.allocateAppWidgetId()
         pendingSize = id to size
         pending = Triple(id, p, done)
@@ -233,7 +245,7 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
                 io.github.janhurn9400.liquidy.design.DesignTokens.WIDGET_BUTTON_REACH * density)
         }
     }
-    BoxWithConstraints(modifier.widgetGlass(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val slotW = constraints.maxWidth / density
         val slotH = constraints.maxHeight / density
         val rh = info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
@@ -247,12 +259,18 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         // — iOS widgets fill the frame. So measure the area and scale it up to the frame + centre it.
         var fit by remember { mutableStateOf(Triple(1f, 0f, 0f)) }
         var view by remember { mutableStateOf<android.appwidget.AppWidgetHostView?>(null) }
+        // Default: the widget's card colour, to fill what its own card leaves of the frame
+        var card by remember { mutableStateOf<Int?>(null) }
+        // the frame always fills the slot, like every iOS widget, even where the app's own card is shorter (Claude's)
+        val frame = Modifier.matchParentSize()
+            .clip(io.github.janhurn9400.liquidy.glass.glassRect(io.github.janhurn9400.liquidy.design.DesignTokens.widgetCorner.dp))
         val wallpaper = io.github.janhurn9400.liquidy.ui.home.LocalWallpaper.current
         when (look) {
-            WidgetLook.Original -> Unit
-            WidgetLook.Dark -> Box(Modifier.matchParentSize().background(Color(0xFF1C1C1E)))
-            else -> if (wallpaper == null) WidgetGlassPlate(look, Modifier.matchParentSize())
-                else io.github.janhurn9400.liquidy.ui.home.WithWallpaperGlass(wallpaper) { WidgetGlassPlate(look, Modifier.matchParentSize()) }
+            // Where the app draws its card smaller than the glass edge, the gap takes the card's colour
+            WidgetLook.Original -> card?.let { Box(frame.background(Color(it))) }
+            WidgetLook.Dark -> Box(frame.background(Color(0xFF1C1C1E)))
+            else -> if (wallpaper == null) WidgetGlassPlate(look, frame)
+                else io.github.janhurn9400.liquidy.ui.home.WithWallpaperGlass(wallpaper) { WidgetGlassPlate(look, frame) }
         }
         AndroidView(
             factory = { ctx ->
@@ -262,6 +280,7 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
                         val bg = findViewById<android.view.View>(android.R.id.background)
                         plateArea = if (bg == null || bg === this || bg.width == 0) null else android.graphics.Rect(0, 0, bg.width, bg.height)
                             .also { runCatching { offsetDescendantRectToMyCoords(bg, it) } }
+                        card = readCard(this)
                         fit = if (bg == null || bg === this || width == 0 || bg.width == 0 || drawsOutside(this, bg)) Triple(1f, 0f, 0f) else {
                             val r = android.graphics.Rect(0, 0, bg.width, bg.height)
                             runCatching { offsetDescendantRectToMyCoords(bg, r) }
@@ -285,8 +304,48 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
                 renderEffect = styleEffect
             }.onSizeChanged { viewSize = it }.onGloballyPositioned { c -> view?.let { AndroidWidgetTaps.register(spec.appWidgetId, it, c) } },
         )
+        Box(frame.widgetGlass()) // the glass edge lies over the widget
     }
 }
+
+/** Draws [v] small and finds its card colour: what the edges of the box of opaque pixels agree on. */
+private fun readCard(v: android.view.View): Int? {
+    if (v.width <= 0 || v.height <= 0) return null
+    return runCatching {
+        val w = (v.width / CARD_READ_STEP).coerceAtLeast(1)
+        val h = (v.height / CARD_READ_STEP).coerceAtLeast(1)
+        val small = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(small)
+        canvas.scale(w / v.width.toFloat(), h / v.height.toFloat())
+        v.draw(canvas)
+        val px = IntArray(w * h).also { small.getPixels(it, 0, w, 0, 0, w, h) }
+        small.recycle()
+        var l = w; var t = h; var r = -1; var b = -1
+        for (y in 0 until h) for (x in 0 until w) if (px[y * w + x] ushr 24 == 0xFF) {
+            l = minOf(l, x); r = maxOf(r, x); t = minOf(t, y); b = maxOf(b, y)
+        }
+        if (r < l || b < t) return null
+        val samples = IntArray(CARD_SAMPLES.size) { i ->
+            val x = l + ((r - l) * CARD_SAMPLES[i].first).toInt()
+            val y = t + ((b - t) * CARD_SAMPLES[i].second).toInt()
+            px[y * w + x]
+        }
+        cardColour(samples)
+    }.getOrNull()
+}
+
+/** The opaque colour most of [samples] (ARGB) agree on, at least three of them; null otherwise. */
+internal fun cardColour(samples: IntArray): Int? {
+    fun near(a: Int, b: Int) = (0..16 step 8).all { kotlin.math.abs((a shr it and 0xFF) - (b shr it and 0xFF)) <= CARD_TOLERANCE }
+    val opaque = samples.filter { it ushr 24 == 0xFF }
+    // the closest match counts first, so that a button a shade away doesn't win over the card
+    val best = opaque.maxByOrNull { c -> opaque.count { it == c } * samples.size + opaque.count { near(it, c) } } ?: return null
+    return best.takeIf { opaque.count { near(it, best) } >= 3 }
+}
+
+private const val CARD_READ_STEP = 4
+private const val CARD_TOLERANCE = 24
+private val CARD_SAMPLES = listOf(0.5f to 0.02f, 0.5f to 0.98f, 0.02f to 0.5f, 0.98f to 0.5f, 0.25f to 0.98f, 0.75f to 0.98f)
 
 /** Padlock on a dark card. */
 @Composable
@@ -294,7 +353,9 @@ private fun LockedWidget(modifier: Modifier) = Box(modifier.background(Color(0xF
     androidx.compose.foundation.Canvas(Modifier.requiredSize(LOCK_GLYPH.dp)) {
         val w = size.width; val ink = Color.White.copy(alpha = 0.55f)
         val line = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.1f)
-        drawArc(ink, 180f, 180f, false, androidx.compose.ui.geometry.Offset(w * 0.28f, w * 0.08f), androidx.compose.ui.geometry.Size(w * 0.44f, w * 0.6f), style = line)
+        drawArc(ink, 180f, 180f, false, androidx.compose.ui.geometry.Offset(w * 0.28f, w * 0.08f), androidx.compose.ui.geometry.Size(w * 0.44f, w * 0.48f), style = line)
+        // both legs reach the body: a gap reads as an open padlock
+        for (x in listOf(0.28f, 0.72f)) drawLine(ink, androidx.compose.ui.geometry.Offset(w * x, w * 0.32f), androidx.compose.ui.geometry.Offset(w * x, w * 0.44f), w * 0.1f)
         drawRoundRect(ink, androidx.compose.ui.geometry.Offset(w * 0.14f, w * 0.42f), androidx.compose.ui.geometry.Size(w * 0.72f, w * 0.52f),
             androidx.compose.ui.geometry.CornerRadius(w * 0.12f))
     }
@@ -414,7 +475,8 @@ fun widgetLabel(spec: WidgetSpec): String {
     val context = LocalContext.current
     return when (spec.type) {
         IosWidgetTypes.CLOCK -> stringResource(R.string.widget_clock)
-        IosWidgetTypes.CALENDAR -> stringResource(R.string.widget_calendar)
+        IosWidgetTypes.WORLD_CLOCK -> stringResource(R.string.widget_world_clock)
+        IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST -> stringResource(R.string.widget_calendar)
         IosWidgetTypes.BATTERY -> stringResource(R.string.widget_batteries)
         IosWidgetTypes.WEATHER -> stringResource(R.string.widget_weather)
         IosWidgetTypes.PHOTOS -> stringResource(R.string.widget_photos)

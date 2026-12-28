@@ -1,5 +1,7 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -136,7 +138,9 @@ fun HomeScreen(
     fun libEnabledNow() = !model.editing || model.leavingLibrary
     // Today view on the left (not in edit mode — there page −1 would not be a valid drag target)
     // Today view reachable in edit mode too — just not while dragging icons (page −1 is not a drop target)
-    val screenIsWide = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+    val screenIsWide = androidx.compose.ui.platform.LocalConfiguration.current.let {
+        io.github.janhurn9400.liquidy.data.FoldableStyle.isWide(it.screenWidthDp.toFloat(), it.screenHeightDp.toFloat())
+    }
     pager.firstPage = if (model.drag != null) 0 else -1
     val endless = Tweaks.endlessPages && !io.github.janhurn9400.liquidy.data.FoldableStyle.duoStyle && !model.editing && model.drag == null
     LaunchedEffect(endless) { pager.setLoop(endless) }
@@ -197,9 +201,11 @@ fun HomeScreen(
     val wallpaperBlur = remember(blurredWallpaper) { io.github.janhurn9400.liquidy.glass.WallpaperBlur(blurredWallpaper, ::sideBlur) }
     // Glass source: wallpaper (side blur blended in) + page icons — glass refracts the same background you see
     val glassBackdrop = rememberLayerBackdrop(onDraw = remember(wallpaper, blurredWallpaper) { {
-        drawImage(wallpaper)
-        val a = sideBlur(); val bw = blurredWallpaper
-        if (bw != null && a > 0f) drawImage(bw, dstSize = androidx.compose.ui.unit.IntSize(wallpaper.width, wallpaper.height), alpha = a)
+        with(io.github.janhurn9400.liquidy.glass.WallpaperParallax) { shifted(wallpaper.width, wallpaper.height) { 
+            drawImage(wallpaper)
+            val a = sideBlur(); val bw = blurredWallpaper
+            if (bw != null && a > 0f) drawImage(bw, dstSize = androidx.compose.ui.unit.IntSize(wallpaper.width, wallpaper.height), alpha = a)
+        } }
         drawContent()
     } })
     // While one of our wallpapers moves, the live glass also gets its picture, from a layer of its own: a new frame
@@ -209,9 +215,45 @@ fun HomeScreen(
     } })
     val liveBackdrop = if (io.github.janhurn9400.liquidy.glass.MovingWallpaper.available)
         com.kyant.backdrop.backdrops.rememberCombinedBackdrop(movingBackdrop, glassBackdrop) else glassBackdrop
+    // Pages, the Today column and the App Library slide and scroll as layers: glass on them reads what moves them while
+    // drawing, so it is redrawn in the same frame (no layout callback reports a layer move)
+    val glassSlide: () -> Unit = remember(model, pager) { {
+        pager.position.value; model.todayScroll.value; model.libraryScroll.value; model.libListPull.value
+        model.searchProgress.value; model.unlockT; model.openFolder?.progress?.value
+        Unit
+    } }
+    // Nothing open over the Home Screen and nothing moving it: the Clock's second hand may sit on its own surface
+    var fingerDown by remember { mutableStateOf(false) } // a pressed icon dims: the hand has to be in the window then
+    val handMayFloat: () -> Boolean = remember(model, pager) { {
+        !fingerDown && !pager.isDragging && !pager.position.isRunning && pager.pos == pager.pos.roundToInt().toFloat() &&
+            !model.editing && model.drag == null && model.pickupGhost == null && model.folderFly == null &&
+            model.openFolder == null && model.contextMenu == null && model.iconSheet == null && model.iconPickerFor == null &&
+            model.widgetConfigKey == null && model.widgetLanding == null && model.stackEditKey == null &&
+            !model.widgetPickerOpen && !model.customiseOpen && !model.editMenuOpen && !model.editMenuClosing &&
+            !model.wallpaperEditorOpen && !model.settingsOpen && !model.settingsClosing && !model.pagesOverviewOpen &&
+            !model.searchVisible && !model.askVisible && model.openCategory == null && !model.libListOpen &&
+            !model.undoAsked && !model.resetAsk && model.pendingRemoval == null && model.pendingLock == null &&
+            !io.github.janhurn9400.liquidy.data.AppSwitcher.open && // our switcher is drawn in this window
+            !io.github.janhurn9400.liquidy.ui.widgets.RemindersStore.sheetOpen &&
+            !io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen &&
+            model.flyingKey == null && model.unlockT == Float.MAX_VALUE &&
+            model.returnBlur.value == 0f && model.launchBlur.value == 0f &&
+            model.notifications.let { it == null || (!it.open && it.shown <= 0f) } &&
+            model.control.let { it == null || (!it.open && !it.visible && it.shown <= 0f) }
+    } }
     CompositionLocalProvider(LocalGlassBackdrop provides liveBackdrop, LocalWallpaper provides wallpaper,
-        io.github.janhurn9400.liquidy.glass.LocalWallpaperBlur provides wallpaperBlur) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+        io.github.janhurn9400.liquidy.glass.LocalWallpaperBlur provides wallpaperBlur,
+        io.github.janhurn9400.liquidy.glass.LocalGlassSlide provides glassSlide) {
+    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) {
+        // only watches (first pass, nothing consumed)
+        awaitEachGesture {
+            try {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                fingerDown = true
+                while (awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }) Unit
+            } finally { fingerDown = false }
+        }
+    }) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
         val navBarPx = androidx.compose.foundation.layout.WindowInsets.navigationBars
@@ -795,7 +837,7 @@ fun HomeScreen(
                     renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
                 }
         ) {
-            drawImage(wallpaper)
+            with(io.github.janhurn9400.liquidy.glass.WallpaperParallax) { shifted(wallpaper.width, wallpaper.height) { drawImage(wallpaper) } }
             val k = wallpaperBlur()
             if (k > 0f) drawRect(Color.Black.copy(alpha = io.github.janhurn9400.liquidy.glass.WallpaperRenderer.PREVIEW_DIM * k))
         }
@@ -815,7 +857,7 @@ fun HomeScreen(
                 layer.record(androidx.compose.ui.unit.Density(density), androidx.compose.ui.unit.LayoutDirection.Ltr,
                     androidx.compose.ui.unit.IntSize(w.roundToInt(), h.roundToInt())) {
                     // with the system blur the wallpaper is blurred behind the window → snapshot only the icons
-                    if (!useSystemWallpaperBlur) drawImage(wallpaper)
+                    if (!useSystemWallpaperBlur) with(io.github.janhurn9400.liquidy.glass.WallpaperParallax) { shifted(wallpaper.width, wallpaper.height) { drawImage(wallpaper) } }
                     drawLayer(homeContentLayer)
                     // without the folder's own icon (+ label): it is still visible in the frame the snapshot is taken from,
                     // and on closing the fading snapshot showed it next to the panel morphing back into it (a double icon)
@@ -825,7 +867,7 @@ fun HomeScreen(
                     val l = openFolderNow.iconTopLeft.x + ic / 2 - lw / 2; val t = openFolderNow.iconTopLeft.y - pad
                     clipRect(l, t, l + lw, openFolderNow.iconTopLeft.y + ic * (1f + DesignTokens.FOLDER_SNAP_LABEL) + pad) {
                         if (useSystemWallpaperBlur) drawRect(Color.Transparent, blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
-                        else drawImage(wallpaper)
+                        else with(io.github.janhurn9400.liquidy.glass.WallpaperParallax) { shifted(wallpaper.width, wallpaper.height) { drawImage(wallpaper) } }
                     }
                 }
                 layer.toImageBitmap()
@@ -884,8 +926,9 @@ fun HomeScreen(
                 val sc = model.searchContentScale(); scaleX = sc; scaleY = sc
             }
         }) {
-        display.pages.forEachIndexed { page, keys ->
-            if (page in visiblePages) Box(Modifier.fillMaxSize().graphicsLayer {
+        display.pages.forEachIndexed { page, keys -> key(page) {
+            KeptComposed({ page in visiblePages }) {
+            Box(Modifier.fillMaxSize().graphicsLayer {
                 // Page overview: every visible page zooms with ITS card (Duo: left and right at once)
                 // Always read progress → block runs every frame, even if the card is registered only one frame later
                 val prog = model.pagesOverview.value
@@ -907,12 +950,13 @@ fun HomeScreen(
                     // key(): composition follows the icon, not the list slot → reordering animates correctly
                     if (key != model.drag?.key) key(key) {
                         IconSlot(model, key, Container.Page(page), geo.slotPosition(cell), pager, geo::pageShift, density) {
-                            Item(key, showLabel = true)
+                            CompositionLocalProvider(LocalHandMayFloat provides handMayFloat) { Item(key, showLabel = true) }
                         }
                     }
                 }
             }
-        }
+            }
+        } }
 
         } // end overview fade
 
@@ -920,13 +964,13 @@ fun HomeScreen(
         // Duo: draw the App Library only AFTER the dock (below) — the dock lies behind it and blurs along
         // Stays composed while off screen (only not drawn): composing ~10 tiles with ~70 icons on every swipe into the
         // App Library cost several janky frames each time (measured on a Snapdragon 780G, 10-18)
-        if (libEnabledNow() && !geo.duo) Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (libIndexNow() in visiblePages) 1f else 0f }) {
+        if (libEnabledNow() && !geo.duo) KeptComposed({ libIndexNow() in visiblePages }) {
             io.github.janhurn9400.liquidy.ui.library.LibraryPage(model, libGeo, wallpaper, density) { geo.libraryOffset(pager.delta(libIndexNow())) }
         }
         } // end glass source
 
         // ── App Library: scroll edge + glass search field (outside the source so it refracts the tiles) ──
-        if (libEnabledNow() && libraryOnScreen && !geo.duo) {
+        if (libEnabledNow() && !geo.duo) KeptComposed({ libraryOnScreen }) {
             io.github.janhurn9400.liquidy.ui.library.LibraryChrome(model, libGeo, density) { geo.libraryOffset(pager.delta(libIndexNow())) }
         }
 
@@ -979,11 +1023,13 @@ fun HomeScreen(
         display.dock.forEachIndexed { i, key ->
             if (key != model.drag?.key) key(key) {
                 IconSlot(model, key, Container.Dock, geo.dockRestPosition(i, display.dock.size), pager, geo::pageShift, density, geo) {
+                    CompositionLocalProvider(LocalHandMayFloat provides handMayFloat) {
                     // Duo: dock icons smaller than the grid (≈ 48 instead of 60 pt, lots of glass around) [MEASURED] 21:29, 44 s
                     if (geo.duo) Box(Modifier.graphicsLayer {
                         val sc = geo.dockIconScale; scaleX = sc; scaleY = sc
                         transformOrigin = TransformOrigin(0.5f, DesignTokens.iconSize.value / 2 / (size.height / density))
                     }) { Item(key, showLabel = false) } else Item(key, showLabel = false)
+                    }
                 }
             }
         }
@@ -1007,13 +1053,13 @@ fun HomeScreen(
         // ── Today view (left of page 0) — inside the home content: when pulling down for search it slides
         // down the same way, shrinks and blurs like the icons (recording8 5–7 s)
         val todayVisible by remember(pager) { derivedStateOf { pager.delta(-1) > -0.999f } }
-        if (todayVisible) Box(Modifier.fillMaxSize().zIndex(-1f).graphicsLayer {
+        KeptComposed({ todayVisible }, Modifier.zIndex(-1f)) { Box(Modifier.fillMaxSize().graphicsLayer {
             if (geo.duo) {
                 val b = searchBlurPx(); renderEffect = if (b > 0.5f) BlurEffect(b, b, TileMode.Decal) else null
                 translationY = model.searchProgress.value * density
                 val sc = model.searchContentScale(); scaleX = sc; scaleY = sc
             }
-        }) { TodayPage(model, geo, density, wallpaper, clockSeconds = { clock.floatValue }) { pager.delta(-1) * geo.sideStride } }
+        }) { TodayPage(model, geo, density, wallpaper, clockSeconds = { clock.floatValue }) { pager.delta(-1) * geo.sideStride } } }
         } // end home content
 
         // Folder background blur [T-FOLDER-BG]: the home screen (incl. wallpaper) is snapshotted ONCE when the folder opens
@@ -1567,8 +1613,10 @@ fun HomeScreen(
                                             scope.launch { model.dockScroll.animateTo(to.coerceIn(0f, geo.dockMaxScroll(model.display.dock.size)), Motion.reflow.spec(), v) }
                                         }
                                         Mode.Vertical -> model.searchRelease()
-                                        Mode.Control -> model.control?.release(tracker.calculateVelocity().y / density)
-                                        Mode.Notifications -> model.notifications?.release(tracker.calculateVelocity().y / density, h / density)
+                                        Mode.Control -> model.control?.release(Motion.releaseVelocity(tracker.calculateVelocity().y / density,
+                                            (change.position.y - down.position.y) / density, change.uptimeMillis - down.uptimeMillis))
+                                        Mode.Notifications -> model.notifications?.release(Motion.releaseVelocity(tracker.calculateVelocity().y / density,
+                                            (change.position.y - down.position.y) / density, change.uptimeMillis - down.uptimeMillis), h / density)
                                         Mode.LibPull -> model.libListRelease()
                                         Mode.Resize -> model.endResize(geo)
                                         Mode.StackScroll -> (hit as? Hit.Icon)?.let { hk -> model.widgets[hk.key]?.let { sp ->
@@ -1595,10 +1643,12 @@ fun HomeScreen(
                                 val delta = change.positionChange()
                                 when (mode) {
                                     // Menu open and finger keeps dragging → menu away, edit mode + drag icon (like iOS)
-                                    Mode.Menu -> if (hit is Hit.Icon && (change.position - down.position).getDistance() > slop) {
+                                    // a finger rolls a little as it lifts off: with the plain touch slop that picked the icon up
+                                    // and started edit mode instead of leaving the menu open
+                                    Mode.Menu -> if (hit is Hit.Icon && (change.position - down.position).getDistance() > slop * MENU_DRAG_SLOP) {
                                         model.closeContextMenu(animated = false)
                                         beginIconDrag(hit, change.position)
-                                    } else if (hit is Hit.Library && (change.position - down.position).getDistance() > slop) {
+                                    } else if (hit is Hit.Library && (change.position - down.position).getDistance() > slop * MENU_DRAG_SLOP) {
                                         (hit.hit as? io.github.janhurn9400.liquidy.ui.library.LibraryHit.App)?.let { beginLibraryDrag(it, change.position) }
                                     }
                                     Mode.WidgetTouch -> io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.move(arenaToWindow(change.position))
@@ -1862,7 +1912,7 @@ fun HomeScreen(
                 androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
             io.github.janhurn9400.liquidy.ui.widgets.WidgetPicker(
                 onAdd = { spec ->
-                    if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.CALENDAR || spec.stack.any { it.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.CALENDAR }) calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
+                    if ((listOf(spec) + spec.stack).any { it.type.startsWith(io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.CALENDAR) }) calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.WEATHER) calendarPermission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
                     if (spec.type == io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes.PHOTOS) calendarPermission.launch(android.Manifest.permission.READ_MEDIA_IMAGES)
                     if (model.addingToStack) { model.addingToStack = false; model.addToStack(spec) }
@@ -2113,6 +2163,23 @@ fun HomeScreen(
     } // end CompositionLocalProvider
 }
 
+/**
+ * A page that stays composed while out of view: building one mid-swipe (icons, glass, widgets) cost late frames on every
+ * swipe to it. Out of view it is not placed, so it is neither positioned nor drawn; what redraws by itself (glass, the
+ * Clock icon) reads [io.github.janhurn9400.liquidy.glass.LocalPageShown] and stops too.
+ */
+@Composable
+private fun KeptComposed(visible: () -> Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val current by androidx.compose.runtime.rememberUpdatedState(visible)
+    val shown: () -> Boolean = remember { { current() } }
+    CompositionLocalProvider(io.github.janhurn9400.liquidy.glass.LocalPageShown provides shown) {
+        Box(modifier.fillMaxSize().layout { m, constraints ->
+            val p = m.measure(constraints)
+            layout(p.width, p.height) { if (current()) p.place(0, 0) }
+        }) { content() }
+    }
+}
+
 /** Places an icon at its animated position (M-REFLOW in edit mode, otherwise immediately). */
 @Composable
 private fun IconSlot(
@@ -2264,7 +2331,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
                 val e = awaitPointerEvent()
                 val c = e.changes.firstOrNull { it.id == down.id } ?: return
                 if (!c.pressed) return
-                if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop * FOLDER_MENU_DRAG_SLOP) {
+                if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop * MENU_DRAG_SLOP) {
                     model.closeContextMenu(animated = false)
                     dragInFolder(model, open.id, geo, page, hitKey.value, slotTopLeft(hitKey.index), down, icon, dragMove, dragEnd)
                     return
@@ -2542,7 +2609,8 @@ private fun Modifier.controlCenterPull(model: HomeModel, geo: HomeGeometry, w: F
                 tracker.addPointerInputChange(ch)
                 val d = ch.position - down.position
                 if (!ch.pressed) {
-                    val v = tracker.calculateVelocity().y / density
+                    // a very quick flick has too few samples for the tracker (M-FLICK)
+                    val v = Motion.releaseVelocity(tracker.calculateVelocity().y / density, d.y / density, ch.uptimeMillis - down.uptimeMillis)
                     if (pulling) { control?.release(v); nc?.release(v, h / density) }
                     else if (inStatus && d.getDistance() < slop) { ch.consume(); control?.show() }
                     break
@@ -2558,7 +2626,7 @@ private fun Modifier.controlCenterPull(model: HomeModel, geo: HomeGeometry, w: F
     }
 
 /** Folder: after the context menu opened, the finger must move this many touch slops before it becomes a drag. */
-private const val FOLDER_MENU_DRAG_SLOP = 3f
+private const val MENU_DRAG_SLOP = 3f // × touch slop: from an open menu to dragging the icon [ESTIMATED]
 
 /** Is there a Search button on the Home Screen to tap? */
 private fun searchButtonShown() = !Tweaks.hideSearchPill && io.github.janhurn9400.liquidy.data.HomeOptions.searchOnHome

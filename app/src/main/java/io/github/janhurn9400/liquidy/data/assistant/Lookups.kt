@@ -1,5 +1,6 @@
 package io.github.janhurn9400.liquidy.data.assistant
 
+import io.github.janhurn9400.liquidy.data.readTextCapped
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -28,7 +29,7 @@ object Lookups {
         // a key in a header must never follow a redirect to another host
         c.instanceFollowRedirects = headers.isEmpty()
         headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
-        JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+        JSONObject(c.inputStream.use { it.readTextCapped() }!!)
     }.getOrNull()
 
     fun wikipedia(query: String, language: String): String {

@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         // home task — otherwise a second instance runs with its own state and an empty card shows
         // in recent apps.
         if (redirectToHomeTask()) return
+        applyOrientation(resources.configuration)
         Tunables.init(this)
 
         // Pre-render icons at 1.5× size so larger T-ICON values in the debug panel stay sharp
@@ -94,8 +95,9 @@ class MainActivity : ComponentActivity() {
         io.github.janhurn9400.liquidy.data.Quirks.load(this)
         io.github.janhurn9400.liquidy.data.Tweaks.load(this)
         io.github.janhurn9400.liquidy.data.AppSwitcher.load(this)
+        openSwitcher(intent) // Liquidy was not running behind the app the gesture came from
         io.github.janhurn9400.liquidy.data.UniversalSearch.WebSuggestions.load(this)
-        io.github.janhurn9400.liquidy.data.AppLocks.load(this); io.github.janhurn9400.liquidy.data.HomeOptions.load(this)
+        io.github.janhurn9400.liquidy.data.AppLocks.load(this); io.github.janhurn9400.liquidy.data.HomeOptions.load(this); io.github.janhurn9400.liquidy.glass.SpaceCamera.load(this)
         io.github.janhurn9400.liquidy.data.FocusState.start(this)
         io.github.janhurn9400.liquidy.ui.search.SearchOverApps.load(this)
         androidWidgets = io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetHost(this) // before onStart (startListening)
@@ -279,10 +281,11 @@ class MainActivity : ComponentActivity() {
                     if (!live) null else io.github.janhurn9400.liquidy.data.SpaceWallpaperService.skyOf(
                         android.app.WallpaperManager.getInstance(this@MainActivity).wallpaperInfo?.serviceName)
                 }
-                val skyStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sky, w, h) {
+                val skyStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sky, w, h,
+                    // the view itself: "Change Each Time" moves on with every unlock
+                    io.github.janhurn9400.liquidy.glass.SpaceCamera.view) {
                     value = sky?.let { s -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        io.github.janhurn9400.liquidy.glass.SpaceScene.still(this@MainActivity, s, w, h,
-                            io.github.janhurn9400.liquidy.glass.WallpaperCropModel.liveZoom(this@MainActivity, w, h))?.asImageBitmap()
+                        io.github.janhurn9400.liquidy.glass.SpaceScene.still(this@MainActivity, s, w, h)?.asImageBitmap()
                     } }
                 }
                 val videoStill by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null,
@@ -317,7 +320,7 @@ class MainActivity : ComponentActivity() {
                     else -> systemPixels ?: wallpaper
                 }
                 // small frames of our video for the glass, only while the home screen is visible
-                val movingGlass = (video || sky != null) && !aligned && !stillOnly
+                val movingGlass = (video || sky != null) && !aligned && !stillOnly && !homeModel.wallpaperEditorOpen
                 io.github.janhurn9400.liquidy.data.LaunchedWhileStarted(movingGlass, sky, w, h, io.github.janhurn9400.liquidy.data.VideoWallpaper.version) {
                     io.github.janhurn9400.liquidy.glass.MovingWallpaper.clear()
                     if (movingGlass && sky != null) io.github.janhurn9400.liquidy.glass.MovingWallpaper.runSpace(this@MainActivity, sky, w, h)
@@ -325,6 +328,22 @@ class MainActivity : ComponentActivity() {
                 }
                 // what glass and blur see
                 val homeWallpaper = if (live && !aligned && !stillOnly) noPicture else stillWallpaper
+                // Perspective Zoom: only a still picture we have the pixels of can move, and then we draw it ourselves
+                val zooming = io.github.janhurn9400.liquidy.data.HomeOptions.perspectiveZoom && !live && !homeModel.wallpaperEditorOpen &&
+                    (colorful || ownShown || systemPixelsTried)
+                io.github.janhurn9400.liquidy.data.LaunchedWhileStarted(zooming) {
+                    val still = androidx.compose.ui.geometry.Offset.Zero
+                    if (!zooming) { io.github.janhurn9400.liquidy.glass.WallpaperParallax.set(1f, still); return@LaunchedWhileStarted }
+                    val layout = io.github.janhurn9400.liquidy.design.ParallaxLayout
+                    val shift = layout.shift * io.github.janhurn9400.liquidy.design.UiScale.density(this@MainActivity)
+                    val parallax = io.github.janhurn9400.liquidy.data.TiltParallax(this@MainActivity) { x, y ->
+                        // behind the icons: it moves against the Lock Screen's near layer
+                        io.github.janhurn9400.liquidy.glass.WallpaperParallax.set(layout.zoom, androidx.compose.ui.geometry.Offset(x * shift, -y * shift))
+                    }
+                    parallax.start()
+                    try { kotlinx.coroutines.awaitCancellation() }
+                    finally { parallax.stop(); io.github.janhurn9400.liquidy.glass.WallpaperParallax.set(1f, still) }
+                }
                 // Draw ourselves only if we neither know nor may read Android's image (otherwise the glass wouldn't match)
                 val drawOwnWallpaper = colorful || stillOnly || (!live && systemPixelsTried && !systemOurs && systemPixels == null)
                 // the Notification Center over other apps covers them with this same wallpaper
@@ -384,15 +403,19 @@ class MainActivity : ComponentActivity() {
                     // while aligning the glass only the real wallpaper and the alignment pane are visible
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (aligning) 0f else 1f }) {
                     HomeScreen(model = homeModel, pager = pager, wallpaperSource = editor?.draftBitmap ?: homeWallpaper, onLaunch = onLaunch,
-                        drawWallpaper = editor != null || drawOwnWallpaper,
+                        drawWallpaper = editor != null || drawOwnWallpaper || zooming,
                         coverWallpaper = editor?.draftBitmap ?: stillWallpaper, wallpaperBlur = { editor?.blurAnim?.value ?: 0f })
                     }
                 }
                 editor?.let { e ->
                     io.github.janhurn9400.liquidy.ui.wallpaper.WallpaperEditorChrome(
                         state = e,
-                        onDone = { chosen, bitmap ->
+                        onDone = { chosen, bitmap, lockToo ->
                             val s = chosen.copy(userChosen = true)
+                            io.github.janhurn9400.liquidy.glass.WallpaperStore.choosePair(this@MainActivity, lockToo, s)
+                            // Liquidy's own Lock Screen follows the Home Screen's picture
+                            if (lockToo) (io.github.janhurn9400.liquidy.plugin.Plugins.loaded[io.github.janhurn9400.liquidy.plugins.NcPlugin.ID]
+                                as? io.github.janhurn9400.liquidy.plugins.NcPlugin)?.lockShowsHome(this@MainActivity)
                             // a new picture or colour ends a live wallpaper; "Pair" without blur keeps Android's
                             io.github.janhurn9400.liquidy.glass.WallpaperStore.replaceLive =
                                 s.kind != io.github.janhurn9400.liquidy.glass.WallpaperKind.Pair || s.blur
@@ -440,7 +463,10 @@ class MainActivity : ComponentActivity() {
                     onFinish = { io.github.janhurn9400.liquidy.ui.welcome.WelcomeStore.markDone(this@MainActivity); showWelcome = false },
                 ) } }
                 // Manual glass alignment (setup / Settings › Appearance): uncorrected copy as the preview's base
-                if (aligning) {
+                // nothing to line up over a live wallpaper (see GlassAlign.isAligned); closing lets the setup go on
+                if (aligning && io.github.janhurn9400.liquidy.glass.SystemWallpaper.isLive) {
+                    androidx.compose.runtime.LaunchedEffect(Unit) { io.github.janhurn9400.liquidy.glass.GlassAlign.open = false }
+                } else if (aligning) {
                     val alignBase by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, systemWallpaperId, w, h) {
                         value = io.github.janhurn9400.liquidy.glass.SystemWallpaper.read(this@MainActivity, w, h)
                     }
@@ -551,6 +577,23 @@ class MainActivity : ComponentActivity() {
     private var statusHidden = false
     private var androidWidgets: io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetHost? = null
 
+    /**
+     * The manifest locks portrait, like the original's phone Home Screen. Large screens (tablet, unfolded foldable) rotate
+     * like the original's tablet. Android 16+ ignores the lock there anyway; this covers Android 13–15.
+     */
+    private fun applyOrientation(config: android.content.res.Configuration) {
+        val wanted = if (config.smallestScreenWidthDp >= 600) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (requestedOrientation != wanted) requestedOrientation = wanted
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyOrientation(newConfig)
+        // folded, unfolded or rotated: the glass alignment of this display
+        io.github.janhurn9400.liquidy.glass.GlassAlign.load(this, systemWallpaperId)
+    }
+
     override fun onStart() {
         super.onStart()
         io.github.janhurn9400.liquidy.data.assistant.LocalAssistant.back()
@@ -644,6 +687,8 @@ class MainActivity : ComponentActivity() {
         // Home button/gesture while the launcher is in front → go to the first page (like iOS)
         if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
             io.github.janhurn9400.liquidy.data.AppSwitcher.close()
+            // Android's switcher gesture, handed over by the accessibility service: no way back into an icon to animate
+            if (openSwitcher(intent)) return
             // Already on the home screen (focused, not brought to the front from outside) → home button: first page.
             // Back from an app → stay on the page, the app flies into its icon (GestureNavContract), home screen grows in.
             val alreadyOnHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
@@ -654,6 +699,15 @@ class MainActivity : ComponentActivity() {
             else { if (contract != null) returnAnimating = true; model?.onReturnFromApp(contract) }
         }
         handleDebugIntent(intent)
+    }
+
+    private fun openSwitcher(intent: Intent?): Boolean {
+        val switcher = io.github.janhurn9400.liquidy.data.AppSwitcher
+        if (intent?.getBooleanExtra(switcher.EXTRA_OPEN, false) != true || !switcher.enabled) return false
+        intent.removeExtra(switcher.EXTRA_OPEN) // a recreated activity must not open it again
+        io.github.janhurn9400.liquidy.data.StatusOverlay.onHomeShown()
+        switcher.show(this)
+        return true
     }
 
     /** adb shell am start -n io.github.janhurn9400.liquidy/.MainActivity --ez debug true */
@@ -691,8 +745,6 @@ class MainActivity : ComponentActivity() {
             if (svc != null && vol != null) {
                 val h = android.os.Handler(mainLooper); val t0 = android.os.SystemClock.uptimeMillis()
                 vol.onKey(svc, android.view.KeyEvent(t0, t0, android.view.KeyEvent.ACTION_DOWN, testVol, 0))
-                var n = 1; var t = 400L // Android's key repeat: after 400 ms, then every 50 ms
-                while (t < hold) { val r = n; h.postDelayed({ vol.onKey(svc, android.view.KeyEvent(t0, t0 + t, android.view.KeyEvent.ACTION_DOWN, testVol, r)) }, t); n++; t += 50 }
                 h.postDelayed({ vol.onKey(svc, android.view.KeyEvent(t0, t0 + hold, android.view.KeyEvent.ACTION_UP, testVol, 0)) }, maxOf(hold.toLong(), 80L))
             }
         }

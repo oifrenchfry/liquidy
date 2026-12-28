@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
@@ -145,52 +146,83 @@ internal fun RemindersWidget(cols: Int, rows: Int, modifier: Modifier) {
     val ink = if (LocalWidgetTinted.current) Color.White else Color.Black
     BoxWithConstraints(modifier.background(widgetBackground(Color.White))) {
         val s = maxHeight.value / (if (rows >= 6) 564f else if (rows >= 4) 363f else 163f)
-        Column(Modifier.fillMaxSize().padding(horizontal = (16 * s).dp, vertical = (14 * s).dp)) {
-            // large and extra large: count over the list name, the list's mark right, a line below (iPadOS 27 user guide,
-            // Home Screen picture). Small: name left, count right (iOS 27 user guide). Medium as small is a guess.
-            val tall = rows >= 4
-            val name: @Composable (Modifier) -> Unit = { m ->
-                BasicText(stringResource(R.string.widget_reminders), m, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = (15 * s).sp, color = ORANGE))
-            }
-            val count: @Composable () -> Unit = {
-                BasicText("${open.size}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold,
-                    fontSize = ((if (tall) 26 else 22) * s).sp, color = ink))
-            }
-            if (tall) {
-                Row(Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) { count(); name(Modifier) }
-                    ListGlyph((34 * s).dp)
-                }
-                Spacer(Modifier.height((10 * s).dp))
-                Box(Modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = 0.15f)))
-            } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { name(Modifier.weight(1f)); count() }
-            Spacer(Modifier.height((10 * s).dp))
-            val max = when { rows >= 6 -> 12; rows >= 4 -> 7; else -> 3 }
-            if (open.isEmpty() && RemindersStore.lingering.isEmpty()) BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
-            Column(verticalArrangement = Arrangement.spacedBy(((if (rows >= 4) 12 else 16) * s).dp)) {
-                RemindersStore.items.filter { !it.done || it.id in RemindersStore.lingering }.take(max).forEach { r ->
-                    androidx.compose.runtime.key(r.id) {
-                        val token = remember { Any() }
-                        androidx.compose.runtime.DisposableEffect(token) { onDispose { ReminderTaps.remove(token) } }
-                        // ticked: stays readable for a moment, then fades (M-REMINDER-TICK); unticked: back at once
-                        val fade by androidx.compose.animation.core.animateFloatAsState(if (r.done) 0f else 1f,
-                            androidx.compose.animation.core.tween(Motion.reminderTickFade.value.toInt(),
-                                if (r.done) Motion.reminderTickHold.value.toInt() else 0), label = "reminderTick")
-                        // the touch area reaches past the small circle: half the gap above and below, the gap to the text
-                        Row(Modifier.graphicsLayer { alpha = fade }.onGloballyPositioned { co ->
-                            val b = co.boundsInWindow()
-                            val k = if (co.size.height > 0) b.height / co.size.height else 1f // widget scaled (press, page)
-                            val pad = TICK_PAD * s * density.density * k
-                            ReminderTaps.set(token, r.id, if (b.isEmpty) b else
-                                androidx.compose.ui.geometry.Rect(b.left - 2 * pad, b.top - pad, b.left + (22 + 10) * s * density.density * k, b.bottom + pad))
-                        }, verticalAlignment = Alignment.CenterVertically) {
-                            Circle((22 * s).dp, r.done)
-                            Spacer(Modifier.width((10 * s).dp))
-                            BasicText(r.text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = rowStyle(s).copy(color = ink))
+        val entries: @Composable (Int, Int) -> Unit = { max, gap ->
+                if (open.isEmpty() && RemindersStore.lingering.isEmpty()) BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
+                WholeRows((gap * s).dp) {
+                    RemindersStore.items.filter { !it.done || it.id in RemindersStore.lingering }.take(max).forEach { r ->
+                        androidx.compose.runtime.key(r.id) {
+                            val token = remember { Any() }
+                            androidx.compose.runtime.DisposableEffect(token) { onDispose { ReminderTaps.remove(token) } }
+                            // ticked: stays readable for a moment, then fades (M-REMINDER-TICK); unticked: back at once
+                            val fade by androidx.compose.animation.core.animateFloatAsState(if (r.done) 0f else 1f,
+                                androidx.compose.animation.core.tween(Motion.reminderTickFade.value.toInt(),
+                                    if (r.done) Motion.reminderTickHold.value.toInt() else 0), label = "reminderTick")
+                            // the touch area reaches past the small circle: half the gap above and below, the gap to the text
+                            Row(Modifier.graphicsLayer { alpha = fade }.onGloballyPositioned { co ->
+                                val b = co.boundsInWindow()
+                                val k = if (co.size.height > 0) b.height / co.size.height else 1f // widget scaled (press, page)
+                                val pad = TICK_PAD * s * density.density * k
+                                ReminderTaps.set(token, r.id, if (b.isEmpty) b else
+                                    androidx.compose.ui.geometry.Rect(b.left - 2 * pad, b.top - pad, b.left + (22 + 10) * s * density.density * k, b.bottom + pad))
+                            }) {
+                                // the circle sits beside the first line
+                                Circle((22 * s).dp, r.done)
+                                Spacer(Modifier.width((10 * s).dp))
+                                // a long reminder runs onto a second line (seen on extra large; the smaller sizes are assumed to do the same)
+                                BasicText(r.text, Modifier.padding(top = (2 * s).dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = rowStyle(s).copy(color = ink))
+                            }
                         }
                     }
                 }
+        }
+        if (cols >= 4 && rows < 4) {
+            // medium: the list's mark top left, count and name at the bottom, four rows beside them (Apple's Reminders
+            // user guide for Mac, the widgets picture)
+            Row(Modifier.fillMaxSize().padding(horizontal = (16 * s).dp, vertical = (14 * s).dp)) {
+                Column(Modifier.weight(0.36f).fillMaxHeight()) {
+                    ListGlyph((34 * s).dp)
+                    Spacer(Modifier.weight(1f))
+                    BasicText("${open.size}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = (26 * s).sp, color = ink))
+                    BasicText(stringResource(R.string.widget_reminders), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = (15 * s).sp, color = ORANGE))
+                }
+                // nothing to show: the words in the middle of the right side (macOS widget gallery picture)
+                if (open.isEmpty() && RemindersStore.lingering.isEmpty()) Box(Modifier.weight(0.64f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
+                } else Box(Modifier.weight(0.64f)) { entries(4, 14) }
+            }
+            return@BoxWithConstraints
+        }
+        val tall = rows >= 4
+        val name: @Composable (Modifier) -> Unit = { m ->
+            BasicText(stringResource(R.string.widget_reminders), m, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = (15 * s).sp,
+                    lineHeight = (20 * s).sp, color = ORANGE))
+        }
+        val count: @Composable (Float) -> Unit = { size ->
+            BasicText("${open.size}", style = TextStyle(fontFamily = Inter, fontWeight = FontWeight.Bold,
+                fontSize = (size * s).sp, lineHeight = (size * 1.25f * s).sp, color = ink))
+        }
+        Column(Modifier.fillMaxSize().padding(horizontal = ((if (tall) 21 else 16) * s).dp)) {
+            // large and extra large: count over the list name, the list's mark right, a line below; measured off the
+            // extra large widget on iOS 27 (screen recording "How to Set Extra Large Widgets in iOS 27", Digit Wise).
+            // Large is assumed to share it. Small: name left, count right (iOS 27 user guide and the same recording).
+            if (tall) {
+                Row(Modifier.fillMaxWidth().height((91 * s).dp)) {
+                    Column(Modifier.weight(1f).padding(top = (17 * s).dp)) { count(30f); name(Modifier) }
+                    Box(Modifier.padding(top = (29 * s).dp)) { ListGlyph((36 * s).dp) }
+                }
+                Box(Modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = 0.15f)))
+            } else Row(Modifier.fillMaxWidth().padding(top = (14 * s).dp), verticalAlignment = Alignment.CenterVertically) {
+                name(Modifier.weight(1f)); count(22f)
+            }
+            // nothing to show on the tall sizes: the words in the middle of the space under the line (same recording)
+            if (tall && open.isEmpty() && RemindersStore.lingering.isEmpty()) Box(Modifier.fillMaxWidth().weight(1f),
+                contentAlignment = Alignment.Center) {
+                BasicText(stringResource(R.string.reminders_none), style = rowStyle(s).copy(color = GREY))
+            } else {
+                Spacer(Modifier.height((10 * s).dp))
+                entries(if (rows >= 6) 12 else if (rows >= 4) 7 else 3, if (rows >= 4) 18 else 16)
             }
         }
     }
@@ -288,7 +320,27 @@ private fun ListGlyph(size: androidx.compose.ui.unit.Dp) = Box(Modifier.size(siz
     }
 }
 
+/**
+ * A column that shows only rows that fit whole. The rest are placed far off screen rather than left out, so that their
+ * tick targets move away with them.
+ */
+@Composable
+private fun WholeRows(gap: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) = androidx.compose.ui.layout.Layout(content) { measurables, constraints ->
+    val rows = measurables.map { it.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)) }
+    var y = 0
+    val at = rows.map { row ->
+        val fits = y + row.height <= constraints.maxHeight
+        val top = if (fits) y else OFF_SCREEN
+        y += row.height + gap.roundToPx()
+        top
+    }
+    layout(rows.maxOfOrNull { it.width } ?: 0, minOf(maxOf(y - gap.roundToPx(), 0), constraints.maxHeight)) {
+        rows.forEachIndexed { i, row -> row.place(0, at[i]) }
+    }
+}
+
 private fun rowStyle(s: Float) = TextStyle(fontFamily = Inter, fontSize = (14 * s).sp)
+private const val OFF_SCREEN = -100_000
 private const val TICK_PAD = 8f // about half the gap between two rows (pt at the medium widget's scale)
 private val ORANGE = Color(0xFFFF9F0A)
 private val GREY = Color(0xFF8E8E93)

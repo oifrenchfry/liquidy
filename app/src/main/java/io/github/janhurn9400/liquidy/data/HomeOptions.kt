@@ -25,6 +25,15 @@ object HomeOptions {
     var searchOnHome by mutableStateOf(true)
         private set
 
+    /** The wallpaper shifts a little as the phone is tilted (the original's "Perspective Zoom"). Off by default. */
+    var perspectiveZoom by mutableStateOf(false)
+        private set
+
+    fun setPerspectiveZoom(c: Context, on: Boolean) {
+        perspectiveZoom = on
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("perspectiveZoom", on).apply()
+    }
+
     fun setSearchOnHome(c: Context, on: Boolean) {
         searchOnHome = on
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("searchOnHome", on).apply()
@@ -35,6 +44,7 @@ object HomeOptions {
         newAppsInLibraryOnly = p.getBoolean("newAppsLibrary", false)
         badgesInLibrary = p.getBoolean("badgesLibrary", false)
         searchOnHome = p.getBoolean("searchOnHome", true)
+        perspectiveZoom = p.getBoolean("perspectiveZoom", false)
     }
 
     fun setBadgesInLibrary(c: Context, on: Boolean) {

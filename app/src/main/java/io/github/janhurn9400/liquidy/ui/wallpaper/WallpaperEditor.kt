@@ -8,6 +8,10 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -75,6 +79,11 @@ import androidx.compose.ui.layout.onSizeChanged
  */
 @Stable
 class WallpaperEditorState(initial: WallpaperSettings, initialBitmap: ImageBitmap) {
+    private val start = initial
+    /** The draft differs from what was there on opening. */
+    internal val changed: Boolean get() = draft != start
+    /** "Done" was tapped on a new wallpaper: asking whether the Lock Screen gets it too. */
+    internal var asking by mutableStateOf(false)
     var draft by mutableStateOf(initial)
     /** Image for the draft; starts with the current wallpaper (nothing has to be rendered first). */
     var draftBitmap by mutableStateOf(initialBitmap)
@@ -197,7 +206,7 @@ private const val CHROME_FROM = 0.45f
 @Composable
 fun WallpaperEditorChrome(
     state: WallpaperEditorState,
-    onDone: (WallpaperSettings, ImageBitmap) -> Unit,
+    onDone: (WallpaperSettings, ImageBitmap, Boolean) -> Unit,
     onCancel: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -205,7 +214,7 @@ fun WallpaperEditorChrome(
     LaunchedEffect(state) { state.appear.animateTo(1f, Motion.wpeAppear.spec()) }
     LaunchedEffect(state.sheet) { state.sheetAnim.animateTo(if (state.sheet != null) 1f else 0f, Motion.wpeSheet.spec()) }
 
-    fun finish(apply: Boolean) {
+    fun finish(apply: Boolean, lockToo: Boolean = false) {
         if (state.finishing) return // double tap on Done/Cancel
         state.finishing = true
         scope.launch {
@@ -217,7 +226,7 @@ fun WallpaperEditorChrome(
                 val bmp = if (d.blur && d.blurAvailable) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     io.github.janhurn9400.liquidy.glass.WallpaperRenderer.blurredImage(state.draftBitmap)
                 } else state.draftBitmap
-                onDone(d, bmp)
+                onDone(d, bmp, lockToo)
             } else onCancel()
         }
     }
@@ -244,7 +253,7 @@ fun WallpaperEditorChrome(
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = chromeAlpha(state.appear.value) * (1f - state.sheetAnim.value * SHEET_CHROME_FADE) }) {
             // Duo unfolded: Done left, Cancel right
             TopButton(stringResource(R.string.cancel), alignLeft = !lay.doneLeft, layout = lay) { finish(false) }
-            TopButton(stringResource(R.string.done), alignLeft = lay.doneLeft, layout = lay) { finish(true) }
+            TopButton(stringResource(R.string.done), alignLeft = lay.doneLeft, layout = lay) { if (state.changed) { state.sheet = null; state.asking = true } else finish(true) }
         }
 
         // ── Bottom bar ──
@@ -288,8 +297,62 @@ fun WallpaperEditorChrome(
                 },
             )
         }
+
+        // ── A new wallpaper: for both screens, as after Add New on the original's Lock Screen? ──
+        if (state.asking) PairQuestion(state.draftBitmap, onPair = { state.asking = false; finish(true, lockToo = true) },
+            onHome = { state.asking = false; finish(true) }, onBack = { state.asking = false })
     }
 }
+
+/**
+ * The two screens with the new picture, and the choice the original offers for a new wallpaper: "Set as Wallpaper Pair"
+ * (Lock Screen and Home Screen) or the Home Screen only. A tap beside the card goes back to the editor.
+ */
+@Composable
+private fun PairQuestion(picture: ImageBitmap, onPair: () -> Unit, onHome: () -> Unit, onBack: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = PAIR_DIM)).pointerInput(Unit) { detectTapGestures { onBack() } },
+        contentAlignment = Alignment.Center) {
+        io.github.janhurn9400.liquidy.ui.common.FixedTextSize {
+            Column(
+                Modifier.width(PAIR_CARD_W.dp).clip(RoundedCornerShape(PAIR_CORNER.dp)).background(PAIR_FILL)
+                    .pointerInput(Unit) { detectTapGestures { } }.padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    listOf(R.string.wp_lock_screen, R.string.wp_home_screen).forEach { name ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Canvas(Modifier.size(PAIR_PHONE_W.dp, (PAIR_PHONE_W * 2.06f).dp).clip(RoundedCornerShape(14.dp))) {
+                                // cover, centred
+                                val sc = maxOf(size.width / picture.width, size.height / picture.height)
+                                val w = (size.width / sc).roundToInt().coerceAtMost(picture.width)
+                                val h = (size.height / sc).roundToInt().coerceAtMost(picture.height)
+                                drawImage(picture, IntOffset((picture.width - w) / 2, (picture.height - h) / 2), androidx.compose.ui.unit.IntSize(w, h),
+                                    dstSize = androidx.compose.ui.unit.IntSize(size.width.roundToInt(), size.height.roundToInt()))
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            BasicText(stringResource(name), style = TextStyle(fontFamily = Inter, fontSize = 13.sp, color = Color.White))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Box(Modifier.fillMaxWidth().height(50.dp).clip(CircleShape).background(PAIR_BUTTON).clickable(onClick = onPair),
+                    contentAlignment = Alignment.Center) {
+                    BasicText(stringResource(R.string.wp_set_pair), style = TextStyle(fontFamily = Inter, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Color.White))
+                }
+                Box(Modifier.fillMaxWidth().height(48.dp).clickable(onClick = onHome), contentAlignment = Alignment.Center) {
+                    BasicText(stringResource(R.string.wp_set_home), style = TextStyle(fontFamily = Inter, fontSize = 17.sp, color = Color.White))
+                }
+            }
+        }
+    }
+}
+
+private const val PAIR_DIM = 0.55f
+private const val PAIR_CARD_W = 300f
+private const val PAIR_CORNER = 30f
+private const val PAIR_PHONE_W = 110f
+private val PAIR_FILL = Color(0xF2262628)
+private val PAIR_BUTTON = Color(0xFF0A84FF)
 
 /**
  * Cancel/Done capsule like iOS (recording6 7.7 s): both equally wide (67.33 pt) and equally strong, dark fill,

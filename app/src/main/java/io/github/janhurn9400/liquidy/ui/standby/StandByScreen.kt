@@ -2,6 +2,7 @@ package io.github.janhurn9400.liquidy.ui.standby
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -51,20 +53,25 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.janhurn9400.liquidy.data.LockScreen
+import io.github.janhurn9400.liquidy.data.WidgetSpec
 import io.github.janhurn9400.liquidy.design.DesignTokens
 import io.github.janhurn9400.liquidy.design.StandByLayout
 import io.github.janhurn9400.liquidy.ui.Inter
+import io.github.janhurn9400.liquidy.ui.lock.PERSONAL
+import io.github.janhurn9400.liquidy.ui.lock.RedactedWidget
 import io.github.janhurn9400.liquidy.ui.widgets.IosWidget
 import io.github.janhurn9400.liquidy.ui.widgets.IosWidgetTypes
 import io.github.janhurn9400.liquidy.ui.widgets.LocalWidgetTinted
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import io.github.janhurn9400.liquidy.ui.widgets.widgetLabel
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Date
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private enum class Page { Widgets, Photos, Clock }
 
@@ -88,12 +95,24 @@ fun StandByScreen(onExit: () -> Unit, hourOverride: Int? = null, photosOverride:
     val now by produceState(LocalDateTime.now()) { while (true) { value = LocalDateTime.now(); delay(1000L - System.currentTimeMillis() % 1000) } }
     val hour = hourOverride ?: now.hour
     val night = hour >= StandByLayout.nightFrom || hour < StandByLayout.nightTo
-    val photos = remember { recentPhotos(context) }
+    val keyguard = remember { context.getSystemService(KeyguardManager::class.java) }
+    remember { LockScreen.load(context) }
+    // asked again every second: the phone may lock only a while after StandBy has started
+    val hidden = remember(now) { LockScreen.hidesPersonal(keyguard.isKeyguardLocked, keyguard.isDeviceSecure) }
+    val locked = remember(now) { keyguard.isKeyguardLocked && keyguard.isDeviceSecure }
+    // the query's answer together with what it was asked for: after locking, the unlocked list is not shown for a moment
+    val query by produceState<Pair<Boolean, List<android.net.Uri>>?>(null, locked) {
+        value = locked to withContext(Dispatchers.IO) { recentPhotos(context, cameraOnly = locked) }
+    }
+    val loaded = query?.takeIf { it.first == locked }?.second
+    val photos = loaded.orEmpty()
     // without access to photos (or without any) there is no photo page
     val pages = if ((photosOverride?.size ?: photos.size) > 0) Page.entries else listOf(Page.Widgets, Page.Clock)
     val start = pages.indexOfFirst { it.name == prefs.getString("page", Page.Clock.name) }.takeIf { it >= 0 } ?: pages.lastIndex
-    val pager = rememberPagerState(start) { pages.size }
-    LaunchedEffect(pager.settledPage) { prefs.edit().putString("page", pages[pager.settledPage].name).apply() }
+    // the photo query answers a moment later and may add a page: the pager starts over on the remembered one
+    val pager = key(pages.size) { rememberPagerState(start) { pages.size } }
+    // not while the photos are still being asked for: that would forget that the photo page was the one in use
+    LaunchedEffect(pager, pager.settledPage) { if (loaded != null) prefs.edit().putString("page", pages[pager.settledPage].name).apply() }
     val red = remember { redOnly() }
 
     Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { onExit() } }
@@ -107,7 +126,7 @@ fun StandByScreen(onExit: () -> Unit, hourOverride: Int? = null, photosOverride:
             VerticalPager(faces, Modifier.fillMaxSize()) { f ->
                 when (page) {
                     Page.Clock -> ClockFace(f, now)
-                    Page.Widgets -> Widgets(widgetPairs[f])
+                    Page.Widgets -> Widgets(widgetPairs[f], hidden)
                     Page.Photos -> PhotoFace(photosOverride?.get(f) ?: photo(context, photos[f]), now)
                 }
             }
@@ -183,14 +202,17 @@ private fun Dial(now: LocalDateTime, modifier: Modifier) {
 }
 
 @Composable
-private fun Widgets(pair: Pair<String, String>) {
+private fun Widgets(pair: Pair<String, String>, hidden: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val wide = maxWidth > maxHeight
         val side = minOf(maxOf(maxWidth, maxHeight) * StandByLayout.widgetShare, minOf(maxWidth, maxHeight) * StandByLayout.widgetMax)
         val one: @Composable (String) -> Unit = { type ->
             // on black the widgets drop their plates, so only their content shows
             CompositionLocalProvider(LocalWidgetTinted provides true) {
-                IosWidget(type, 2, 2, Modifier.size(side).clip(RoundedCornerShape(DesignTokens.widgetCorner.dp)))
+                val shape = Modifier.size(side).clip(RoundedCornerShape(DesignTokens.widgetCorner.dp))
+                // locked without previews: personal widgets only say what they are, like on the Lock Screen
+                if (hidden && type in PERSONAL) RedactedWidget(widgetLabel(WidgetSpec(type, 2, 2)), shape)
+                else IosWidget(type, 2, 2, shape)
             }
         }
         if (wide) Row(horizontalArrangement = Arrangement.spacedBy(StandByLayout.widgetGap.dp)) { one(pair.first); one(pair.second) }
@@ -206,14 +228,22 @@ private fun PhotoFace(image: ImageBitmap?, now: LocalDateTime) {
     }
 }
 
-/** Newest first; empty without photo access. */
-private fun recentPhotos(context: Context): List<android.net.Uri> {
+internal const val CAMERA_PHOTOS =
+    "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE 'DCIM/%' AND ${MediaStore.MediaColumns.RELATIVE_PATH} NOT LIKE '%Screenshot%'"
+
+/**
+ * Newest first; empty without photo access. [cameraOnly] is for a locked phone: the original shows photos there too,
+ * but picked by theme (Favorites, Nature, People …), never every saved picture. Keeping to the camera's own photos,
+ * screenshots left out, is our guess at that.
+ */
+private fun recentPhotos(context: Context, cameraOnly: Boolean): List<android.net.Uri> {
     val access = listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
         .any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
     if (!access) return emptyList()
     val base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+    val selection = if (cameraOnly) CAMERA_PHOTOS else null
     return runCatching {
-        context.contentResolver.query(base, arrayOf(MediaStore.Images.Media._ID), null, null, "${MediaStore.Images.Media.DATE_ADDED} DESC")?.use { c ->
+        context.contentResolver.query(base, arrayOf(MediaStore.Images.Media._ID), selection, null, "${MediaStore.Images.Media.DATE_ADDED} DESC")?.use { c ->
             buildList { while (size < StandByLayout.recentPhotos && c.moveToNext()) add(ContentUris.withAppendedId(base, c.getLong(0))) }
         }
     }.getOrNull().orEmpty()

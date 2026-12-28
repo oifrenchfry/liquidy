@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.sp
 import io.github.janhurn9400.liquidy.R
 import io.github.janhurn9400.liquidy.data.WeatherRepository
 import io.github.janhurn9400.liquidy.ui.Inter
-import kotlinx.coroutines.delay
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JTextStyle
 import java.util.Locale
@@ -59,19 +58,21 @@ internal fun WeatherWidget(cols: Int, rows: Int, modifier: Modifier, place: Weat
     val places by WeatherRepository.places.collectAsState()
     // fixed location (widget setting) or the current location
     val state = if (place != null) places[place.key] ?: WeatherRepository.State.Loading else here
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
     LaunchedWhileStarted(place) {
         while (true) {
             if (place != null) {
                 WeatherRepository.refreshPlace(place)
-                delay(if (WeatherRepository.places.value[place.key] is WeatherRepository.State.Ready) 10 * 60_000L else 10_000L)
+                pause(if (WeatherRepository.places.value[place.key] is WeatherRepository.State.Ready) 10 * 60_000L else 10_000L)
             } else {
                 // without a location retry every 5 s (the permission may just have been granted), otherwise check every 10 min
                 WeatherRepository.refresh(context)
-                delay(if (WeatherRepository.state.value is WeatherRepository.State.Ready) 10 * 60_000L else 5_000L)
+                pause(if (WeatherRepository.state.value is WeatherRepository.State.Ready) 10 * 60_000L else 5_000L)
             }
         }
     }
-    BoxWithConstraints(modifier.background(if (LocalWidgetTinted.current) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(*SKY_STOPS))) {
+    val night = (state as? WeatherRepository.State.Ready)?.w?.day == false
+    BoxWithConstraints(modifier.background(if (LocalWidgetTinted.current) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(*(if (night) NIGHT_STOPS else SKY_STOPS)))) {
         val s = maxHeight.value / (if (rows >= 6) REF_XL_H else if (rows >= 4) REF_LARGE_H else REF_SMALL_H)
         val w = (state as? WeatherRepository.State.Ready)?.w
         if (w == null) {
@@ -337,10 +338,14 @@ private fun DrawScope.drawWeather(code: Int, day: Boolean, event: WeatherReposit
 private val SKY_STOPS = arrayOf(
     0f to Color(0xFF285C91), 0.25f to Color(0xFF3B6C9F), 0.5f to Color(0xFF4F80B1), 0.76f to Color(0xFF6692BC), 1f to Color(0xFF96B6DA),
 )
+// The night sky, sampled from 9to5Mac's iOS 27 picture of the extra-large widget (clear night)
+private val NIGHT_STOPS = arrayOf(
+    0f to Color(0xFF201F31), 0.25f to Color(0xFF202239), 0.5f to Color(0xFF242841), 0.75f to Color(0xFF27314C), 1f to Color(0xFF2D3C5B),
+)
 // Dimensions in pt of the iPhone widget (920 px = 402 pt) [MEASURED 01–03]
 private const val REF_SMALL_H = 163f
 private const val REF_LARGE_H = 363f
-private const val REF_XL_H = 564f // large + two row pitches [DERIVED]
+private const val REF_XL_H = 564f // large + two row pitches [DERIVED]; iOS 27 picture: 558
 private const val PAD = 17.5f
 private const val PAD_V = 14f
 private const val PLACE_TEXT = 16f

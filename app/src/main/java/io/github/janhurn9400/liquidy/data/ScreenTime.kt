@@ -33,12 +33,14 @@ object ScreenTime {
         return total
     }
 
+    fun granted(c: Context): Boolean = c.getSystemService(android.app.AppOpsManager::class.java)
+        ?.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), c.packageName) ==
+        android.app.AppOpsManager.MODE_ALLOWED
+
     /** null = no usage access. The launcher itself does not count. */
     fun today(c: Context, now: Long = System.currentTimeMillis()): Day? {
         val usm = c.getSystemService(UsageStatsManager::class.java) ?: return null
-        val ops = c.getSystemService(android.app.AppOpsManager::class.java) ?: return null
-        if (ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), c.packageName) !=
-            android.app.AppOpsManager.MODE_ALLOWED) return null
+        if (!granted(c)) return null
         val start = Calendar.getInstance().apply {
             timeInMillis = now; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }.timeInMillis

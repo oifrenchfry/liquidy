@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.Canvas
@@ -92,7 +93,7 @@ object NotesStore {
 private fun style(size: Float, colour: Color = Color.White, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = Inter, fontSize = size.sp, color = colour, fontWeight = weight)
 
-/** Widget: the latest note (small), or the latest few as a list (wide, large). */
+/** Widget: the latest note (small), or the latest few as a list (medium and up). */
 @Composable
 internal fun NotesWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
@@ -100,15 +101,44 @@ internal fun NotesWidget(cols: Int, rows: Int, modifier: Modifier) {
     val notes = NotesStore.items
     val small = cols < 4 && rows < 4
     if (small) { SmallNote(notes.firstOrNull(), modifier); return }
-    Column(modifier.background(widgetBackground(L.background)).padding(horizontal = L.pad.dp, vertical = L.padV.dp)) {
-        BasicText(stringResource(R.string.widget_notes), style = style(L.head, L.accent, FontWeight.SemiBold))
-        Spacer(Modifier.height(L.gap.dp))
-        if (notes.isEmpty()) BasicText(stringResource(R.string.notes_none), style = style(L.body, L.grey))
-        else notes.take(if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else L.listWide).forEach { n ->
-            BasicText(n.title, style = style(L.title, weight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (rows >= 4) BasicText(n.preview.ifEmpty { " " }, style = style(L.body, L.grey), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(L.gap.dp))
+    // The folder's list: the yellow band, then each note's title over its time and first words, with a line between
+    // (a published picture of the large widget on iOS 14, ios.gadgethacks.com; medium and extra large use the same rows: guess)
+    val tinted = LocalWidgetTinted.current
+    val ink = if (tinted) Color.White else Color.Black
+    Column(modifier.background(widgetBackground(Color.White))) {
+        Band(Modifier.fillMaxWidth().height(L.band.dp))
+        val count = if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else L.listWide
+        Column(Modifier.weight(1f).fillMaxWidth().padding(start = L.pad.dp)) {
+            if (notes.isEmpty()) BasicText(stringResource(R.string.notes_none), Modifier.padding(top = L.gap.dp), style = style(L.body, L.grey))
+            else repeat(count) { i ->
+                val n = notes.getOrNull(i)
+                Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center) {
+                    if (n == null) return@Column
+                    BasicText(n.title, style = style(L.title, ink, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(changed(n.changed) + "  " + n.preview.ifEmpty { stringResource(R.string.notes_no_more) },
+                        style = style(L.body, L.grey), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (i < count - 1) Box(Modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = 0.12f)))
+            }
         }
+    }
+}
+
+/** The yellow band naming the app. */
+@Composable
+private fun Band(modifier: Modifier) {
+    Row(modifier.background(widgetBackground(L.accent)).padding(horizontal = L.pad.dp), verticalAlignment = Alignment.CenterVertically) {
+        val onBand = Color.White
+        Canvas(Modifier.size(width = 15.dp, height = 12.dp)) { // own folder glyph
+            val line = androidx.compose.ui.graphics.drawscope.Stroke(1.4.dp.toPx())
+            drawRoundRect(onBand, androidx.compose.ui.geometry.Offset(0f, size.height * 0.1f),
+                androidx.compose.ui.geometry.Size(size.width, size.height * 0.9f),
+                androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()), style = line)
+            drawLine(onBand, androidx.compose.ui.geometry.Offset(0f, size.height * 0.38f),
+                androidx.compose.ui.geometry.Offset(size.width, size.height * 0.38f), 1.4.dp.toPx())
+        }
+        Spacer(Modifier.width(6.dp))
+        BasicText(stringResource(R.string.widget_notes), style = style(L.head, onBand, FontWeight.SemiBold), maxLines = 1)
     }
 }
 
@@ -122,24 +152,16 @@ private fun SmallNote(note: NotesStore.Note?, modifier: Modifier) {
     val ink = if (tinted) Color.White else Color.Black
     Box(modifier.background(widgetBackground(Color.White))) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().fillMaxHeight(0.26f).background(widgetBackground(L.accent)).padding(horizontal = L.pad.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                val onBand = Color.White
-                Canvas(Modifier.size(width = 15.dp, height = 12.dp)) { // own folder glyph
-                    val line = androidx.compose.ui.graphics.drawscope.Stroke(1.4.dp.toPx())
-                    drawRoundRect(onBand, androidx.compose.ui.geometry.Offset(0f, size.height * 0.1f),
-                        androidx.compose.ui.geometry.Size(size.width, size.height * 0.9f),
-                        androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()), style = line)
-                    drawLine(onBand, androidx.compose.ui.geometry.Offset(0f, size.height * 0.38f),
-                        androidx.compose.ui.geometry.Offset(size.width, size.height * 0.38f), 1.4.dp.toPx())
-                }
-                Spacer(Modifier.width(6.dp))
-                BasicText(stringResource(R.string.widget_notes), style = style(L.head, onBand, FontWeight.SemiBold), maxLines = 1)
+            Band(Modifier.fillMaxWidth().fillMaxHeight(0.26f))
+            // the dotted line under the band (iPadOS 27 and macOS user guide pictures)
+            Canvas(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(5.dp)) {
+                var x = 1.dp.toPx()
+                while (x < size.width) { drawCircle(L.grey.copy(alpha = 0.45f), 1.dp.toPx(), androidx.compose.ui.geometry.Offset(x, size.height / 2)); x += 6.dp.toPx() }
             }
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = L.pad.dp, vertical = L.padV.dp)) {
                 BasicText(note?.title ?: stringResource(R.string.notes_none), style = style(L.title, ink, FontWeight.Medium),
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                BasicText(note?.preview.orEmpty(), Modifier.weight(1f), style = style(L.body, L.grey), overflow = TextOverflow.Ellipsis)
+                BasicText(note?.preview?.ifEmpty { stringResource(R.string.notes_no_more) }.orEmpty(), Modifier.weight(1f), style = style(L.body, L.grey), overflow = TextOverflow.Ellipsis)
                 if (note != null) BasicText(changed(note.changed),
                     style = style(L.body, L.grey), maxLines = 1)
             }
