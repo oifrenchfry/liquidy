@@ -1,5 +1,11 @@
 package io.github.janhurn9400.liquidy.ui.island
 
+import io.github.janhurn9400.liquidy.design.PlayerLayout as P
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
@@ -143,6 +149,8 @@ fun ActivityCard(a: LiveActivities.Activity, modifier: Modifier = Modifier, isla
     val context = LocalContext.current
     val media = SystemControls.media.value.takeIf { a.kind == LiveActivities.Kind.Music }
     val output = androidx.compose.ui.res.stringResource(io.github.janhurn9400.liquidy.R.string.island_output)
+    // the Lock Screen's player is larger than the island's: it has a volume slider and a star
+    if (media != null && !island) { LockPlayer(a, media, output, modifier); return }
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             (a.picture ?: a.icon)?.let {
@@ -313,6 +321,91 @@ private fun Ring(p: Float, c: Color) = Canvas(Modifier.size(20.dp)) {
     drawArc(c, -90f, 360f * p, false, tl, sz, style = st)
 }
 
+/**
+ * Now Playing on the Lock Screen (T-NC-PLAYER, measured on a filmed iOS 27 phone): artwork beside title and artist, the
+ * time line, star / previous / play / next / output, and the volume slider.
+ */
+@Composable
+private fun LockPlayer(a: LiveActivities.Activity, m: SystemControls.Media, output: String, modifier: Modifier) {
+    val context = LocalContext.current
+    val t = m.controller.transportControls
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            (a.picture ?: a.icon)?.let {
+                Image(it, null, Modifier.size(P.art.value.dp).clip(RoundedCornerShape(P.artCorner.value.dp)), contentScale = ContentScale.Crop)
+                Spacer(Modifier.width(10.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Changing(a.title) { BasicText(it, style = text(P.title.value, FontWeight.SemiBold, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                if (a.text.isNotBlank()) Changing(a.text) { BasicText(it, style = text(P.title.value, FontWeight.Normal, FAINT), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+            Spacer(Modifier.width(10.dp))
+            Waveform(m.playing, artTint(a.picture), Modifier.size(20.dp, 18.dp))
+        }
+        Spacer(Modifier.height(7.dp))
+        Box(Modifier.fillMaxWidth().height(14.dp), contentAlignment = Alignment.Center) { MusicProgress(m) }
+        Spacer(Modifier.height(13.dp))
+        // only apps whose player takes a heart or thumb get the star; the place stays empty otherwise
+        val rating = m.controller.ratingType
+        val starred = m.controller.metadata?.getRating(android.media.MediaMetadata.METADATA_KEY_USER_RATING)
+            ?.let { if (rating == android.media.Rating.RATING_HEART) it.hasHeart() else it.isThumbUp } == true
+        Box(Modifier.fillMaxWidth().height(30.dp), contentAlignment = Alignment.Center) {
+            val step = P.step.value.dp
+            if (rating == android.media.Rating.RATING_HEART || rating == android.media.Rating.RATING_THUMB_UP_DOWN) {
+                Box(Modifier.align(Alignment.CenterStart).width(42.dp), contentAlignment = Alignment.Center) {
+                    Tap({
+                        t.setRating(if (rating == android.media.Rating.RATING_HEART) android.media.Rating.newHeartRating(!starred)
+                            else android.media.Rating.newThumbRating(!starred))
+                    }) { Glyph(STAR, 26f, if (starred) Color.White else FAINT) }
+                }
+            }
+            Box(Modifier.offset(x = -step)) { Tap({ t.skipToPrevious() }) { Glyph(PREVIOUS, 38f) } }
+            Tap({ if (m.playing) t.pause() else t.play() }) { Glyph(if (m.playing) PAUSE else PLAY, 40f) }
+            Box(Modifier.offset(x = step)) { Tap({ t.skipToNext() }) { Glyph(NEXT, 38f) } }
+            Box(Modifier.align(Alignment.CenterEnd).width(40.dp).semantics { contentDescription = output }, contentAlignment = Alignment.Center) {
+                Tap({ SystemControls.openOutput(context) }) { Glyph(OUTPUT, 22f, FAINT) }
+            }
+        }
+        Spacer(Modifier.height(13.dp))
+        VolumeSlider()
+    }
+}
+
+/** The media volume between a quiet and a loud speaker; dragging anywhere on the line moves it from where it is. */
+@Composable
+private fun VolumeSlider() {
+    val context = LocalContext.current
+    // the side buttons change it too
+    LaunchedWhileStarted(Unit) { while (true) { SystemControls.readVolume(context); delay(500) } }
+    val label = androidx.compose.ui.res.stringResource(io.github.janhurn9400.liquidy.R.string.island_volume)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Glyph(SPEAKER, 18f, FAINT)
+        Spacer(Modifier.width(8.dp))
+        var width by remember { mutableFloatStateOf(1f) }
+        Box(Modifier.weight(1f).height(20.dp).semantics {
+            contentDescription = label
+            progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(SystemControls.volume.floatValue, 0f..1f)
+            setProgress { SystemControls.setVolume(context, it); true }
+        }.onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }.pointerInput(Unit) {
+            var v = 0f
+            detectHorizontalDragGestures(onDragStart = { v = SystemControls.volume.floatValue }) { change, dx ->
+                change.consume()
+                v = (v + dx / width).coerceIn(0f, 1f)
+                SystemControls.setVolume(context, v)
+            }
+        }, contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+                val r = CornerRadius(size.height / 2)
+                drawRoundRect(Color.White.copy(alpha = 0.22f), cornerRadius = r)
+                val v = SystemControls.volume.floatValue
+                if (v > 0f) drawRoundRect(Color.White.copy(alpha = 0.85f), size = Size((size.width * v).coerceAtLeast(size.height), size.height), cornerRadius = r)
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Glyph(SPEAKER_LOUD, 20f, FAINT)
+    }
+}
+
 @Composable
 private fun MusicProgress(m: SystemControls.Media) {
     // ticks only while it plays and is on screen
@@ -388,6 +481,10 @@ private val OUTPUT = p("M6,22h12l-6,-6zM21,3H3c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2
 // handset (Material "call", Apache 2.0) and a cross with round ends
 private val PHONE = p("M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 -9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z")
 private val CROSS = p("M5.2,6.6a1,1 0,0 1,1.4 -1.4L12,10.6l5.4,-5.4a1,1 0,0 1,1.4 1.4L13.4,12l5.4,5.4a1,1 0,0 1,-1.4 1.4L12,13.4l-5.4,5.4a1,1 0,0 1,-1.4 -1.4L10.6,12z")
+// star and speakers (Material "star", "volume mute", "volume up", Apache 2.0)
+private val STAR = p("M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21z")
+private val SPEAKER = p("M7,9v6h4l5,5V4l-5,5H7z")
+private val SPEAKER_LOUD = p("M3,9v6h4l5,5V4L7,9H3zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z")
 private const val HANG_UP_TURN = 135f
 private val FAINT = Color.White.copy(alpha = 0.6f)
 private val GREEN = Color(0xFF30D158)

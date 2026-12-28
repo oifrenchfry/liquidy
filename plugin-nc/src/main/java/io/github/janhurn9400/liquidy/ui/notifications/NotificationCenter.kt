@@ -1,5 +1,7 @@
 package io.github.janhurn9400.liquidy.ui.notifications
 
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.drawOutline
 import io.github.janhurn9400.liquidy.data.LaunchedWhileStarted
@@ -864,7 +866,7 @@ fun NotificationCenter(
                     NotificationList(model, listState, wallpaper, density, screenW, iconFor, listTopPt, listBottomPt, clockStretchPx)
                 }
             }
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - 2f * g()).coerceIn(0f, 1f) }) { BottomButtons(model, density) }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - 2f * g()).coerceIn(0f, 1f) }) { BottomButtons(model, density, low && besideButtons && hasWidgetRow) }
             // home indicator on the sheet: rides with it while it moves (original 11.6 s); at rest Android's own gesture
             // bar sits there, so ours fades out just before the sheet arrives (two bars would show)
             if (!model.editing) Canvas(Modifier.fillMaxSize().graphicsLayer {
@@ -1369,9 +1371,10 @@ private fun closedPile(model: NotificationCenterModel) = piled(model) && Notific
 private fun LiveCard(model: NotificationCenterModel, a: LiveActivities.Activity) {
     val context = LocalContext.current
     val now by androidx.compose.runtime.rememberUpdatedState(a)
+    val corner = if (a.kind == LiveActivities.Kind.Music) io.github.janhurn9400.liquidy.design.PlayerLayout.corner.value else NcLayout.cardCorner.value
     CardGlass(Modifier.fillMaxWidth().padding(horizontal = NcLayout.side.value.dp).pointerInput(a.key) {
         detectTapGestures { LockScreen.unlockThen { if (LiveActivities.open(context, now)) model.hide(unlock = false) } }
-    }, white = cardLook().white) {
+    }, white = cardLook().white, shape = io.github.janhurn9400.liquidy.glass.glassRect(corner.dp)) {
         // apps' Live Activities stand on a dark card, Now Playing on plain glass
         if (a.kind != LiveActivities.Kind.Music) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = NcLayout.liveDark.value),
             io.github.janhurn9400.liquidy.glass.glassRect(NcLayout.cardCorner.value.dp)))
@@ -1868,10 +1871,21 @@ private fun ReplyField(hint: String, onSend: (String) -> Unit) {
  *  glass circles that grow while held (T-NC.buttonPress); holding runs them, like the original. In the edit view a tap
  *  picks another control and the − badge removes it. */
 @Composable
-private fun BottomButtons(model: NotificationCenterModel, density: Float) {
+private fun BottomButtons(model: NotificationCenterModel, density: Float, widgetsBeside: Boolean) {
     val context = LocalContext.current
     val style = io.github.janhurn9400.liquidy.data.LockStyle
     Box(Modifier.fillMaxSize()) {
+        // the Focus that is on, named between the two buttons; the widget row takes that place when it sits beside them
+        val focus = if (io.github.janhurn9400.liquidy.data.SystemControls.dnd.value && !model.editing && !widgetsBeside)
+            io.github.janhurn9400.liquidy.data.Focuses.current(context) else null
+        if (focus != null) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = (NcLayout.buttonY.value - 12f).dp).height(24.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            val glyph = remember(focus) { io.github.janhurn9400.liquidy.ui.common.focusGlyph(focus) }
+            Canvas(Modifier.size(17.dp)) { val s = size.minDimension / 24f; scale(s, s, pivot = Offset.Zero) { drawPath(glyph, Color.White) } }
+            Spacer(Modifier.width(5.dp))
+            BasicText(androidx.compose.ui.res.stringResource(focus.label), style = androidx.compose.ui.text.TextStyle(fontFamily = io.github.janhurn9400.liquidy.ui.Inter,
+                fontWeight = FontWeight.SemiBold, fontSize = io.github.janhurn9400.liquidy.design.PlayerLayout.focusText.value.sp, color = Color.White), maxLines = 1)
+        }
         val d = NcLayout.button.value.dp
         val x = (NcLayout.buttonX.value - NcLayout.button.value / 2).dp
         val y = (NcLayout.buttonY.value - NcLayout.button.value / 2).dp

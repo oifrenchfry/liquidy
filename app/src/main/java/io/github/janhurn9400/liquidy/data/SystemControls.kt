@@ -289,6 +289,11 @@ object SystemControls {
         }
     }
 
+    fun readVolume(c: Context) {
+        val am = c.getSystemService(AudioManager::class.java) ?: return
+        volume.floatValue = am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+    }
+
     fun setVolume(c: Context, v: Float) {
         volume.floatValue = v.coerceIn(0f, 1f)
         val am = c.getSystemService(AudioManager::class.java) ?: return

@@ -973,6 +973,17 @@ object SwitcherLayout {
     const val SWIPE_FROM = 0.75f   // the home gesture starts below this part of the screen
 }
 
+/** Now Playing on the Lock Screen (T-NC-PLAYER). [MEASURED] on a filmed iOS 27 phone (card 378 x 174 pt), ±2 pt. */
+object PlayerLayout {
+    val corner = tunable("T-NC-PLAYER.corner", "Player: corner radius", "Notification Center", 30f, 8f, 40f, "pt")
+    val art = tunable("T-NC-PLAYER.art", "Player: artwork", "Notification Center", 52f, 30f, 70f, "pt")
+    val artCorner = tunable("T-NC-PLAYER.artCorner", "Player: artwork corner", "Notification Center", 8f, 0f, 20f, "pt")
+    val title = tunable("T-NC-PLAYER.title", "Player: title and artist size", "Notification Center", 17f, 13f, 22f, "sp")
+    val step = tunable("T-NC-PLAYER.step", "Player: previous – play – next spacing", "Notification Center", 78f, 56f, 90f, "pt")
+    /** The "Do Not Disturb" line between the two buttons at the bottom. */
+    val focusText = tunable("T-NC-FOCUS.size", "Focus name on the Lock Screen", "Notification Center", 15f, 11f, 20f, "sp")
+}
+
 object IslandLayout {
     // Banner arriving (RESEARCH "Banner arrival", M-BANNER.appear): size it starts at, point it grows from, blur it sharpens from
     const val BANNER_FROM = 0.2f       // [MEASURED]

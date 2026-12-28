@@ -1116,3 +1116,13 @@ Weather moves over its still picture (M-NC-WEATHER) [ESTIMATED]. Rendered only, 
 Phone (build 07298ffa69cd, Solar System, Clear): 53 % of a core idle on Home; RenderThread, GrallocUpload and the copy thread
 were the glass copy's read-back off the wallpaper surface and re-upload, in part. The frame is now rendered a second time at
 half size into a GPU buffer the glass samples directly (same uniforms, same look). Saving not measured yet.
+
+### Now Playing on the Lock Screen (T-NC-PLAYER, 2026-12-28)
+
+Source: a filmed iOS 27 walkthrough provided by the user, at 1:17 (perspective, phone taken as 402 pt wide). [MEASURED,
+±2 pt]: card 378 x 174 pt, corner about 30 pt; artwork 52 pt with 13 pt padding; title and artist about 17 pt; time line
+80 pt below the card's top, transport row 115 pt, volume line 153 pt; previous, play and next 78 pt apart; star at the
+left end, output at the right end; the Focus that is on is named between flashlight and camera.
+Ours: the star shows only for players that take a rating (others have nothing to set); speaker, star and output symbols
+are our own or Material's. Other Focuses' symbols in that line are not measured (only Do Not Disturb is shown in the
+video). The island's expanded player is unchanged.
