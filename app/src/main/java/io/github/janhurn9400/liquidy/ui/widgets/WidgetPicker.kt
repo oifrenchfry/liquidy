@@ -132,7 +132,11 @@ fun WidgetPicker(onAdd: (WidgetSpec) -> Unit, onClose: () -> Unit, /** false whi
         // "You can add a Smart Stack from the widget gallery" [iPhone User Guide]
         val stacks = WIDGET_SIZES.map { (c, r) -> PickerEntry(context.getString(R.string.widget_smart_stack), context.getString(R.string.widget_smart_stack_desc), c, r, io.github.janhurn9400.liquidy.ui.home.STACK) }
         val calendars = ios.indexOfLast { it.iosType == IosWidgetTypes.CALENDAR } + 1
-        value = stacks + ios.take(calendars) + list + ios.drop(calendars) + android
+        // World Clock small is the second page of Clock, between the city clock and the wide World Clock
+        val four = PickerEntry(context.getString(R.string.widget_clock), context.getString(R.string.widget_world_clock), WIDGET_SIZES.first().first, WIDGET_SIZES.first().second, IosWidgetTypes.WORLD_CLOCK)
+        val all = (ios.take(calendars) + list + ios.drop(calendars)).toMutableList()
+        all.add(all.indexOfFirst { it.iosType == IosWidgetTypes.CLOCK } + 1, four)
+        value = stacks + all + android
     }
     val q = query.trim().lowercase()
     val shown = entries.filter { allowStack || it.iosType != io.github.janhurn9400.liquidy.ui.home.STACK }.filter { q.isEmpty() || it.title.lowercase().contains(q) || it.subtitle.lowercase().contains(q) }

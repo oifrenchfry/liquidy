@@ -67,6 +67,7 @@ import kotlin.math.sin
 /** Own iOS-like widgets (no Apple asset; structure after recording6/7). */
 object IosWidgetTypes {
     const val CLOCK = "ios:clock"
+    const val WORLD_CLOCK = "ios:worldclock"
     const val MONTH = "ios:month"
     const val CALENDAR = "ios:calendar"
     const val CALENDAR_LIST = "ios:calendar_list"
@@ -81,13 +82,13 @@ object IosWidgetTypes {
     const val STOCKS = "ios:stocks"
     const val NEWS = "ios:news"
     const val CONTACTS = "ios:contacts"
-    val all = listOf(CLOCK, CALENDAR, MONTH, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS, CONTACTS, CALENDAR_LIST)
+    val all = listOf(CLOCK, WORLD_CLOCK, CALENDAR, MONTH, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS, CONTACTS, CALENDAR_LIST)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
     /**
      * Types without a large size, with how many of small and medium they have: the month one page in the gallery (same
      * recordings), the clock none larger than its medium World Clock (youtube xa33mu0Hl1M).
      */
-    val limited = mapOf(MONTH to 1, CLOCK to 2)
+    val limited = mapOf(MONTH to 1, CLOCK to 2, WORLD_CLOCK to 2)
 
     val extraLarge = setOf(CALENDAR, CALENDAR_LIST, WEATHER, PHOTOS, REMINDERS, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS)
 }
@@ -100,7 +101,7 @@ fun openWidgetApp(context: Context, type: String, from: android.graphics.RectF? 
         IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST, IosWidgetTypes.MONTH -> Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
         // open the clock APP (its normal start screen), found via the alarm action — only resolved, never sent: sending
         // SHOW_ALARMS is an alarm API that AOSP/LineageOS DeskClock guards with SET_ALARM (we only show a clock)
-        IosWidgetTypes.CLOCK -> context.packageManager.resolveActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0)
+        IosWidgetTypes.CLOCK, IosWidgetTypes.WORLD_CLOCK -> context.packageManager.resolveActivity(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0)
             ?.activityInfo?.packageName?.let { context.packageManager.getLaunchIntentForPackage(it) }
             ?: Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)
         IosWidgetTypes.SCREEN_TIME -> Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
@@ -192,6 +193,7 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
         IosWidgetTypes.PHOTOS -> PhotoWidget(modifier, config)
         IosWidgetTypes.REMINDERS -> RemindersWidget(cols, rows, modifier)
         IosWidgetTypes.CLOCK -> io.github.janhurn9400.liquidy.data.WorldClock.City.decode(config).let { if (cols >= 4) WorldClocks(modifier, it) else ClockWidget(modifier, it) }
+        IosWidgetTypes.WORLD_CLOCK -> io.github.janhurn9400.liquidy.data.WorldClock.City.decode(config).let { if (cols >= 4) WorldClocks(modifier, it) else FourClocks(modifier, it) }
         IosWidgetTypes.CALENDAR_LIST -> if (rows >= 4) CalendarList(modifier, config) else CalendarWidget(cols, modifier, config)
         // "Up Next": large and extra large show today's and tomorrow's hours (gallery recordings, youtube qXTbxf84IeY and d3r6kq6ia3I)
         IosWidgetTypes.CALENDAR -> if (rows >= 4) CalendarDays(modifier, config) else CalendarWidget(cols, modifier, config)
@@ -213,7 +215,7 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
 // minute ticks, grey city abbreviation above and the hour offset ("-9") below the centre, white hands with a thin neck,
 // orange second hand, white ring with an orange dot in the centre. Day: the same layout, white dial, black ink.
 @Composable
-private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.data.WorldClock.City? = null, bare: Boolean = false) {
+private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.data.WorldClock.City? = null, bare: Boolean = false, small: Boolean = false) {
     val zone = city?.zoneId ?: java.time.ZoneId.systemDefault()
     var now by remember(zone) { mutableStateOf(LocalTime.now(zone)) }
     LaunchedWhileStarted(zone) { while (true) { now = LocalTime.now(zone); delay(1000L - System.currentTimeMillis() % 1000) } }
@@ -244,7 +246,7 @@ private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.
                     fontWeight = weight, fontSize = (size / density / fontScale).sp, color = color))
                 drawText(m, topLeft = Offset(at.x - m.size.width / 2f, at.y - m.size.height / 2f))
             }
-            for (i in 0 until 60) {
+            if (!small) for (i in 0 until 60) { // the four small dials have no ticks
                 val a = Math.toRadians(i * 6.0)
                 val long = i % 5 == 0
                 val o = r * 0.945f; val inner = r * 0.88f // hour and minute ticks equally long, minute ticks grey [MEASURED]
@@ -256,10 +258,11 @@ private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.
             for (h in 1..12) {
                 val a = Math.toRadians(h * 30.0)
                 // [MEASURED] cap height 0.16 r → font 0.22 r, bold, centres on 0.72 r
-                text(h.toString(), r * 0.22f, ink, Offset(c.x + (sin(a) * r * 0.72f).toFloat(), c.y - (cos(a) * r * 0.72f).toFloat()),
+                val out = if (small) 0.8f else 0.72f
+                text(h.toString(), r * if (small) 0.26f else 0.22f, ink, Offset(c.x + (sin(a) * r * out).toFloat(), c.y - (cos(a) * r * out).toFloat()),
                     androidx.compose.ui.text.font.FontWeight.Bold)
             }
-            if (label != null && !bare) text(label, r * 0.2f, soft, Offset(c.x, c.y - r * 0.34f), androidx.compose.ui.text.font.FontWeight.SemiBold)
+            if (label != null && (!bare || small)) text(label, r * if (small) 0.26f else 0.2f, soft, Offset(c.x, c.y - r * 0.34f), androidx.compose.ui.text.font.FontWeight.SemiBold)
             if (offset != null && !bare) text(offset, r * 0.18f, soft, Offset(c.x, c.y + r * 0.38f), androidx.compose.ui.text.font.FontWeight.SemiBold)
             // hour/minute hand: thin neck from the centre, then the wide rounded body (iOS)
             fun hand(deg: Float, len: Float) = rotate(deg, c) {
@@ -277,17 +280,40 @@ private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.
 }
 
 /**
+ * World Clock small: four dials with only the numerals and the city's three letters, light by day and dark by night,
+ * off the gallery (youtube xa33mu0Hl1M).
+ */
+@Composable
+private fun FourClocks(modifier: Modifier, chosen: io.github.janhurn9400.liquidy.data.WorldClock.City?) {
+    val cities = worldCities(chosen)
+    Column(modifier.background(widgetBackground(DARK_CARD)).padding(FOUR_PAD.dp), verticalArrangement = Arrangement.spacedBy(FOUR_GAP.dp)) {
+        repeat(2) { line ->
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(FOUR_GAP.dp)) {
+                repeat(2) { column -> ClockWidget(Modifier.weight(1f).fillMaxHeight(), cities[line * 2 + column], bare = true, small = true) }
+            }
+        }
+    }
+}
+
+/** The chosen city (or this one) and the other places a World Clock shows. */
+@Composable
+private fun worldCities(chosen: io.github.janhurn9400.liquidy.data.WorldClock.City?): List<io.github.janhurn9400.liquidy.data.WorldClock.City> {
+    val here = java.time.ZoneId.systemDefault()
+    return remember(chosen, here) {
+        val city = { z: String -> io.github.janhurn9400.liquidy.data.WorldClock.City(z, z.substringAfterLast('/').replace('_', ' ')) }
+        (listOf(chosen ?: city(here.id).takeIf { '/' in here.id } ?: city("America/Los_Angeles")) +
+            listOf("Asia/Tokyo", "Australia/Sydney", "Europe/Paris", "America/New_York").map(city)).distinctBy { it.zone }.take(4)
+    }
+}
+
+/**
  * Medium: four cities in a row with day and hour difference under each dial, as in the iOS 27 user guide's Today View
  * picture (support.apple.com). The chosen city comes first; the other places are the defaults.
  */
 @Composable
 private fun WorldClocks(modifier: Modifier, chosen: io.github.janhurn9400.liquidy.data.WorldClock.City?) {
     val here = java.time.ZoneId.systemDefault()
-    val cities = remember(chosen, here) {
-        val city = { z: String -> io.github.janhurn9400.liquidy.data.WorldClock.City(z, z.substringAfterLast('/').replace('_', ' ')) }
-        (listOf(chosen ?: city(here.id).takeIf { '/' in here.id } ?: city("America/Los_Angeles")) +
-            listOf("Asia/Tokyo", "Australia/Sydney", "Europe/Paris", "America/New_York").map(city)).distinctBy { it.zone }.take(4)
-    }
+    val cities = worldCities(chosen)
     var now by remember { mutableStateOf(java.time.Instant.now()) }
     LaunchedWhileStarted { while (true) { now = java.time.Instant.now(); delay(60_000L - System.currentTimeMillis() % 60_000L) } }
     val faded = Color(0xFF8E8E93)
@@ -580,6 +606,8 @@ private fun batteryLevel(context: Context): Int {
 }
 
 private const val WIDGET_PAD = 16f   // [ESTIMATED] padding of iOS widgets
+private const val FOUR_PAD = 18f          // [MEASURED] World Clock small: margin, and between the dials
+private const val FOUR_GAP = 9f
 private const val CLOCK_DIAL_SHARE = 0.434f // dial radius ÷ widget edge [MEASURED 10-18: 182 / 420 px, side by side]
 private val CLOCK_NIGHT_PLATE_TOP = Color(0xFF3A3A3C)    // [MEASURED] plate 58 at the top …
 private val CLOCK_NIGHT_PLATE_BOTTOM = Color(0xFF2A2A2C) // … 42 at the bottom

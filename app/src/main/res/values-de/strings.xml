@@ -861,4 +861,5 @@
     <string name="notes_no_more">Kein weiterer Text</string>
     <string name="widget_contacts_call">Anrufen</string>
     <string name="widget_contacts_message">Nachricht</string>
+    <string name="widget_world_clock">Weltuhr</string>
 </resources>

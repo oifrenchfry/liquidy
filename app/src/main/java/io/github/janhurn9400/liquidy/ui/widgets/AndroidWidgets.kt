@@ -483,6 +483,7 @@ fun widgetLabel(spec: WidgetSpec): String {
     val context = LocalContext.current
     return when (spec.type) {
         IosWidgetTypes.CLOCK -> stringResource(R.string.widget_clock)
+        IosWidgetTypes.WORLD_CLOCK -> stringResource(R.string.widget_world_clock)
         IosWidgetTypes.CALENDAR, IosWidgetTypes.CALENDAR_LIST -> stringResource(R.string.widget_calendar)
         IosWidgetTypes.BATTERY -> stringResource(R.string.widget_batteries)
         IosWidgetTypes.WEATHER -> stringResource(R.string.widget_weather)

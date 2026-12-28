@@ -251,7 +251,7 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
             contentAlignment = androidx.compose.ui.Alignment.Center) { WeatherIcon(2, true, null, (sizePt * 0.7f).dp) }
         return
     }
-    val bg = when (e.iosType) { IosWidgetTypes.BATTERY -> Color(0xFF34C759); IosWidgetTypes.CLOCK -> Color(0xFF1C1C1E); else -> Color.White }
+    val bg = when (e.iosType) { IosWidgetTypes.BATTERY -> Color(0xFF34C759); IosWidgetTypes.CLOCK, IosWidgetTypes.WORLD_CLOCK -> Color(0xFF1C1C1E); else -> Color.White }
     Box(Modifier.size(sizePt.dp).clip(shape).background(bg)) {
         Canvas(Modifier.fillMaxSize()) {
             val s = size.width
@@ -265,7 +265,7 @@ internal fun PickerAppIcon(e: PickerEntry, sizePt: Float) {
                     drawRoundRect(Color.White, Offset(s * 0.25f, s * 0.41f), Size(s * 0.44f, s * 0.18f), androidx.compose.ui.geometry.CornerRadius(s * 0.04f))
                     drawRoundRect(Color.White, Offset(s * 0.76f, s * 0.45f), Size(s * 0.04f, s * 0.1f), androidx.compose.ui.geometry.CornerRadius(s * 0.02f))
                 }
-                IosWidgetTypes.CLOCK -> {
+                IosWidgetTypes.CLOCK, IosWidgetTypes.WORLD_CLOCK -> {
                     drawCircle(Color.White, s * 0.36f, center)
                     drawLine(Color.Black, center, center + Offset(0f, -s * 0.22f), s * 0.05f, StrokeCap.Round)
                     drawLine(Color.Black, center, center + Offset(s * 0.15f, s * 0.06f), s * 0.05f, StrokeCap.Round)
@@ -440,7 +440,7 @@ private fun DetailSheet(
 private fun widgetDescription(e: PickerEntry): String = when (e.iosType) {
     io.github.janhurn9400.liquidy.ui.home.STACK -> stringResource(R.string.widget_smart_stack_desc)
     IosWidgetTypes.BATTERY -> stringResource(R.string.widget_batteries_long)
-    IosWidgetTypes.CLOCK -> stringResource(R.string.widget_clock_long)
+    IosWidgetTypes.CLOCK, IosWidgetTypes.WORLD_CLOCK -> stringResource(R.string.widget_clock_long)
     IosWidgetTypes.CALENDAR_LIST -> stringResource(R.string.widget_calendar_list_desc)
     IosWidgetTypes.CALENDAR -> stringResource(R.string.widget_calendar_long)
     IosWidgetTypes.WEATHER -> stringResource(R.string.widget_weather_long)
