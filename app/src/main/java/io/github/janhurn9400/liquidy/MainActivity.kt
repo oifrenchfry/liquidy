@@ -410,8 +410,12 @@ class MainActivity : ComponentActivity() {
                 editor?.let { e ->
                     io.github.janhurn9400.liquidy.ui.wallpaper.WallpaperEditorChrome(
                         state = e,
-                        onDone = { chosen, bitmap ->
+                        onDone = { chosen, bitmap, lockToo ->
                             val s = chosen.copy(userChosen = true)
+                            io.github.janhurn9400.liquidy.glass.WallpaperStore.choosePair(this@MainActivity, lockToo, s)
+                            // Liquidy's own Lock Screen follows the Home Screen's picture
+                            if (lockToo) (io.github.janhurn9400.liquidy.plugin.Plugins.loaded[io.github.janhurn9400.liquidy.plugins.NcPlugin.ID]
+                                as? io.github.janhurn9400.liquidy.plugins.NcPlugin)?.lockShowsHome(this@MainActivity)
                             // a new picture or colour ends a live wallpaper; "Pair" without blur keeps Android's
                             io.github.janhurn9400.liquidy.glass.WallpaperStore.replaceLive =
                                 s.kind != io.github.janhurn9400.liquidy.glass.WallpaperKind.Pair || s.blur

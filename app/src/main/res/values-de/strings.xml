@@ -34,6 +34,10 @@
     <string name="wp_gradient">Verlauf</string>
     <string name="wp_photo">Foto</string>
     <string name="wp_blur">Blur</string>
+    <string name="wp_lock_screen">Sperrbildschirm</string>
+    <string name="wp_home_screen">Home-Bildschirm</string>
+    <string name="wp_set_pair">Als Hintergrundpaar festlegen</string>
+    <string name="wp_set_home">Nur Home-Bildschirm</string>
     <string name="choose_colour">Farbe wählen</string>
     <string name="photos_tab">Fotos</string>
     <string name="collections_tab">Sammlungen</string>

@@ -16,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 interface NcPlugin : LiquidyPlugin {
     /** One model per home screen. [onHideFromOpen]/[onUnlock]: the home icons zoom in like unlocking. */
     fun createModel(scope: CoroutineScope, onHideFromOpen: () -> Unit, onUnlock: () -> Unit): NcModel
+    /** A wallpaper pair was set on the home side: the Lock Screen shows the Home Screen's picture. */
+    fun lockShowsHome(c: Context) {}
 
     companion object {
         const val ID = "nc"

@@ -1145,7 +1145,8 @@ fun BoxWithConstraintsScope.PairDialog(model: NotificationCenterModel, lockWall:
             Spacer(Modifier.height(24.dp))
             Box(Modifier.fillMaxWidth().padding(horizontal = 48.dp).height(52.dp).glassChip(CircleShape).pullTap(CircleShape) {
                 model.finishAdd(context, pairHome = true) { b ->
-                    Thread { runCatching { android.app.WallpaperManager.getInstance(context).setBitmap(b, null, true, android.app.WallpaperManager.FLAG_SYSTEM) } }.start()
+                    Thread { runCatching { android.app.WallpaperManager.getInstance(context).setBitmap(b, null, true,
+                        android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK) } }.start()
                 }
             }, contentAlignment = Alignment.Center) { BasicText("Set as Wallpaper Pair", style = text(18f, FontWeight.Medium)) }
             Spacer(Modifier.height(18.dp))

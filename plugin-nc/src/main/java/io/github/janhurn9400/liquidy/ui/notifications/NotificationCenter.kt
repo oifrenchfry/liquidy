@@ -448,6 +448,14 @@ class NotificationCenterPlugin : io.github.janhurn9400.liquidy.plugins.NcPlugin 
     override val id = io.github.janhurn9400.liquidy.plugins.NcPlugin.ID
     override fun createModel(scope: CoroutineScope, onHideFromOpen: () -> Unit, onUnlock: () -> Unit) =
         NotificationCenterModel(scope).also { it.onHideFromOpen = onHideFromOpen; it.onUnlock = onUnlock }
+    override fun lockShowsHome(c: android.content.Context) {
+        val style = io.github.janhurn9400.liquidy.data.LockStyle
+        style.ensureLoaded(c)
+        if (style.wallpaper == "home") return
+        // a new face with the same clock and widgets; the old one stays in the gallery, as after Add New
+        val face = style.snapshot().toJson().put("wallpaper", "home").put("variant", 0)
+        style.addFace(io.github.janhurn9400.liquidy.data.LockStyle.Snapshot.fromJson(face), c)
+    }
     @Composable override fun Content(host: io.github.janhurn9400.liquidy.plugin.PluginHost) {}
 }
 

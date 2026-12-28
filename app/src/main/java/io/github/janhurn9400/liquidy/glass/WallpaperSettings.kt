@@ -51,6 +51,27 @@ object WallpaperStore {
     /** The user just chose a wallpaper in our editor: it may replace a live wallpaper. */
     @Volatile var replaceLive = false
     private const val PREFS = "wallpaper"
+    private const val PAIRED = "paired"
+    /** The pair was just chosen: the next write takes Android's lock screen along even if it had its own picture. */
+    @Volatile private var pairNow = false
+
+    /**
+     * The choice after "Done" in the editor: [pair] = Android's lock screen shows this wallpaper too. Android keeps the
+     * old picture on the lock screen when only the home wallpaper is written, so a pair is written to both.
+     */
+    fun choosePair(context: Context, pair: Boolean, s: WallpaperSettings) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PAIRED, pair).apply()
+        // Android's own picture stays ("Pair" without blur), nothing gets written: the lock screen just drops its own
+        val keepsAndroids = s.kind == WallpaperKind.Pair && !s.blur && !systemIsOurs(context)
+        pairNow = pair && !keepsAndroids
+        if (pair && keepsAndroids) {
+            val app = context.applicationContext
+            Thread {
+                runCatching { android.app.WallpaperManager.getInstance(app).clear(android.app.WallpaperManager.FLAG_LOCK) }
+                    .onFailure { android.util.Log.w("WallpaperStore", "Lock screen wallpaper not reset", it) }
+            }.start()
+        }
+    }
 
     /**
      * Also set our wallpaper as the Android system background (home screen only): during the swipe-home gesture
@@ -76,8 +97,12 @@ object WallpaperStore {
                 p.getInt("systemSyncedId", -1), wm.getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM), replaceLive)) return@withContext
         runCatching {
             val b = if (pair) shownAs(context, bmp.asAndroidBitmap()) else bmp.asAndroidBitmap()
-            val id = wm.setBitmap(b, android.graphics.Rect(0, 0, b.width, b.height), true, android.app.WallpaperManager.FLAG_SYSTEM)
+            // while paired, the lock screen is written along unless it got a picture of its own since (id < 0: shares ours)
+            val lock = p.getBoolean(PAIRED, false) && (pairNow || wm.getWallpaperId(android.app.WallpaperManager.FLAG_LOCK) < 0)
+            val screens = android.app.WallpaperManager.FLAG_SYSTEM or (if (lock) android.app.WallpaperManager.FLAG_LOCK else 0)
+            val id = wm.setBitmap(b, android.graphics.Rect(0, 0, b.width, b.height), true, screens)
             replaceLive = false
+            pairNow = false
             p.edit().putString("systemSettings", settings).putString("systemSize", size).putInt("systemSyncedId", id).apply()
         }.onFailure { android.util.Log.w("WallpaperStore", "System wallpaper not set", it) }
     }
