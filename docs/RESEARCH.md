@@ -1109,3 +1109,9 @@ The pictures are retouched, so they are no longer exact data. Rendered only, not
 Uranus got its brighter polar hood and faint belts, Neptune its darker southern belt and white cloud streaks, after what
 Voyager and Keck saw; where exactly they lie is made up [ESTIMATED]. Earth's night side lifts the faint city lights.
 Weather moves over its still picture (M-NC-WEATHER) [ESTIMATED]. Rendered only, not run on a device.
+
+### Glass copy of the space wallpapers (2026-12-28)
+
+Phone (build 07298ffa69cd, Solar System, Clear): 53 % of a core idle on Home; RenderThread, GrallocUpload and the copy thread
+were the glass copy's read-back off the wallpaper surface and re-upload, in part. The frame is now rendered a second time at
+half size into a GPU buffer the glass samples directly (same uniforms, same look). Saving not measured yet.

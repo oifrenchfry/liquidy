@@ -22,9 +22,9 @@ import kotlin.math.roundToInt
 
 /**
  * What the glass bends while one of our wallpapers moves: copies of its frames. The wallpaper services run in this
- * process, so the frame on screen is copied off their surface, one GPU copy per frame: no second video decoder, and no
- * second run of a space wallpaper's shader (running it again for every glass pixel on every frame of a moving menu or
- * the App Library stuttered). Other apps' live wallpapers can't be copied; glass over them stays clear.
+ * process. A video frame is copied off the surface (no second decoder). A space wallpaper draws its frame a second time,
+ * small and into a buffer the glass reads directly: reading the surface back cost the processor far more. That is once
+ * per frame, never the shader inside the glass (running it for every glass pixel stuttered). Other apps' live wallpapers can't be copied; glass over them stays clear.
  */
 object MovingWallpaper {
     private const val VIDEO_FRAME_MS = 83L // 12 per second [ESTIMATED]
@@ -65,6 +65,19 @@ object MovingWallpaper {
         val main = Handler(Looper.getMainLooper())
         var busy = false
         var wasPlaying = false
+        var running = true
+        fun publish(copy: Bitmap, w: Int, h: Int) {
+            val shader = BitmapShader(copy, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                // cover, as Android places a live wallpaper; it doesn't zoom them
+                val s = max(screenW.toFloat() / w, screenH.toFloat() / h)
+                setLocalMatrix(Matrix().apply { setScale(s, s); postTranslate((screenW - w * s) / 2, (screenH - h * s) / 2) })
+                filterMode = BitmapShader.FILTER_MODE_LINEAR
+            }
+            frame = shader; available = true
+            shown.addLast(copy)
+            // what was drawn with an older one holds its own reference to the pixels
+            while (shown.size > KEPT) shown.removeFirst().recycle()
+        }
         try {
             while (true) {
                 val source = frameSource()
@@ -74,32 +87,31 @@ object MovingWallpaper {
                     val scale = longSide.toFloat() / max(source.width, source.height)
                     val w = (source.width * scale).roundToInt().coerceAtLeast(1)
                     val h = (source.height * scale).roundToInt().coerceAtLeast(1)
-                    val target = buffer?.takeIf { it.width == w && it.height == h }
-                        ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { buffer = it }
                     busy = true
-                    runCatching {
-                        PixelCopy.request(source.surface, target, { result ->
-                            val copy = if (result == PixelCopy.SUCCESS) runCatching { target.copy(Bitmap.Config.HARDWARE, false) }.getOrNull() else null
-                            main.post {
-                                busy = false
-                                if (copy == null) return@post
-                                val shader = BitmapShader(copy, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                                    // cover, as Android places a live wallpaper; it doesn't zoom them
-                                    val s = max(screenW.toFloat() / w, screenH.toFloat() / h)
-                                    setLocalMatrix(Matrix().apply { setScale(s, s); postTranslate((screenW - w * s) / 2, (screenH - h * s) / 2) })
-                                    filterMode = BitmapShader.FILTER_MODE_LINEAR
-                                }
-                                frame = shader; available = true
-                                shown.addLast(copy)
-                                // what was drawn with an older one holds its own reference to the pixels
-                                while (shown.size > KEPT) shown.removeFirst().recycle()
-                            }
-                        }, copier)
-                    }.onFailure { busy = false }
+                    val done = { copy: Bitmap? ->
+                        main.post {
+                            busy = false
+                            if (copy != null && running) publish(copy, w, h)
+                        }
+                        Unit
+                    }
+                    val grab = source.grab
+                    if (grab != null) {
+                        if (!grab(w, h, done)) busy = false
+                    } else {
+                        val target = buffer?.takeIf { it.width == w && it.height == h }
+                            ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { buffer = it }
+                        runCatching {
+                            PixelCopy.request(source.surface, target, { result ->
+                                done(if (result == PixelCopy.SUCCESS) runCatching { target.copy(Bitmap.Config.HARDWARE, false) }.getOrNull() else null)
+                            }, copier)
+                        }.onFailure { busy = false }
+                    }
                 }
                 delay(pause())
             }
         } finally {
+            running = false
             thread.quitSafely()
         }
     }
