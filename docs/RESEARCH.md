@@ -1095,3 +1095,9 @@ New]; the second button's wording and the card's look are ours [ESTIMATED]. A pa
 wallpaper (Android keeps the old picture on the lock screen when only the home one is written) and Liquidy's Lock Screen
 then shows the Home Screen's picture as a new face; the old face stays in the gallery. Android limit: for live and video
 wallpapers only Android's own preview screen can choose the lock screen. Not yet run on a device.
+
+### Venus and Mars maps (2026-12-28)
+
+Both globes showed the joins of the source mosaics (a grid on Venus, rectangular blocks on Mars). The Mars quadrangle
+joins were levelled, Venus was de-striped and one repeated patch covered with terrain from elsewhere on the same map.
+The pictures are retouched, so they are no longer exact data. Rendered only, not run on a device.
