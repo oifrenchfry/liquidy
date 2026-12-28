@@ -106,7 +106,12 @@ object VideoWallpaper {
     }
 
     /** The surface a visible video wallpaper is drawing on, with the video's size. */
-    internal class FrameSource(val surface: android.view.Surface, val width: Int, val height: Int, val playing: Boolean)
+    internal class FrameSource(val surface: android.view.Surface, val width: Int, val height: Int, val playing: Boolean,
+                               /**
+                                * For a picture we can draw again: renders it at w × h on the graphics chip, so nothing is read
+                                * back from [surface]. Calls back off the main thread; false = it can't, and won't call back.
+                                */
+                               val grab: ((w: Int, h: Int, done: (android.graphics.Bitmap?) -> Unit) -> Boolean)? = null)
 
     internal val frameSources = LinkedHashSet<() -> FrameSource?>()
     internal fun frameSource(): FrameSource? = frameSources.firstNotNullOfOrNull { it() }

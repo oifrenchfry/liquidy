@@ -453,28 +453,37 @@ private fun WeatherMotion(running: () -> Boolean, offset: () -> Float, alpha: ()
     val context = LocalContext.current
     var time by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val open = running()
-    LaunchedWhileStarted(open) {
-        if (!open || android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f)
+    val (code, day) = LockWallpapers.weatherNow()
+    val sky = SkyWallpapers.skyOf(code)
+    LaunchedWhileStarted(open, sky) {
+        // a clear sky has nothing that moves
+        if (!open || sky == SkyWallpapers.Sky.Clear ||
+            android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f)
             return@LaunchedWhileStarted
+        // cloud alone creeps: a few steps a second look the same and leave the screen alone in between
+        val calm = sky == SkyWallpapers.Sky.Cloudy || sky == SkyWallpapers.Sky.Fog
         var last = androidx.compose.runtime.withFrameNanos { it }
-        while (true) androidx.compose.runtime.withFrameNanos { now ->
-            time += ((now - last) / 1e9f).coerceAtMost(0.1f)
-            last = now
+        while (true) {
+            if (calm) kotlinx.coroutines.delay((1000 / Motion.ncCloudFps.value).toLong())
+            androidx.compose.runtime.withFrameNanos { now ->
+                time += ((now - last) / 1e9f).coerceAtMost(0.1f)
+                last = now
+            }
         }
     }
-    val (code, day) = LockWallpapers.weatherNow()
     Canvas(Modifier.fillMaxSize()) {
         val a = alpha()
         if (a <= 0f) return@Canvas
         // fading with the sheet as one picture, not drop by drop
-        drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint().apply { this.alpha = a })
+        // (only while it fades: a layer the size of the screen is costly)
+        if (a < 1f) drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint().apply { this.alpha = a })
         translate(0f, offset()) {
             with(SkyWallpapers) {
-                val speed = if (skyOf(code) == SkyWallpapers.Sky.Snow) Motion.ncSnowFall.value else Motion.ncRainFall.value
+                val speed = if (sky == SkyWallpapers.Sky.Snow) Motion.ncSnowFall.value else Motion.ncRainFall.value
                 weatherMotion(code, day, time, time * Motion.ncCloudDrift.value, time * speed, Motion.ncLightning.value)
             }
         }
-        drawContext.canvas.restore()
+        if (a < 1f) drawContext.canvas.restore()
     }
 }
 
