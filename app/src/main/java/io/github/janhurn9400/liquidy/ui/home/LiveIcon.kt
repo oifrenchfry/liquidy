@@ -1,5 +1,8 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import android.os.PowerManager
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -48,8 +51,11 @@ fun LiveIcon(kind: LiveIcons.Kind, label: String, colors: LiveIcons.Colors, modi
     val mayFloat = LocalHandMayFloat.current
     val focused = LocalWindowInfo.current.isWindowFocused // a dialog, the shade or another app: not floating
     val onSurface = moving && handOnSurface && mayFloat != null
-    val floating by remember(onSurface, focused, mayFloat, shown) {
-        derivedStateOf { onSurface && focused && mayFloat?.invoke() == true && shown() }
+    // and only while in front: going to Android's recent apps pauses the launcher before the focus is gone
+    val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val front = focused && state.isAtLeast(Lifecycle.State.RESUMED)
+    val floating by remember(onSurface, front, mayFloat, shown) {
+        derivedStateOf { onSurface && front && mayFloat?.invoke() == true && shown() }
     }
     // true while the surface has the hand on screen: the window draws it until then, and again before it is taken away
     var onScreen by remember { mutableStateOf(false) }

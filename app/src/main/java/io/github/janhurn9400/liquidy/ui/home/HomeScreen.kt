@@ -232,7 +232,10 @@ fun HomeScreen(
             !model.widgetPickerOpen && !model.customiseOpen && !model.editMenuOpen && !model.editMenuClosing &&
             !model.wallpaperEditorOpen && !model.settingsOpen && !model.settingsClosing && !model.pagesOverviewOpen &&
             !model.searchVisible && !model.askVisible && model.openCategory == null && !model.libListOpen &&
-            !model.undoAsked && model.pendingRemoval == null && model.pendingLock == null &&
+            !model.undoAsked && !model.resetAsk && model.pendingRemoval == null && model.pendingLock == null &&
+            !io.github.janhurn9400.liquidy.data.AppSwitcher.open && // our switcher is drawn in this window
+            !io.github.janhurn9400.liquidy.ui.widgets.RemindersStore.sheetOpen &&
+            !io.github.janhurn9400.liquidy.ui.widgets.NotesStore.sheetOpen &&
             model.flyingKey == null && model.unlockT == Float.MAX_VALUE &&
             model.returnBlur.value == 0f && model.launchBlur.value == 0f &&
             model.notifications.let { it == null || (!it.open && it.shown <= 0f) } &&
