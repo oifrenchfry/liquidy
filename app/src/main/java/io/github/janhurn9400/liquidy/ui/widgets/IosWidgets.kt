@@ -83,8 +83,11 @@ object IosWidgetTypes {
     const val CONTACTS = "ios:contacts"
     val all = listOf(CLOCK, CALENDAR, MONTH, BATTERY, WEATHER, PHOTOS, REMINDERS, SCREEN_TIME, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS, CONTACTS, CALENDAR_LIST)
     /** Offered as extra large (4×6, a whole page) — the same ones as in iOS 27; its clock and batteries aren't. */
-    /** The month is offered small only (one page in the gallery, same recordings). */
-    val smallOnly = setOf(MONTH)
+    /**
+     * Types without a large size, with how many of small and medium they have: the month one page in the gallery (same
+     * recordings), the clock none larger than its medium World Clock (youtube xa33mu0Hl1M).
+     */
+    val limited = mapOf(MONTH to 1, CLOCK to 2)
 
     val extraLarge = setOf(CALENDAR, CALENDAR_LIST, WEATHER, PHOTOS, REMINDERS, MUSIC, SHORTCUTS, NOTES, STOCKS, NEWS)
 }

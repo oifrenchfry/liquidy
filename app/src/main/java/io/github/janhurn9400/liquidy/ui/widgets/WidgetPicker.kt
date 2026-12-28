@@ -119,7 +119,7 @@ fun WidgetPicker(onAdd: (WidgetSpec) -> Unit, onClose: () -> Unit, /** false whi
             Triple(R.string.widget_news, R.string.widget_news_desc, IosWidgetTypes.NEWS),
             Triple(R.string.widget_contacts, R.string.widget_contacts_desc, IosWidgetTypes.CONTACTS),
         ).flatMap { (title, desc, type) ->
-            (if (type in IosWidgetTypes.extraLarge) WIDGET_SIZES + WIDGET_XL else if (type in IosWidgetTypes.smallOnly) WIDGET_SIZES.take(1) else WIDGET_SIZES).map { (c, r) -> PickerEntry(context.getString(title), context.getString(desc), c, r, type) }
+            (if (type in IosWidgetTypes.extraLarge) WIDGET_SIZES + WIDGET_XL else WIDGET_SIZES.take(IosWidgetTypes.limited[type] ?: WIDGET_SIZES.size)).map { (c, r) -> PickerEntry(context.getString(title), context.getString(desc), c, r, type) }
         }
         // Calendar's second extra-large widget, "List", as one more page of its sizes
         val list = PickerEntry(context.getString(R.string.widget_calendar), context.getString(R.string.widget_calendar_list_desc), WIDGET_XL.first, WIDGET_XL.second, IosWidgetTypes.CALENDAR_LIST)
