@@ -184,6 +184,7 @@ object StatusOverlay {
     fun onConfigChanged() {
         val s = host ?: return
         if (!phone) return
+        trace("configuration changed")
         closeCc(); closeNc(); hide(); update(s); checkStatusBar()
     }
 
@@ -276,6 +277,10 @@ object StatusOverlay {
         if (touches.size >= TOUCHES) touches.removeFirst()
         val what = android.view.MotionEvent.actionToString(ev.actionMasked).removePrefix("ACTION_").lowercase()
         touches.addLast("$zone $what x=${ev.rawX.toInt()} y=${ev.rawY.toInt()} t=${ev.eventTime}")
+    }
+
+    private fun trace(what: String) {
+        android.util.Log.i("LiquidyPanels", "$what nc=${ncModel?.let { "open=${it.open} shown=${it.shown}" }} cc=${ccModel?.open}")
     }
 
     /** From TYPE_WINDOW_STATE_CHANGED: the package now in front ([changes] = AccessibilityEvent.contentChangeTypes). */
@@ -832,6 +837,7 @@ object StatusOverlay {
                     } else if (pulling) {
                         tracker?.computeCurrentVelocity(1000)
                         val v = (tracker?.yVelocity ?: 0f) / d
+                        trace("release v=$v pulled=$ncPullPt")
                         ncModel?.release(v, screenPt) ?: run { ncPending = v }
                     } else blockExpand(false)
                     tracker?.recycle(); tracker = null; pulling = false
@@ -861,6 +867,7 @@ object StatusOverlay {
 
     private fun openNc(s: AccessibilityService) {
         if (ncView != null) return
+        trace("opening")
         val plugin = ncPlugin() ?: run { io.github.janhurn9400.liquidy.plugins.PluginInstaller.loadAll(s); ncPlugin() }
             ?: run { blockExpand(false); SystemControls.expandNotifications(s); return }
         val wm = s.getSystemService(WindowManager::class.java)
@@ -908,7 +915,7 @@ object StatusOverlay {
         }
         // focusable: Back (the side swipe) closes it like on the home screen, and replies can be typed
         v.isFocusable = true; v.isFocusableInTouchMode = true
-        backGesture(v) { ncModel?.back(s) }
+        backGesture(v) { trace("back gesture"); ncModel?.back(s) }
         v.setOnKeyListener { _, code, ev ->
             if (code == android.view.KeyEvent.KEYCODE_BACK) { if (ev.action == android.view.KeyEvent.ACTION_UP) ncModel?.back(s); true } else false
         }
@@ -934,6 +941,7 @@ object StatusOverlay {
      * the Notification Center over the app goes away with it (phone style: the Control Center too).
      */
     fun onHomeShown() {
+        trace("home shown")
         if (phone) ccModel?.let { if (it.open) it.hide() }
         ncModel?.let { if (it.open || it.shown > 0f) it.hide(0f, unlock = false) }
     }
@@ -951,6 +959,7 @@ object StatusOverlay {
 
     private fun closeNc() {
         val v = ncView ?: return
+        trace("window removed")
         val owner = ncOwner
         ncView = null; ncModel = null; ncOwner = null; ncPending = null; ncShot = null; ncTicket++
         runCatching { host?.getSystemService(WindowManager::class.java)?.removeView(v) }
