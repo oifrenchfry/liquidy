@@ -767,7 +767,7 @@ scale − 1 ∝ t^1.8 (ours per frame: 1.09 / 1.32 / 1.68 / 2.15, alpha 0.57 / 0
 - Clear / Tinted: an icon whose plate cannot be removed is masked by contrast against its most common brightness, so it is not a blank or pale square [ESTIMATED].
 - Dark / Clear / Tinted take an adaptive icon's foreground layer as the motif. Seen on real apps before: a white figure on black came out inverted, a white drawing on a light plate nearly vanished.
 - Depth Effect: DeepLab v3 (TensorFlow/MediaPipe model, Apache-2.0, `app/src/main/assets/depth_subject.tflite`) run on the device with LiteRT (Apache-2.0); people, animals and vehicles only, mask sharpened with a guided filter; drawn over the clock for photo wallpapers, switchable in the editor. Thresholds [ESTIMATED].
-- Weather and Astronomy lock-screen wallpapers: drawn in code (SkyWallpapers.kt). Weather follows the app's Open-Meteo data; Astronomy shows the Moon's mean phase, the planets' mean longitudes (not their exact positions) or stars. Looks [ESTIMATED].
+- Weather and Astronomy lock-screen wallpapers: drawn in code (SkyWallpapers.kt). Weather follows the app's Open-Meteo data; Astronomy shows the Moon, the Solar System or the Earth with the live wallpapers' NASA maps (2026-12-28; before that flat drawings). Weather's clouds are layered noise. Looks [ESTIMATED].
 - Shortcuts widget (ShortcutsWidget.kt): shows apps' own shortcuts, most used apps first; unlike the original you can't choose them yet. Layout [ESTIMATED].
 - Notes widget (NotesWidget.kt): the launcher's own notes, plain text. Layout [ESTIMATED].
 - Spatial photos: with Depth Effect on, tilting the phone moves the cut-out subject a few dp against the photo (TiltParallax.kt). The original builds a 3D scene; this is two layers. Values [ESTIMATED].
@@ -1097,3 +1097,9 @@ New]; the second button's wording and the card's look are ours [ESTIMATED]. A pa
 wallpaper (Android keeps the old picture on the lock screen when only the home one is written) and Liquidy's Lock Screen
 then shows the Home Screen's picture as a new face; the old face stays in the gallery. Android limit: for live and video
 wallpapers only Android's own preview screen can choose the lock screen. Not yet run on a device.
+
+### Venus and Mars maps (2026-12-28)
+
+Both globes showed the joins of the source mosaics (a grid on Venus, rectangular blocks on Mars). The Mars quadrangle
+joins were levelled, Venus was de-striped and one repeated patch covered with terrain from elsewhere on the same map.
+The pictures are retouched, so they are no longer exact data. Rendered only, not run on a device.
