@@ -1126,3 +1126,6 @@ left end, output at the right end; the Focus that is on is named between flashli
 Ours: the star shows only for players that take a rating (others have nothing to set); speaker, star and output symbols
 are our own or Material's. Other Focuses' symbols in that line are not measured (only Do Not Disturb is shown in the
 video). The island's expanded player is unchanged.
+
+App switcher, back to Home (M-SWITCHER.close, 2026-12-28): in the same filmed walkthrough the cards leave to the left
+and Home comes clear in about 0.3 s [MEASURED ±0.1 s]. The frames are motion-blurred, so the curve is ours.

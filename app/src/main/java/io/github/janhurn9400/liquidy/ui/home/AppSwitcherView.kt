@@ -1,5 +1,8 @@
 package io.github.janhurn9400.liquidy.ui.home
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
@@ -69,8 +72,18 @@ fun AppSwitcherView(model: HomeModel, wallpaper: ImageBitmap) {
     val context = LocalContext.current
     val shown = remember { Animatable(0f) }
     LaunchedEffect(Unit) { shown.animateTo(1f, Motion.switcherOpen.spec()) }
-    BackHandler { AppSwitcher.close() }
-    BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }.tapAway { AppSwitcher.close() }) {
+    // back to Home: the cards leave to the left while the home screen underneath comes clear
+    var leaving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val dismiss = {
+        if (!leaving) {
+            leaving = true
+            scope.launch { shown.animateTo(0f, Motion.switcherClose.spec()); AppSwitcher.close() }
+        }
+        Unit
+    }
+    BackHandler { dismiss() }
+    BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value.coerceIn(0f, 1f) }.tapAway { dismiss() }) {
         Image(wallpaper, null, Modifier.fillMaxSize().blur(SwitcherLayout.BLUR.dp), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = SwitcherLayout.DIM)))
         val tasks = AppSwitcher.tasks
@@ -84,6 +97,7 @@ fun AppSwitcherView(model: HomeModel, wallpaper: ImageBitmap) {
                 Stack(model, tasks, cardW, cardH, Modifier.align(Alignment.Center).offset(y = -SwitcherLayout.RAISE.dp).graphicsLayer {
                     val s = SwitcherLayout.FROM_SCALE + (1f - SwitcherLayout.FROM_SCALE) * shown.value
                     scaleX = s; scaleY = s
+                    if (leaving) translationX = -(1f - shown.value) * this@BoxWithConstraints.constraints.maxWidth
                 })
             }
         }
