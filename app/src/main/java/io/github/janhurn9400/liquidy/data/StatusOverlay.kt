@@ -56,6 +56,8 @@ object StatusOverlay {
     private const val PREFS = "status_overlay"
     private const val UNKNOWN_APP = "?"
     private const val SYSTEM_UI = "com.android.systemui"
+    /** A pull's last position is on screen before release judges it (two frames). */
+    private const val SETTLE_MS = 34L
     private const val OPEN_ON_CANCEL = Float.MAX_VALUE // marker: Android took the pull over → open on the spring
     /** While Android's shade may open below our panel: dismiss it again after these delays (ms) [ESTIMATED]. */
     private val SHADE_DROP_MS = longArrayOf(60L, 350L, 900L)
@@ -481,7 +483,9 @@ object StatusOverlay {
                     } else if (pulling) {
                         tracker?.computeCurrentVelocity(1000)
                         val v = (tracker?.yVelocity ?: 0f) / d
-                        ccModel?.release(v) ?: run { pendingRelease = v }
+                        pullPt = (ev.rawY - downY - slop).coerceAtLeast(0f) / d
+                        ccModel?.let { m -> m.pull(pullPt, screenPt); main.postDelayed({ m.release(v) }, SETTLE_MS) }
+                            ?: run { pendingRelease = v }
                         // pulled too little to show anything: nothing will ever become visible → close it again
                         main.postDelayed({ if (ccModel?.visible == false) closeCc() }, L.CLOSE_CHECK_MS)
                     } else if (!ph && ev.actionMasked == android.view.MotionEvent.ACTION_UP) openCc(s, tap = true)
@@ -838,7 +842,9 @@ object StatusOverlay {
                         tracker?.computeCurrentVelocity(1000)
                         val v = (tracker?.yVelocity ?: 0f) / d
                         trace("release v=$v pulled=$ncPullPt")
-                        ncModel?.release(v, screenPt) ?: run { ncPending = v }
+                        ncPullPt = (ev.rawY - slop).coerceAtLeast(0f) / d
+                        ncModel?.let { m -> m.pull(ncPullPt, screenPt); main.postDelayed({ m.release(v, screenPt) }, SETTLE_MS) }
+                            ?: run { ncPending = v }
                     } else blockExpand(false)
                     tracker?.recycle(); tracker = null; pulling = false
                 }
