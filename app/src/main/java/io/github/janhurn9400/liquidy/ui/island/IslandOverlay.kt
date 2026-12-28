@@ -370,6 +370,7 @@ object IslandOverlay {
                     if (!onPill && !onCircle) { expandedKey = null; return@awaitEachGesture }
                     down.consume(); alertJob?.cancel()
                     if (SystemNotices.current != null) { SystemNotices.dismiss(); return@awaitEachGesture } // a touch puts a message away
+                    StatusOverlay.holdFocus(true) // a pull from the island must not become Android's shade
                     val target = if (onCircle && !pill(w).contains(down.position)) second.value else if (open.value > 0.5f) big.value else main.value
                     val isOpen = expandedKey != null
                     if (!isOpen) anim.launch { press.animateTo(Motion.islandPressScale.value, Motion.islandPress.spec()) }
@@ -399,7 +400,7 @@ object IslandOverlay {
                         if (!isOpen && search.enabled && (searching || moved.y > slop && moved.y > abs(moved.x))) { searching = true; search.pull((moved.y - slop) / d) }
                     }
                     if (searching) { search.release(open = moved.y / d > Motion.searchCommit.value); done = true }
-                    } finally { if (searching && !done) search.release(open = true) } // Android's top-edge gesture took it over
+                    } finally { StatusOverlay.holdFocus(false); if (searching && !done) search.release(open = true) } // Android's top-edge gesture took it over
                     anim.launch { press.animateTo(1f, Motion.islandPress.spec()) }
                     val inwards = -moved.x * (down.position.x - w / 2)
                     when {
