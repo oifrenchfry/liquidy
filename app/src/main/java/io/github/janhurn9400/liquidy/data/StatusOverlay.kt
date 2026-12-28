@@ -60,6 +60,7 @@ object StatusOverlay {
     private const val SETTLE_MS = 34L
     /** Longest the shade guard keeps focus if a release never arrives. */
     private const val GUARD_MAX_MS = 5000L
+    private const val GUARD_RETURN_MS = 500L
     private const val OPEN_ON_CANCEL = Float.MAX_VALUE // marker: Android took the pull over → open on the spring
     /** While Android's shade may open below our panel: dismiss it again after these delays (ms) [ESTIMATED]. */
     private val SHADE_DROP_MS = longArrayOf(60L, 350L, 900L)
@@ -608,20 +609,30 @@ object StatusOverlay {
     internal fun keepShadeAway(lp: WindowManager.LayoutParams) { lp.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY }
 
     private var guard: android.view.View? = null
+    private var guardGoneAt = -GUARD_RETURN_MS
+    /** The launcher got its focus back from the guard window: it never left the screen. */
+    fun backFromGuard(): Boolean = android.os.SystemClock.uptimeMillis() - guardGoneAt < GUARD_RETURN_MS
     private val dropGuard = Runnable { holdFocus(false) }
 
     /**
      * While a finger is on one of our pull zones, a 1 px window holds focus and asks as above; the app keeps its
      * keyboard. ADDING a window moves the focus within the same call. Changing a zone's own flags (the first try) only
-     * took effect a frame later, and a quick real swipe passes Android's 24 dp before that. On the home screen the
-     * launcher holds focus and asks for the same itself.
+     * took effect a frame later, and a quick real swipe passes Android's 24 dp before that.
+     *
+     * The focus change also ends a bar Android is showing for a few seconds after an earlier swipe (InsetsPolicy
+     * .updateBarControlTarget). While such a bar shows, EVERY swipe from the top goes to the shade, whatever window is
+     * on top. So the home screen without a status bar needs this too, although the launcher asks by itself.
      */
     internal fun holdFocus(on: Boolean) {
         main.removeCallbacks(dropGuard)
         val s = host ?: return
         val wm = s.getSystemService(WindowManager::class.java)
-        if (!on) { guard?.let { runCatching { wm.removeViewImmediate(it) } }; guard = null; return }
-        if (home || Privileged.via != Privileged.Via.None) return
+        if (!on) {
+            guard?.let { runCatching { wm.removeViewImmediate(it) }; if (home) guardGoneAt = android.os.SystemClock.uptimeMillis() }
+            guard = null; return
+        }
+        val overHome = home && (OwnStatusBar.enabled || barHidden())
+        if (home && !overHome || Privileged.via != Privileged.Via.None) return
         // a zone removed under the finger never reports its release: the app must get its focus back all the same
         main.postDelayed(dropGuard, GUARD_MAX_MS)
         if (guard != null) return
@@ -629,7 +640,12 @@ object StatusOverlay {
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
             PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.TOP or Gravity.START; title = "Liquidy shade guard"; keepShadeAway(this) }
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START; title = "Liquidy shade guard"; keepShadeAway(this)
+            // over the home screen the bar stays hidden while this window has the focus
+            @Suppress("DEPRECATION")
+            if (overHome) systemUiVisibility = systemUiVisibility or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+        }
         val v = android.view.View(s)
         runCatching { wm.addView(v, lp); guard = v }.onFailure { android.util.Log.w("StatusOverlay", "addView guard", it) }
     }
@@ -833,6 +849,10 @@ object StatusOverlay {
             forwardedFrom = ev.rawY
         }
         if (!forwarding) return false
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> holdFocus(true)
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> holdFocus(false)
+        }
         // taken over all the same: a clear pull counts as released, not as cancelled
         val taken = ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL && ev.rawY - forwardedFrom > slop
         homeTouch?.invoke(ev, taken)

@@ -683,6 +683,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        // a touch on the status strip borrowed the focus (StatusOverlay.holdFocus): nothing "came back"
+        if (hasFocus && io.github.janhurn9400.liquidy.data.StatusOverlay.backFromGuard()) { applyStatusBar(statusHidden); return }
         if (hasFocus) { log("focus"); startUnlockPoll() }
         // Focus back = the system's return animation is done (it now resets the wallpaper zoom) → our transition
         if (hasFocus) { returnAnimating = false; runPendingLaunch(); applyStatusBar(statusHidden); applyWallpaperLayout(); model?.onHomeVisible() }
