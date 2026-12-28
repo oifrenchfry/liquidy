@@ -44,7 +44,10 @@ class AndroidWidgetHost(private val context: Context) {
     val manager: AppWidgetManager = AppWidgetManager.getInstance(context)
     val host = AppWidgetHost(context, HOST_ID)
 
-    fun providers(): List<AppWidgetProviderInfo> = manager.installedProviders.sortedBy { it.loadLabel(context.packageManager).lowercase() }
+    fun providers(): List<AppWidgetProviderInfo> = manager.installedProviders
+        // a hidden app's widgets are not offered
+        .filter { io.github.janhurn9400.liquidy.data.AppLocks.of(context, it.provider.packageName, it.profile) != io.github.janhurn9400.liquidy.data.AppLocks.State.Hidden }
+        .sortedBy { it.loadLabel(context.packageManager).lowercase() }
 
     fun info(id: Int): AppWidgetProviderInfo? = manager.getAppWidgetInfo(id)
 
@@ -88,6 +91,14 @@ class AndroidWidgetHost(private val context: Context) {
     private var pendingSize: Pair<Int, Pair<Int, Int>?>? = null
 
     fun add(activity: Activity, p: AppWidgetProviderInfo, size: Pair<Int, Int>? = null, done: (WidgetSpec?) -> Unit) {
+        val locks = io.github.janhurn9400.liquidy.data.AppLocks
+        // the widget's setup screens show the app's content: unlock first (a declined prompt adds nothing)
+        if (locks.of(activity, p.provider.packageName, p.profile) != io.github.janhurn9400.liquidy.data.AppLocks.State.Open) {
+            locks.unlock(activity, p.loadLabel(activity.packageManager)) { bind(activity, p, size, done) }
+        } else bind(activity, p, size, done)
+    }
+
+    private fun bind(activity: Activity, p: AppWidgetProviderInfo, size: Pair<Int, Int>?, done: (WidgetSpec?) -> Unit) {
         val id = host.allocateAppWidgetId()
         pendingSize = id to size
         pending = Triple(id, p, done)
@@ -363,7 +374,9 @@ private fun LockedWidget(modifier: Modifier) = Box(modifier.background(Color(0xF
     androidx.compose.foundation.Canvas(Modifier.requiredSize(LOCK_GLYPH.dp)) {
         val w = size.width; val ink = Color.White.copy(alpha = 0.55f)
         val line = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.1f)
-        drawArc(ink, 180f, 180f, false, androidx.compose.ui.geometry.Offset(w * 0.28f, w * 0.08f), androidx.compose.ui.geometry.Size(w * 0.44f, w * 0.6f), style = line)
+        drawArc(ink, 180f, 180f, false, androidx.compose.ui.geometry.Offset(w * 0.28f, w * 0.08f), androidx.compose.ui.geometry.Size(w * 0.44f, w * 0.48f), style = line)
+        // both legs reach the body: a gap reads as an open padlock
+        for (x in listOf(0.28f, 0.72f)) drawLine(ink, androidx.compose.ui.geometry.Offset(w * x, w * 0.32f), androidx.compose.ui.geometry.Offset(w * x, w * 0.44f), w * 0.1f)
         drawRoundRect(ink, androidx.compose.ui.geometry.Offset(w * 0.14f, w * 0.42f), androidx.compose.ui.geometry.Size(w * 0.72f, w * 0.52f),
             androidx.compose.ui.geometry.CornerRadius(w * 0.12f))
     }

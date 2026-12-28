@@ -803,7 +803,13 @@ class LockControl(val id: String, val label: String, val path: Path?, val isOn: 
 
 object LockControls {
     private fun p(d: String) = PathParser().parsePathString(d).toPath()
-    private fun open(c: Context, i: Intent) = runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    private fun open(c: Context, i: Intent): Boolean {
+        var opened = true // behind an unlock prompt: the Notification Center steps aside for it too
+        io.github.janhurn9400.liquidy.data.AppLocks.open(c, i) {
+            opened = runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        }
+        return opened
+    }
 
     /** run() returns true when it opened something (→ the Notification Center steps aside). */
     /** The camera over the lock screen: only new photos, nothing from the library (Android's secure camera). */
