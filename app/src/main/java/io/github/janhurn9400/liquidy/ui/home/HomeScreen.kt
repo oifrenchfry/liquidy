@@ -1638,10 +1638,12 @@ fun HomeScreen(
                                 val delta = change.positionChange()
                                 when (mode) {
                                     // Menu open and finger keeps dragging → menu away, edit mode + drag icon (like iOS)
-                                    Mode.Menu -> if (hit is Hit.Icon && (change.position - down.position).getDistance() > slop) {
+                                    // a finger rolls a little as it lifts off: with the plain touch slop that picked the icon up
+                                    // and started edit mode instead of leaving the menu open
+                                    Mode.Menu -> if (hit is Hit.Icon && (change.position - down.position).getDistance() > slop * MENU_DRAG_SLOP) {
                                         model.closeContextMenu(animated = false)
                                         beginIconDrag(hit, change.position)
-                                    } else if (hit is Hit.Library && (change.position - down.position).getDistance() > slop) {
+                                    } else if (hit is Hit.Library && (change.position - down.position).getDistance() > slop * MENU_DRAG_SLOP) {
                                         (hit.hit as? io.github.janhurn9400.liquidy.ui.library.LibraryHit.App)?.let { beginLibraryDrag(it, change.position) }
                                     }
                                     Mode.WidgetTouch -> io.github.janhurn9400.liquidy.ui.widgets.AndroidWidgetTaps.move(arenaToWindow(change.position))
@@ -2324,7 +2326,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.han
                 val e = awaitPointerEvent()
                 val c = e.changes.firstOrNull { it.id == down.id } ?: return
                 if (!c.pressed) return
-                if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop * FOLDER_MENU_DRAG_SLOP) {
+                if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop * MENU_DRAG_SLOP) {
                     model.closeContextMenu(animated = false)
                     dragInFolder(model, open.id, geo, page, hitKey.value, slotTopLeft(hitKey.index), down, icon, dragMove, dragEnd)
                     return
@@ -2618,7 +2620,7 @@ private fun Modifier.controlCenterPull(model: HomeModel, geo: HomeGeometry, w: F
     }
 
 /** Folder: after the context menu opened, the finger must move this many touch slops before it becomes a drag. */
-private const val FOLDER_MENU_DRAG_SLOP = 3f
+private const val MENU_DRAG_SLOP = 3f // × touch slop: from an open menu to dragging the icon [ESTIMATED]
 
 /** Is there a Search button on the Home Screen to tap? */
 private fun searchButtonShown() = !Tweaks.hideSearchPill && io.github.janhurn9400.liquidy.data.HomeOptions.searchOnHome
