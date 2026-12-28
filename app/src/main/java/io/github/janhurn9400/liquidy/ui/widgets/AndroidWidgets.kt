@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.janhurn9400.liquidy.glass.widgetGlass
@@ -262,9 +261,8 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
         var view by remember { mutableStateOf<android.appwidget.AppWidgetHostView?>(null) }
         // Default: the widget's card colour, to fill what its own card leaves of the frame
         var card by remember { mutableStateOf<Int?>(null) }
-        // a card shorter than the frame (Claude's has a fixed height): the glass shrinks to it (cardTrim), in view pixels
-        var trim by remember { mutableStateOf(0f) }
-        val frame = Modifier.matchParentSize().padding(vertical = (trim * scale * fit.first / density).dp)
+        // the frame always fills the slot, like every iOS widget, even where the app's own card is shorter (Claude's)
+        val frame = Modifier.matchParentSize()
             .clip(io.github.janhurn9400.liquidy.glass.glassRect(io.github.janhurn9400.liquidy.design.DesignTokens.widgetCorner.dp))
         val wallpaper = io.github.janhurn9400.liquidy.ui.home.LocalWallpaper.current
         when (look) {
@@ -282,10 +280,7 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
                         val bg = findViewById<android.view.View>(android.R.id.background)
                         plateArea = if (bg == null || bg === this || bg.width == 0) null else android.graphics.Rect(0, 0, bg.width, bg.height)
                             .also { runCatching { offsetDescendantRectToMyCoords(bg, it) } }
-                        val drawn = readCard(this)
-                        card = drawn?.colour
-                        trim = if (drawn == null) 0f else cardTrim(width, height, drawn.bounds,
-                            CARD_GAP_TOLERANCE_DP * resources.displayMetrics.density)
+                        card = readCard(this)
                         fit = if (bg == null || bg === this || width == 0 || bg.width == 0 || drawsOutside(this, bg)) Triple(1f, 0f, 0f) else {
                             val r = android.graphics.Rect(0, 0, bg.width, bg.height)
                             runCatching { offsetDescendantRectToMyCoords(bg, r) }
@@ -313,11 +308,8 @@ fun AndroidWidget(spec: WidgetSpec, modifier: Modifier) {
     }
 }
 
-/** The card a widget draws: its colour and its bounds (left, top, right, bottom) in view pixels. */
-private class Card(val colour: Int, val bounds: IntArray)
-
-/** Draws [v] small and finds its card: the box of the opaque pixels, if its edges agree on one colour. */
-private fun readCard(v: android.view.View): Card? {
+/** Draws [v] small and finds its card colour: what the edges of the box of opaque pixels agree on. */
+private fun readCard(v: android.view.View): Int? {
     if (v.width <= 0 || v.height <= 0) return null
     return runCatching {
         val w = (v.width / CARD_READ_STEP).coerceAtLeast(1)
@@ -338,19 +330,8 @@ private fun readCard(v: android.view.View): Card? {
             val y = t + ((b - t) * CARD_SAMPLES[i].second).toInt()
             px[y * w + x]
         }
-        val sx = v.width / w.toFloat(); val sy = v.height / h.toFloat()
-        cardColour(samples)?.let { Card(it, intArrayOf((l * sx).toInt(), (t * sy).toInt(), ((r + 1) * sx).toInt(), ((b + 1) * sy).toInt())) }
+        cardColour(samples)
     }.getOrNull()
-}
-
-/**
- * How much (view px) to take off the top and bottom of the glass of a [w] × [h] widget whose card ([bounds]) spans the
- * width but leaves a much wider gap above and below than at the sides, so that the gap is even all round. Else 0.
- */
-internal fun cardTrim(w: Int, h: Int, bounds: IntArray, tolerance: Float): Float {
-    val (l, t, r, b) = bounds
-    val extra = (t + (h - b)) / 2f - (l + (w - r)) / 2f
-    return if (r - l >= w * CARD_FULL_WIDTH && extra > tolerance) extra else 0f
 }
 
 /** The opaque colour most of [samples] (ARGB) agree on, at least three of them; null otherwise. */
@@ -363,8 +344,6 @@ internal fun cardColour(samples: IntArray): Int? {
 }
 
 private const val CARD_READ_STEP = 4
-private const val CARD_FULL_WIDTH = 0.9f
-private const val CARD_GAP_TOLERANCE_DP = 6f
 private const val CARD_TOLERANCE = 24
 private val CARD_SAMPLES = listOf(0.5f to 0.02f, 0.5f to 0.98f, 0.02f to 0.5f, 0.98f to 0.5f, 0.25f to 0.98f, 0.75f to 0.98f)
 
