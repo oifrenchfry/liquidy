@@ -249,6 +249,7 @@ object StatusOverlay {
     fun homeVisible(on: Boolean) {
         home = on
         val s = host ?: run { homeOwnsSymbols = true; return }
+        if (phone) checkStatusBar()
         if (on && shown && floatingAlpha > 0f && !previewing && !phone) {
             // back home: grow into the home pose first, then the launcher takes over (onArrivedHome)
             returning = true; poseMode = PoseMode.Return; poseTick++
@@ -459,6 +460,7 @@ object StatusOverlay {
         t.setOnTouchListener { _, ev ->
             if (ev.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { checkStatusBar(); return@setOnTouchListener false }
             note("control", ev)
+            if (toLauncher(ev, slop)) return@setOnTouchListener true
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downX = ev.rawX; downY = ev.rawY; pulling = false
@@ -556,12 +558,18 @@ object StatusOverlay {
         BAR_CHECK_MS.forEach { main.postDelayed(barCheck, it) }
     }
 
+    private fun barHidden(): Boolean {
+        val wm = host?.getSystemService(WindowManager::class.java) ?: return false
+        return barsSeen && !wm.currentWindowMetrics.windowInsets.isVisible(android.view.WindowInsets.Type.statusBars())
+    }
+
     private fun syncZones() {
         val wm = host?.getSystemService(WindowManager::class.java) ?: return
         if (followed.isEmpty()) return
         val visible = wm.currentWindowMetrics.windowInsets.isVisible(android.view.WindowInsets.Type.statusBars())
         if (visible) barsSeen = true
-        val hidden = barsSeen && !visible
+        // on the home screen it is Liquidy that hides the bar: the zones stay and hand the touch on ([toLauncher])
+        val hidden = barsSeen && !visible && !(phone && home)
         val off = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         followed.forEach { v ->
             val lp = v.layoutParams as? WindowManager.LayoutParams ?: return@forEach
@@ -809,6 +817,29 @@ object StatusOverlay {
     /** The home screen puts a tap at these screen px into its own window. */
     var homeTap: ((Float, Float) -> Unit)? = null
 
+    /** Plays a touch a pull zone caught into the home screen's window; [lift] sends it as the finger lifting. */
+    var homeTouch: ((android.view.MotionEvent, Boolean) -> Unit)? = null
+    private var forwarding = false
+    private var forwardedFrom = 0f
+
+    /**
+     * Phone style, home screen without Android's status bar: the zones stay up, or a second pull (Android shows its bar
+     * for a few seconds after the first) lands on that bar and brings the shade down. The whole gesture is handed to the
+     * launcher, so its own pulls, taps and edit mode behave as without a zone. True when [ev] went there.
+     */
+    private fun toLauncher(ev: android.view.MotionEvent, slop: Int): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            forwarding = phone && home && homeTouch != null && (OwnStatusBar.enabled || barHidden())
+            forwardedFrom = ev.rawY
+        }
+        if (!forwarding) return false
+        // taken over all the same: a clear pull counts as released, not as cancelled
+        val taken = ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL && ev.rawY - forwardedFrom > slop
+        homeTouch?.invoke(ev, taken)
+        if (taken) host?.let { dropShade(it, force = true) }
+        return true
+    }
+
     // In phone style the zones also lie over the home screen's status strip, where its Edit and Done buttons reach up:
     // a tap that was no pull is meant for them.
     private fun passTap(ev: android.view.MotionEvent, downX: Float, downY: Float, slop: Int) {
@@ -829,6 +860,7 @@ object StatusOverlay {
         var tracker: android.view.VelocityTracker? = null
         t.setOnTouchListener { _, ev ->
             note("notification", ev)
+            if (toLauncher(ev, slop)) return@setOnTouchListener true
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downX = ev.rawX; downY = ev.rawY; pulling = false

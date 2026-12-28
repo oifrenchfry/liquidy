@@ -340,6 +340,9 @@ Please check on the iPhone Duo: the module contents (the simulator renders only 
   the focus change waits for the next frame. Now a 1 px guard window is ADDED on touch-down (`StatusOverlay.holdFocus`);
   adding moves the focus within the call. The request travels in the added parameters
   (`SYSTEM_UI_FLAG_IMMERSIVE_STICKY`, mapped by ViewRootImpl), also for our panels and the search page.
+- Home screen with the status bar hidden (2026-12-28): with a finger the shade still came down there while the zones
+  stood aside for the hidden bar (likely a second pull landing on the bar Android shows after the first). The zones now
+  stay and hand the whole touch to the launcher's window (`StatusOverlay.toLauncher`).
 - Not covered: Lock Screen and phone landscape (no pull zones there), and root-free Android may still win if the
   system is stalled; the fallback that dismisses the shade stays. Not yet tried on a phone.
 
