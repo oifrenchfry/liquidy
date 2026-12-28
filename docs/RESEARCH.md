@@ -1129,3 +1129,10 @@ video). The island's expanded player is unchanged.
 
 App switcher, back to Home (M-SWITCHER.close, 2026-12-28): in the same filmed walkthrough the cards leave to the left
 and Home comes clear in about 0.3 s [MEASURED ±0.1 s]. The frames are motion-blurred, so the curve is ours.
+
+### StandBy, first widget page (T-STANDBY.first, 2026-12-28)
+
+Source: the picture in Apple's iPhone User Guide for iOS 27, "Use StandBy" (support.apple.com/guide/iphone/use-standby-iph878d77632).
+[SOURCED] a numbered dial with minute ticks beside the month, on black, without plates. [MEASURED ±3 pt] dial 300 pt,
+day columns 45 pt, rows 48 pt, today's disc 38 pt. The other pages and pairs stay estimates.
+Not built: the same guide shows the unfolded foldable with the date, month and a large square dial.

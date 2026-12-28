@@ -1060,6 +1060,13 @@ object StandByLayout {
     const val widgetShare = 0.42f       // one widget ÷ longer screen side
     const val widgetMax = 0.78f         // … but never more than this of the shorter side
     const val widgetGap = 24f           // pt
+    // first widget page (T-STANDBY.first) [MEASURED] on the picture in Apple's iPhone User Guide, iOS 27, ±3 pt
+    const val firstPlace = 313f         // the widget place these sizes are for
+    const val firstDial = 300f
+    const val monthColumn = 45f
+    const val monthRow = 48f
+    const val monthDisc = 38f
+    val monthRed = Color(0xFFFF453A)
     const val dot = 6f
     const val dotGap = 8f
     const val dotBottom = 14f

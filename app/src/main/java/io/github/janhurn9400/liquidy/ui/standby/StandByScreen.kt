@@ -1,5 +1,13 @@
 package io.github.janhurn9400.liquidy.ui.standby
 
+import java.time.temporal.WeekFields
+import java.time.YearMonth
+import java.time.LocalDate
+import java.time.DayOfWeek
+import io.github.janhurn9400.liquidy.ui.widgets.monthWeeks
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
 import android.Manifest
 import android.app.AlarmManager
 import android.app.KeyguardManager
@@ -75,8 +83,8 @@ import kotlinx.coroutines.withContext
 
 private enum class Page { Widgets, Photos, Clock }
 
+/** The pairs after the first, which is the clock and month of [ClockAndMonth]. */
 private val widgetPairs = listOf(
-    IosWidgetTypes.CLOCK to IosWidgetTypes.CALENDAR,
     IosWidgetTypes.WEATHER to IosWidgetTypes.REMINDERS,
     IosWidgetTypes.BATTERY to IosWidgetTypes.SCREEN_TIME,
 )
@@ -119,14 +127,14 @@ fun StandByScreen(onExit: () -> Unit, hourOverride: Int? = null, photosOverride:
         .graphicsLayer { renderEffect = if (night) red else null }.testTag("standby")) {
         HorizontalPager(pager, Modifier.fillMaxSize()) { p ->
             val page = pages[p]
-            val count = when (page) { Page.Widgets -> widgetPairs.size; Page.Photos -> photosOverride?.size ?: photos.size; Page.Clock -> FACES }
+            val count = when (page) { Page.Widgets -> widgetPairs.size + 1; Page.Photos -> photosOverride?.size ?: photos.size; Page.Clock -> FACES }
             val key = "face_${page.name}"
             val faces = rememberPagerState(prefs.getInt(key, 0).coerceIn(0, count - 1)) { count }
             LaunchedEffect(faces.settledPage) { prefs.edit().putInt(key, faces.settledPage).apply() }
             VerticalPager(faces, Modifier.fillMaxSize()) { f ->
                 when (page) {
                     Page.Clock -> ClockFace(f, now)
-                    Page.Widgets -> Widgets(widgetPairs[f], hidden)
+                    Page.Widgets -> if (f == 0) ClockAndMonth(now) else Widgets(widgetPairs[f - 1], hidden)
                     Page.Photos -> PhotoFace(photosOverride?.get(f) ?: photo(context, photos[f]), now)
                 }
             }
@@ -198,6 +206,82 @@ private fun Dial(now: LocalDateTime, modifier: Modifier) {
         drawLine(Color.White, center, at((now.minute + now.second / 60f) / 60f, r * 0.78f), r * 0.035f, StrokeCap.Round)
         drawLine(Color(0xFFFF9F0A), at(now.second / 60f + 0.5f, r * 0.12f), at(now.second / 60f, r * 0.84f), r * 0.012f, StrokeCap.Round)
         drawCircle(Color(0xFFFF9F0A), r * 0.035f, center)
+    }
+}
+
+/**
+ * The first widget page as Apple's iPhone User Guide shows it (iOS 27, "Use StandBy"; T-STANDBY.first): a numbered dial
+ * on the left, the month on the right, both without plates. Sizes are for a 313 pt widget place and scale with it.
+ */
+@Composable
+private fun ClockAndMonth(now: LocalDateTime) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val wide = maxWidth > maxHeight
+        val side = minOf(maxOf(maxWidth, maxHeight) * StandByLayout.widgetShare, minOf(maxWidth, maxHeight) * StandByLayout.widgetMax)
+        val k = side.value / StandByLayout.firstPlace
+        val dial: @Composable () -> Unit = {
+            Box(Modifier.size(side), contentAlignment = Alignment.Center) { NumberedDial(now, Modifier.size((StandByLayout.firstDial * k).dp)) }
+        }
+        val month: @Composable () -> Unit = { Box(Modifier.size(side), contentAlignment = Alignment.Center) { Month(now.toLocalDate(), k) } }
+        if (wide) Row(horizontalArrangement = Arrangement.spacedBy(StandByLayout.widgetGap.dp)) { dial(); month() }
+        else Column(verticalArrangement = Arrangement.spacedBy(StandByLayout.widgetGap.dp)) { dial(); month() }
+    }
+}
+
+@Composable
+private fun NumberedDial(now: LocalDateTime, modifier: Modifier) {
+    val measurer = rememberTextMeasurer()
+    val family = Inter
+    Canvas(modifier) {
+        val r = size.minDimension / 2
+        fun at(turn: Float, length: Float) = (turn * 2 * Math.PI).let { Offset(center.x + (sin(it) * length).toFloat(), center.y - (cos(it) * length).toFloat()) }
+        for (i in 0 until 60) drawLine(Color.White.copy(alpha = if (i % 5 == 0) 1f else 0.4f), at(i / 60f, r * 0.93f), at(i / 60f, r * 0.99f), r * 0.02f, StrokeCap.Round)
+        val style = TextStyle(color = Color.White, fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (r * 0.23f).toSp())
+        for (h in 1..12) {
+            val t = measurer.measure(h.toString(), style)
+            val p = at(h / 12f, r * 0.76f)
+            drawText(t, topLeft = Offset(p.x - t.size.width / 2f, p.y - t.size.height / 2f))
+        }
+        // hands: a thin stem at the hub, then the broad blade
+        fun hand(turn: Float, length: Float) {
+            drawLine(Color.White, center, at(turn, r * 0.16f), r * 0.03f, StrokeCap.Round)
+            drawLine(Color.White, at(turn, r * 0.16f), at(turn, r * length), r * 0.072f, StrokeCap.Round)
+        }
+        hand((now.hour % 12 + now.minute / 60f) / 12f, 0.57f)
+        hand((now.minute + now.second / 60f) / 60f, 0.94f)
+        val orange = Color(0xFFFF9F0A)
+        drawLine(orange, at(now.second / 60f + 0.5f, r * 0.16f), at(now.second / 60f, r), r * 0.017f, StrokeCap.Round)
+        drawCircle(Color.White, r * 0.06f, center)
+        drawCircle(orange, r * 0.038f, center)
+        drawCircle(Color.Black, r * 0.018f, center)
+    }
+}
+
+/** Month name in red, weekday letters, days; today in a red disc, weekends grey. */
+@Composable
+private fun Month(today: LocalDate, k: Float) {
+    val locale = LocalConfiguration.current.locales[0]
+    val cell = StandByLayout.monthColumn * k
+    val row = StandByLayout.monthRow * k
+    // sizes follow the place, not Android's font size
+    val scale = k / LocalDensity.current.fontScale
+    fun style(color: Color, sp: Float, w: FontWeight = FontWeight.SemiBold) =
+        TextStyle(color = color, fontFamily = Inter, fontWeight = w, fontSize = (sp * scale).sp)
+    @Composable fun cellBox(content: @Composable () -> Unit) = Box(Modifier.size(cell.dp, row.dp), contentAlignment = Alignment.Center) { content() }
+    fun weekend(d: DayOfWeek) = d == DayOfWeek.SATURDAY || d == DayOfWeek.SUNDAY
+    val grey = Color.White.copy(alpha = 0.55f)
+    Column {
+        BasicText(today.month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, locale).uppercase(locale),
+            Modifier.padding(start = (cell * 0.22f).dp), style = style(StandByLayout.monthRed, 21f, FontWeight.Bold), maxLines = 1)
+        val first = WeekFields.of(locale).firstDayOfWeek
+        Row { for (i in 0L until 7) first.plus(i).let { d -> cellBox {
+            BasicText(d.getDisplayName(java.time.format.TextStyle.NARROW_STANDALONE, locale), style = style(if (weekend(d)) grey else Color.White, 20f)) } } }
+        monthWeeks(YearMonth.from(today), locale).forEach { week ->
+            Row { week.forEach { day -> cellBox {
+                if (day == today) Box(Modifier.size((StandByLayout.monthDisc * k).dp).background(StandByLayout.monthRed, CircleShape))
+                if (day != null) BasicText("${day.dayOfMonth}", style = style(if (day != today && weekend(day.dayOfWeek)) grey else Color.White, 21f))
+            } } }
+        }
     }
 }
 
