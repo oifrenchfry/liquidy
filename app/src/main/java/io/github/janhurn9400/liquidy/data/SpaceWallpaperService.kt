@@ -7,10 +7,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.HardwareRenderer
 import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.RenderNode
 import android.hardware.HardwareBuffer
 import android.media.Image
 import android.media.ImageReader
@@ -22,6 +20,7 @@ import android.view.SurfaceHolder
 import io.github.janhurn9400.liquidy.glass.MovingWallpaper
 import io.github.janhurn9400.liquidy.glass.SpaceCamera
 import io.github.janhurn9400.liquidy.glass.SpaceScene
+import java.time.Duration
 
 /**
  * Draws one [SpaceScene]; Android wants one service class per wallpaper, listed below. Like the video wallpaper it moves only while it can be seen: not behind apps, with the display
@@ -55,20 +54,22 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
                 val fullW = width
                 val fullH = height
                 if (paint.shader == null || fullW == 0) return@post done(null)
-                done(runCatching {
+                runCatching {
                     val c = copy?.takeIf { it.width == w && it.height == h }
-                        ?: run { copy?.close(); GpuCopy(w, h).also { copy = it } }
-                    c.draw(paint, fullW, fullH).also {
+                        ?: run { copy?.close(); GpuCopy(w, h, handler).also { copy = it } }
+                    c.draw(paint, fullW, fullH) { bitmap ->
                         // a frame that doesn't arrive now and then is just skipped (the glass keeps the one before)
-                        if (it != null) copyMisses = 0 else if (++copyMisses >= MAX_MISSES) {
-                            android.util.Log.w("SpaceWallpaper", "no copy for the glass: nothing drawn $MAX_MISSES times")
+                        if (bitmap != null) copyMisses = 0 else if (++copyMisses >= MAX_MISSES) {
+                            android.util.Log.w("SpaceWallpaper", "no copy for the glass: nothing arrived $MAX_MISSES times")
                             copyFailed = true
                         }
+                        done(bitmap)
                     }
                 }.onFailure {
                     android.util.Log.w("SpaceWallpaper", "no copy for the glass", it)
                     copyFailed = true // from then on the frame is read off the surface instead
-                }.getOrNull())
+                    done(null)
+                }
             }
         }
         private val receiver = object : BroadcastReceiver() {
@@ -163,30 +164,52 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         }
     }
 
-    /** Renders into buffers that the glass draws directly: nothing comes back to the processor. One thread only. */
-    private class GpuCopy(val width: Int, val height: Int) {
+    /**
+     * Renders into buffers that the glass draws directly: nothing comes back to the processor. Drawn like the wallpaper
+     * itself, into the surface of an [ImageReader] (a HardwareRenderer of our own gave no frame on the Pixel).
+     * Used on [handler]'s thread only.
+     */
+    private class GpuCopy(val width: Int, val height: Int, private val handler: Handler) {
         private val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, COPIES + 1,
             HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
-        private val node = RenderNode("sky-copy").apply { setPosition(0, 0, width, height) }
-        private val renderer = HardwareRenderer().apply { setSurface(reader.surface); setContentRoot(node) }
         private val held = ArrayDeque<Image>() // still drawn from: not to be rendered into again
+        private var waiting: ((Bitmap?) -> Unit)? = null
+        private val late = Runnable { deliver(null) }
 
-        /** null = no frame came out this time (seen on a Pixel right after the start). */
-        fun draw(paint: Paint, fullWidth: Int, fullHeight: Int): Bitmap? {
+        init {
+            reader.setOnImageAvailableListener({ deliver(runCatching { take() }.getOrNull()) }, handler)
+        }
+
+        /** [done] gets the picture once it is drawn, or null if none arrives. One at a time. */
+        fun draw(paint: Paint, fullWidth: Int, fullHeight: Int, done: (Bitmap?) -> Unit) {
             while (held.size >= COPIES) held.removeFirst().close()
-            val canvas = node.beginRecording()
-            // the same picture with fewer pixels: the shader keeps working in the screen's coordinates
-            canvas.scale(width.toFloat() / fullWidth, height.toFloat() / fullHeight)
-            canvas.drawRect(0f, 0f, fullWidth.toFloat(), fullHeight.toFloat(), paint)
-            node.endRecording()
-            renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+            val canvas = reader.surface.lockHardwareCanvas()
+            waiting = done
+            try {
+                // the same picture with fewer pixels: the shader keeps working in the screen's coordinates
+                canvas.scale(width.toFloat() / fullWidth, height.toFloat() / fullHeight)
+                canvas.drawRect(0f, 0f, fullWidth.toFloat(), fullHeight.toFloat(), paint)
+            } finally { reader.surface.unlockCanvasAndPost(canvas) }
+            handler.postDelayed(late, LATE_MS)
+        }
+
+        private fun take(): Bitmap? {
             val image = reader.acquireLatestImage() ?: return null
             held.addLast(image)
-            return image.hardwareBuffer!!.use { Bitmap.wrapHardwareBuffer(it, null)!! }
+            image.fence.use { it.await(Duration.ofMillis(LATE_MS)) } // the graphics chip may still be at it
+            return image.hardwareBuffer!!.use { Bitmap.wrapHardwareBuffer(it, null) }
+        }
+
+        private fun deliver(bitmap: Bitmap?) {
+            val done = waiting ?: return
+            waiting = null
+            handler.removeCallbacks(late)
+            done(bitmap)
         }
 
         fun close() {
-            renderer.destroy()
+            deliver(null)
+            reader.setOnImageAvailableListener(null, null)
             held.forEach { it.close() }
             held.clear()
             reader.close()
@@ -197,6 +220,7 @@ abstract class SpaceWallpaperService(private val sky: SpaceScene.Sky, private va
         /** Frames the glass may still be drawing: the one it shows and the ones before. */
         private const val COPIES = 4
         private const val MAX_MISSES = 20
+        private const val LATE_MS = 200L // after that a copy counts as missed
 
         /** Which of ours a service class name is, or null. */
         fun skyOf(serviceName: String?): SpaceScene.Sky? = when (serviceName) {
