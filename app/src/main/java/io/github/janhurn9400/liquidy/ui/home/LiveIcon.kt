@@ -111,12 +111,15 @@ val LocalHandMayFloat = androidx.compose.runtime.staticCompositionLocalOf<(() ->
  * on the Pixel). The surface lies on top of the whole window, so it is emptied the moment anything opens or moves
  * ([LocalHandMayFloat]) and the hand is drawn in the window again.
  */
-private val handOnSurface: Boolean by lazy {
+private val surfaceMode: String by lazy {
     runCatching {
         Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
-            .invoke(null, "debug.liquidy.surfaceclock") == "1"
-    }.getOrDefault(false)
+            .invoke(null, "debug.liquidy.surfaceclock") as String
+    }.getOrDefault("")
 }
+private val handOnSurface: Boolean get() = surfaceMode == "1" || surfaceMode == "2"
+/** 2: the surface is drawn by the processor, without the graphics chip's set-up for every step. To be compared with 1. */
+private val drawnInSoftware: Boolean get() = surfaceMode == "2"
 
 @Composable
 private fun SurfaceHand(colors: LiveIcons.Colors, modifier: Modifier, floating: () -> Boolean, onScreen: (Boolean) -> Unit) {
@@ -132,7 +135,7 @@ private fun SurfaceHand(colors: LiveIcons.Colors, modifier: Modifier, floating: 
             fun post(hand: Boolean) {
                 val holder = view.holder
                 if (holder.surface.isValid) runCatching {
-                    val canvas = holder.lockHardwareCanvas()
+                    val canvas = if (drawnInSoftware) holder.lockCanvas() else holder.lockHardwareCanvas()
                     try {
                         canvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
                         val t = LocalTime.now()
