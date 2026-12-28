@@ -37,7 +37,6 @@ import io.github.janhurn9400.liquidy.data.StocksRepository
 import io.github.janhurn9400.liquidy.data.StocksRepository.Quote
 import io.github.janhurn9400.liquidy.design.StocksWidgetLayout as L
 import io.github.janhurn9400.liquidy.ui.Inter
-import kotlinx.coroutines.delay
 import java.text.NumberFormat
 
 private fun number(v: Double) = NumberFormat.getNumberInstance().apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }.format(v)
@@ -53,7 +52,8 @@ private fun style(size: Float, colour: Color = Color.White, weight: FontWeight =
 internal fun StocksWidget(cols: Int, rows: Int, modifier: Modifier, config: String?) {
     val context = LocalContext.current
     val symbols = StocksRepository.symbols(config).take(if (cols < 4) 1 else if (rows >= 6) L.listXl else if (rows >= 4) L.listLarge else L.listWide)
-    LaunchedWhileStarted(symbols) { while (true) { StocksRepository.refresh(context, symbols); delay(L.checkMs) } }
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
+    LaunchedWhileStarted(symbols) { while (true) { StocksRepository.refresh(context, symbols); pause(L.checkMs) } }
     val quotes = symbols.mapNotNull { StocksRepository.quotes[it] }
     StocksContent(quotes, cols, rows, modifier)
 }

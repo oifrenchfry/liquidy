@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.sp
 import io.github.janhurn9400.liquidy.R
 import io.github.janhurn9400.liquidy.data.WeatherRepository
 import io.github.janhurn9400.liquidy.ui.Inter
-import kotlinx.coroutines.delay
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JTextStyle
 import java.util.Locale
@@ -59,15 +58,16 @@ internal fun WeatherWidget(cols: Int, rows: Int, modifier: Modifier, place: Weat
     val places by WeatherRepository.places.collectAsState()
     // fixed location (widget setting) or the current location
     val state = if (place != null) places[place.key] ?: WeatherRepository.State.Loading else here
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
     LaunchedWhileStarted(place) {
         while (true) {
             if (place != null) {
                 WeatherRepository.refreshPlace(place)
-                delay(if (WeatherRepository.places.value[place.key] is WeatherRepository.State.Ready) 10 * 60_000L else 10_000L)
+                pause(if (WeatherRepository.places.value[place.key] is WeatherRepository.State.Ready) 10 * 60_000L else 10_000L)
             } else {
                 // without a location retry every 5 s (the permission may just have been granted), otherwise check every 10 min
                 WeatherRepository.refresh(context)
-                delay(if (WeatherRepository.state.value is WeatherRepository.State.Ready) 10 * 60_000L else 5_000L)
+                pause(if (WeatherRepository.state.value is WeatherRepository.State.Ready) 10 * 60_000L else 5_000L)
             }
         }
     }

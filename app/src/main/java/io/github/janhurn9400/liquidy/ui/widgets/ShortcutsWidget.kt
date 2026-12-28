@@ -44,7 +44,6 @@ import io.github.janhurn9400.liquidy.data.AppLocks
 import io.github.janhurn9400.liquidy.design.ShortcutsWidgetLayout as L
 import io.github.janhurn9400.liquidy.ui.Inter
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 internal class ShortcutTile(val label: String, val icon: ImageBitmap?, val open: () -> Unit)
@@ -198,8 +197,9 @@ internal fun ShortcutsWidget(cols: Int, rows: Int, modifier: Modifier) {
     val columns = if (cols >= 4) 2 else 1
     val lines = if (rows >= 6) 8 else if (rows >= 4) 4 else if (cols >= 4) 2 else 1
     var tiles by remember(columns, lines) { mutableStateOf<List<ShortcutTile>?>(emptyList()) }
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
     LaunchedWhileStarted(columns, lines) {
-        while (true) { tiles = withContext(Dispatchers.IO) { loadTiles(context, columns * lines) }; delay(L.refreshMs) }
+        while (true) { tiles = withContext(Dispatchers.IO) { loadTiles(context, columns * lines) }; pause(L.refreshMs) }
     }
     ShortcutGrid(tiles, columns, lines, modifier)
 }

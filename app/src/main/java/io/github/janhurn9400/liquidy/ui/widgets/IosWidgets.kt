@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import io.github.janhurn9400.liquidy.ui.Inter
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
@@ -218,7 +217,8 @@ private fun IosWidgetBody(type: String, cols: Int, rows: Int, modifier: Modifier
 private fun ClockWidget(modifier: Modifier, city: io.github.janhurn9400.liquidy.data.WorldClock.City? = null, bare: Boolean = false, small: Boolean = false) {
     val zone = city?.zoneId ?: java.time.ZoneId.systemDefault()
     var now by remember(zone) { mutableStateOf(LocalTime.now(zone)) }
-    LaunchedWhileStarted(zone) { while (true) { now = LocalTime.now(zone); delay(1000L - System.currentTimeMillis() % 1000) } }
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
+    LaunchedWhileStarted(zone) { while (true) { now = LocalTime.now(zone); pause(1000L - System.currentTimeMillis() % 1000) } }
     val night = city != null && (now.hour < CLOCK_DAY_FROM || now.hour >= CLOCK_NIGHT_FROM)
     val tinted = LocalWidgetTinted.current
     val dark = night || tinted
@@ -315,7 +315,8 @@ private fun WorldClocks(modifier: Modifier, chosen: io.github.janhurn9400.liquid
     val here = java.time.ZoneId.systemDefault()
     val cities = worldCities(chosen)
     var now by remember { mutableStateOf(java.time.Instant.now()) }
-    LaunchedWhileStarted { while (true) { now = java.time.Instant.now(); delay(60_000L - System.currentTimeMillis() % 60_000L) } }
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
+    LaunchedWhileStarted { while (true) { now = java.time.Instant.now(); pause(60_000L - System.currentTimeMillis() % 60_000L) } }
     val faded = Color(0xFF8E8E93)
     Row(modifier.background(widgetBackground(DARK_CARD)).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -397,7 +398,8 @@ private object ContentUrisCompat {
 private fun BatteryWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
     var level by remember { mutableStateOf(batteryLevel(context)) }
-    LaunchedWhileStarted { while (true) { level = batteryLevel(context); delay(60_000) } }
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
+    LaunchedWhileStarted { while (true) { level = batteryLevel(context); pause(60_000) } }
     // medium: four places in a row, the unused ones as empty rings; large: a line per device (published pictures of
     // older releases). Android gives a launcher no other device's charge, so only the phone's is filled
     if (rows >= 4) { BatteryList(level, modifier); return }
@@ -494,8 +496,9 @@ private fun BatteryList(level: Int, modifier: Modifier) {
 private fun ScreenTimeWidget(cols: Int, rows: Int, modifier: Modifier) {
     val context = LocalContext.current
     var day by remember { mutableStateOf<io.github.janhurn9400.liquidy.data.ScreenTime.Day?>(null) }
+    val pause = io.github.janhurn9400.liquidy.data.rememberPageDelay()
     LaunchedWhileStarted {
-        while (true) { day = withContext(Dispatchers.Default) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context) }; delay(60_000) }
+        while (true) { day = withContext(Dispatchers.Default) { io.github.janhurn9400.liquidy.data.ScreenTime.today(context) }; pause(60_000) }
     }
     ScreenTimeContent(day, cols, modifier, rows)
 }
