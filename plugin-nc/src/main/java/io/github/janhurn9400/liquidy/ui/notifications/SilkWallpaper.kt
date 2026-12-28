@@ -230,19 +230,25 @@ object SilkWallpaper {
         return out
     }
 
+    // Cards and tint samples have their own room: otherwise a row of them pushes the screen-sized work out, and it is redone.
+    private const val SMALL_WIDTH = 400
     private val maps = object : android.util.LruCache<String, IntArray>(3) {}
     private val cache = object : android.util.LruCache<String, Bitmap>(3) {}
+    private val smallMaps = object : android.util.LruCache<String, IntArray>(2) {}
+    private val small = object : android.util.LruCache<String, Bitmap>(8) {}
 
     /** The whole wallpaper, or ([front]) only the folds the clock stands behind, on transparent. */
     @Synchronized
     fun bitmap(look: Look, w: Int, h: Int, front: Boolean = false, at: Float = screenFrontAt()): Bitmap {
         val key = "$look $w $h $front $at"
-        cache.get(key)?.let { return it }
+        val pictures = if (w < SMALL_WIDTH) small else cache
+        pictures.get(key)?.let { return it }
         // large screens are filled from a smaller map: a third of the work, the soft folds lose nothing
         val mw = minOf(w, MAP_WIDTH)
         val mh = (h.toLong() * mw / w).toInt().coerceAtLeast(1)
         val id = "$mw $mh $at"
-        val map = maps.get(id) ?: map(mw, mh, at).also { maps.put(id, it) }
+        val keep = if (w < SMALL_WIDTH) smallMaps else maps
+        val map = keep.get(id) ?: map(mw, mh, at).also { keep.put(id, it) }
         val table = table(look)
         val pixels = IntArray(mw * mh)
         java.util.stream.IntStream.range(0, mh).parallel().forEach { y -> for (x in 0 until mw) {
@@ -252,7 +258,7 @@ object SilkWallpaper {
         } }
         var out = Bitmap.createBitmap(pixels, mw, mh, Bitmap.Config.ARGB_8888)
         if (mw != w || mh != h) out = Bitmap.createScaledBitmap(out, w, h, true)
-        cache.put(key, out)
+        pictures.put(key, out)
         return out
     }
 }

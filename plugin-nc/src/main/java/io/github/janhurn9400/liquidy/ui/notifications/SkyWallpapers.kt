@@ -155,7 +155,8 @@ internal object SkyWallpapers {
         val shade = if (!day) 0x2A3042 else if (sky == Sky.Thunder) 0x2E3340 else 0x8695A8
         val strength = if (fog) 0.75f else if (!day) 0.7f else 0.92f
         val pixels = IntArray(w * h)
-        for (y in 0 until h) {
+        // rows don't depend on each other: all cores, this is made while the first frame waits
+        java.util.stream.IntStream.range(0, h).parallel().forEach { y ->
             val v = y / h.toFloat()
             for (x in 0 until w) {
                 val u = x / h.toFloat()
