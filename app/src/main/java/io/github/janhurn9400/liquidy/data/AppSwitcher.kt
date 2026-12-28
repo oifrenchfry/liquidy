@@ -238,7 +238,11 @@ object AppSwitcher {
         if (!real) {
             addFromUsage(c)
             val list = seen.values.reversed().filter { AppLocks.of(c, it.task.component.packageName, it.task.user) != AppLocks.State.Hidden }
-            list.forEach { s -> s.picture?.let { pictures[s.task.id] = it.asImageBitmap() } }
+            list.forEach { s ->
+                // an app locked since its picture was taken shows none
+                if (AppLocks.of(c, s.task.component.packageName, s.task.user) != AppLocks.State.Open) s.picture = null
+                s.picture?.let { pictures[s.task.id] = it.asImageBitmap() }
+            }
             tasks = list.map { it.task }
             return
         }
