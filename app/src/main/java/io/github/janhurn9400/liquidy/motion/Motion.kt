@@ -508,6 +508,11 @@ object Motion {
     val ncNewZoom = iosSpring("M-NC-NEWZOOM", "Featured card zooms into the editor", response = 0.35f, dampingFraction = 1f)
     // swiping between a wallpaper's styles: the new one follows the finger in from the side, then settles [ESTIMATED]
     val ncVariant = iosSpring("M-NC-VARIANT", "Wallpaper style swipe settles", response = 0.3f, dampingFraction = 1f)
+    // the Weather wallpaper in motion [ESTIMATED]
+    val ncRainFall = tunable("M-NC-WEATHER.rain", "Rain: screen heights per second", "Notification Center", 1.1f, 0.3f, 2.5f)
+    val ncSnowFall = tunable("M-NC-WEATHER.snow", "Snow: screen heights per second", "Notification Center", 0.07f, 0.02f, 0.3f)
+    val ncCloudDrift = tunable("M-NC-WEATHER.drift", "Cloud: widths per second", "Notification Center", 0.008f, 0f, 0.05f)
+    val ncLightning = tunable("M-NC-WEATHER.lightning", "Lightning: every", "Notification Center", 7f, 3f, 20f, "s")
     // the edit view's "Pinch Photo to Crop" hint (video of iOS 27) [ESTIMATED]
     val ncCropHintDelay = tunable("M-NC-CROPHINT.delay", "Crop hint after", "Notification Center", 1200f, 0f, 3000f, "ms")
     val ncCropHint = tunable("M-NC-CROPHINT", "Crop hint stays", "Notification Center", 2500f, 500f, 6000f, "ms")

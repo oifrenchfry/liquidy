@@ -82,7 +82,7 @@ object LockWallpapers {
     private val skies = listOf("Moon", "Solar System", "Earth")
 
     /** Code and daylight where you are; without a location a clear sky by the clock. */
-    private fun weatherNow(): Pair<Int, Boolean> {
+    internal fun weatherNow(): Pair<Int, Boolean> {
         val w = (io.github.janhurn9400.liquidy.data.WeatherRepository.state.value as? io.github.janhurn9400.liquidy.data.WeatherRepository.State.Ready)?.w
         return if (w != null) w.code to w.day else 0 to (java.time.LocalTime.now().hour in 7..18)
     }
@@ -128,7 +128,7 @@ object LockWallpapers {
     }
 
     /** Draws [id] / [variant] over the whole draw area (not photos and not "home"). */
-    fun DrawScope.drawPreset(id: String, variant: Int) {
+    fun DrawScope.drawPreset(id: String, variant: Int, moving: Boolean = false) {
         if (id.startsWith(EMOJI)) { drawEmoji(id.removePrefix(EMOJI).split(SEPARATOR).filter { it.isNotEmpty() }, variant); return }
         when (id) {
             "stripes" -> {
@@ -139,7 +139,7 @@ object LockWallpapers {
                 drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f)))
             }
             "gradient" -> drawRect(Brush.verticalGradient(gradients[variant.coerceIn(0, gradients.lastIndex)].second))
-            WEATHER -> weatherNow().let { (code, day) -> with(SkyWallpapers) { weather(code, day) } }
+            WEATHER -> weatherNow().let { (code, day) -> with(SkyWallpapers) { weather(code, day, moving) } }
             DuneWallpaper.ID -> with(DuneWallpaper) { drawDunes(variant) }
             ASTRONOMY -> with(SkyWallpapers) { astronomy(variant, System.currentTimeMillis()) }
             "colour" -> drawRect(colours[variant.coerceIn(0, colours.lastIndex)].second)
@@ -209,7 +209,8 @@ object LockWallpapers {
     }
 
     /** Screen-sized bitmap of [id] / [variant]; null = use the home's wallpaper. */
-    fun bitmap(context: Context, id: String, variant: Int, w: Int, h: Int, extend: Boolean = false, crop: Crop = Crop()): ImageBitmap? {
+    fun bitmap(context: Context, id: String, variant: Int, w: Int, h: Int, extend: Boolean = false, crop: Crop = Crop(),
+               moving: Boolean = false): ImageBitmap? {
         if (id == "home" || w <= 0 || h <= 0) return null
         if (id == SilkWallpaper.ID) return SilkWallpaper.bitmap(SilkWallpaper.look(variant, crop.silkColour, crop.silkLevel, minuteOfDay()), w, h).asImageBitmap()
         if (id.startsWith(SHUFFLE)) {
@@ -221,7 +222,7 @@ object LockWallpapers {
         } else {
             val img = ImageBitmap(w, h)
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(w.toFloat(), h.toFloat())) {
-                drawPreset(id, variant)
+                drawPreset(id, variant, moving)
             }
             if (variants(id) != filters) return img
             img.asAndroidBitmap()

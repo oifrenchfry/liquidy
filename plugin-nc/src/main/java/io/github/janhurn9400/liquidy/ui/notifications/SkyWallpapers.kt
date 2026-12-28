@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
  */
 internal object SkyWallpapers {
     private const val CLOUD_HEIGHT = 480
+    private const val WISP_WIDTH = 540
+    private const val WISP_HEIGHT = 320
+    private const val WISP_CELLS = 5
 
     enum class Sky { Clear, Cloudy, Rain, Snow, Thunder, Fog }
 
@@ -35,7 +38,8 @@ internal object SkyWallpapers {
         else -> Sky.Cloudy
     }
 
-    fun DrawScope.weather(code: Int, day: Boolean) {
+    /** [moving]: leave out what [weatherMotion] draws in motion over this picture. */
+    fun DrawScope.weather(code: Int, day: Boolean, moving: Boolean = false) {
         val sky = skyOf(code)
         val dull = sky != Sky.Clear
         drawRect(Brush.verticalGradient(when {
@@ -55,28 +59,82 @@ internal object SkyWallpapers {
             return
         }
         clouds(sky, day)
-        val random = java.util.Random(7)
-        if (sky == Sky.Thunder) {
-            // lightning lights the cloud from inside; no bolt shape
-            val c = Offset(w * 0.68f, h * 0.27f)
-            drawCircle(Brush.radialGradient(listOf(Color(0x80D6DCFF), Color(0x00D6DCFF)), c, w * 0.55f), w * 0.55f, c)
+        if (!moving) {
+            if (sky == Sky.Thunder) lightning(1f)
+            precipitation(sky, 0f, 0f)
         }
-        when (sky) {
-            Sky.Rain, Sky.Thunder -> repeat(420) {
-                val near = random.nextFloat()
-                val x = random.nextFloat() * w * 1.1f; val y = h * 0.1f + random.nextFloat() * h * 0.9f
+    }
+
+    /** Lightning lights the cloud from inside; no bolt shape. */
+    private fun DrawScope.lightning(strength: Float) {
+        val c = Offset(size.width * 0.68f, size.height * 0.27f)
+        val r = size.width * 0.55f
+        drawCircle(Brush.radialGradient(listOf(Color(0x80D6DCFF), Color(0x00D6DCFF)), c, r), r, c, alpha = strength)
+    }
+
+    // every drop and flake: where it starts (x, y) and how near it is
+    private val drops = java.util.Random(7).let { r -> FloatArray(420 * 3) { r.nextFloat() } }
+
+    private val flake: ImageBitmap by lazy {
+        val n = 48
+        val pixels = IntArray(n * n) {
+            val dx = (it % n + 0.5f) / n * 2 - 1; val dy = (it / n + 0.5f) / n * 2 - 1
+            val a = smooth((1f - kotlin.math.sqrt(dx * dx + dy * dy)) / 0.6f)
+            ((a * 255).toInt() shl 24) or 0xFFFFFF
+        }
+        android.graphics.Bitmap.createBitmap(pixels, n, n, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+
+    /** Rain or snow [fallen] screen heights after the still picture; [time] in seconds sways the flakes. */
+    private fun DrawScope.precipitation(sky: Sky, fallen: Float, time: Float) {
+        val w = size.width; val h = size.height
+        val rain = sky == Sky.Rain || sky == Sky.Thunder
+        if (!rain && sky != Sky.Snow) return
+        for (i in 0 until drops.size / 3) {
+            val x0 = drops[i * 3]; val y0 = drops[i * 3 + 1]
+            val near = drops[i * 3 + 2].let { if (rain) it else it * it * it }
+            // nearer ones fall faster
+            val y = (y0 + fallen * (0.6f + 0.4f * near)) % 1f
+            if (rain) {
+                val top = Offset(x0 * w * 1.1f, y * h * 1.1f - h * 0.06f)
                 val length = h * (0.012f + 0.03f * near)
-                drawLine(Color.White.copy(alpha = 0.08f + 0.24f * near), Offset(x, y), Offset(x - length * 0.22f, y + length),
+                drawLine(Color.White.copy(alpha = 0.08f + 0.24f * near), top, Offset(top.x - length * 0.22f, top.y + length),
                     w * (0.0012f + 0.0022f * near), StrokeCap.Round)
+            } else {
+                val sway = kotlin.math.sin(time * (0.5f + near) + i) * w * 0.012f
+                val r = w * (0.002f + 0.012f * near) * 1.4f
+                drawImage(flake, dstOffset = androidx.compose.ui.unit.IntOffset((x0 * w + sway - r).toInt(), (y * h * 1.04f - h * 0.02f - r).toInt()),
+                    dstSize = IntSize((2 * r).toInt().coerceAtLeast(2), (2 * r).toInt().coerceAtLeast(2)), alpha = 0.9f - 0.45f * near)
             }
-            Sky.Snow -> repeat(420) {
-                val near = random.nextFloat().let { it * it * it }
-                val at = Offset(random.nextFloat() * w, random.nextFloat() * h)
-                val r = w * (0.002f + 0.012f * near)
-                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f - 0.45f * near), Color(0x00FFFFFF)), at, r * 1.4f), r * 1.4f, at)
-            }
-            else -> {}
         }
+    }
+
+    /** How bright the lightning is, [time] seconds in: a double flash every [every] seconds. */
+    fun flash(time: Float, every: Float): Float {
+        val t = time % every - every * 0.4f
+        fun pulse(at: Float, length: Float) = if (t < at || t > at + length) 0f else 1f - (t - at) / length
+        return maxOf(pulse(0f, 0.12f), pulse(0.2f, 0.45f) * 0.8f)
+    }
+
+    private var wisps: Pair<Boolean, ImageBitmap>? = null
+
+    /**
+     * What moves over the still picture: thin cloud drifting across ([drift] widths so far), rain or snow falling
+     * ([fallen] screen heights), lightning.
+     */
+    fun DrawScope.weatherMotion(code: Int, day: Boolean, time: Float, drift: Float, fallen: Float, flashEvery: Float) {
+        val sky = skyOf(code)
+        if (sky == Sky.Clear) return
+        val layer = wisps?.takeIf { it.first == day }?.second
+            ?: cloudPicture(Sky.Fog, day, WISP_WIDTH, WISP_HEIGHT, period = true).also { wisps = day to it }
+        val width = size.width * 2
+        val at = -(drift % 1f) * width
+        for (x in listOf(at, at + width)) {
+            drawImage(layer, dstOffset = androidx.compose.ui.unit.IntOffset(x.toInt(), 0),
+                dstSize = IntSize(kotlin.math.ceil(width).toInt(), (size.height * 0.6f).toInt()), alpha = if (sky == Sky.Fog) 0.6f else 0.3f)
+        }
+        if (sky == Sky.Thunder) lightning(flash(time, flashEvery))
+        precipitation(sky, fallen, time)
     }
 
     private val cloudCache = object : android.util.LruCache<String, ImageBitmap>(4) {}
@@ -90,7 +148,8 @@ internal object SkyWallpapers {
         drawImage(picture, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Medium)
     }
 
-    private fun cloudPicture(sky: Sky, day: Boolean, w: Int, h: Int): ImageBitmap {
+    /** [period]: the left edge continues the right one, for the drifting layer. */
+    private fun cloudPicture(sky: Sky, day: Boolean, w: Int, h: Int, period: Boolean = false): ImageBitmap {
         val fog = sky == Sky.Fog
         val light = if (!day) 0x6F7890 else if (sky == Sky.Thunder) 0x7D8494 else 0xE6EBF1
         val shade = if (!day) 0x2A3042 else if (sky == Sky.Thunder) 0x2E3340 else 0x8695A8
@@ -103,10 +162,14 @@ internal object SkyWallpapers {
                 // fog lies in long flat drifts, cloud in heaps that thin out towards the bottom
                 val sx = if (fog) 2.2f else 4.5f
                 val sy = if (fog) 9f else 7f
-                val n = fbm(u * sx, v * sy)
-                val cover = if (fog) smooth((n - 0.3f) / 0.5f) * smooth((v - 0.1f) / 0.4f)
+                val wrap = if (period) WISP_CELLS else 0
+                val px = if (period) x / w.toFloat() * WISP_CELLS else u * sx
+                val n = fbm(px, v * sy, wrap)
+                // the drifting layer fades out above and below
+                val cover = if (period) smooth((n - 0.45f) / 0.4f) * smooth(v / 0.3f) * smooth((1f - v) / 0.3f)
+                    else if (fog) smooth((n - 0.3f) / 0.5f) * smooth((v - 0.1f) / 0.4f)
                     else smooth((n - 0.42f) / 0.3f) * (1f - 0.65f * smooth((v - 0.3f) / 0.6f))
-                val lit = smooth(0.5f + (n - fbm(u * sx, (v - 0.035f) * sy)) * 3.5f)
+                val lit = smooth(0.5f + (n - fbm(px, (v - 0.035f) * sy, wrap)) * 3.5f)
                 fun mix(shift: Int): Int {
                     val from = (shade shr shift) and 255
                     return (from + (((light shr shift) and 255) - from) * lit).toInt().coerceIn(0, 255)
@@ -126,17 +189,20 @@ internal object SkyWallpapers {
         return ((n xor (n ushr 16)) and 0xFFFF) / 65535f
     }
 
-    private fun noise(x: Float, y: Float): Float {
+    /** [wrap] > 0: the pattern repeats every [wrap] cells across. */
+    private fun noise(x: Float, y: Float, wrap: Int): Float {
         val xi = kotlin.math.floor(x).toInt(); val yi = kotlin.math.floor(y).toInt()
         val tx = smooth(x - xi); val ty = smooth(y - yi)
-        val top = grid(xi, yi) + (grid(xi + 1, yi) - grid(xi, yi)) * tx
-        val bottom = grid(xi, yi + 1) + (grid(xi + 1, yi + 1) - grid(xi, yi + 1)) * tx
+        val x0 = if (wrap > 0) Math.floorMod(xi, wrap) else xi
+        val x1 = if (wrap > 0) Math.floorMod(xi + 1, wrap) else xi + 1
+        val top = grid(x0, yi) + (grid(x1, yi) - grid(x0, yi)) * tx
+        val bottom = grid(x0, yi + 1) + (grid(x1, yi + 1) - grid(x0, yi + 1)) * tx
         return top + (bottom - top) * ty
     }
 
-    private fun fbm(x: Float, y: Float): Float {
-        var sum = 0f; var part = 0.5f; var f = 1f
-        for (o in 0 until 5) { sum += part * noise(x * f + o * 17.3f, y * f + o * 5.1f); part *= 0.5f; f *= 2.03f }
+    private fun fbm(x: Float, y: Float, wrap: Int = 0): Float {
+        var sum = 0f; var part = 0.5f; var f = 1
+        for (o in 0 until 5) { sum += part * noise(x * f + o * 17f, y * f + o * 5.1f, wrap * f); part *= 0.5f; f *= 2 }
         return sum / 0.96875f
     }
 

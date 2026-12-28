@@ -444,6 +444,40 @@ class NotificationCenterModel(internal val scope: CoroutineScope) : io.github.ja
 }
 
 /** Plugin entry (docs/PLUGINS.md): bundled into debug builds, downloaded as liquidy-nc.zip in release builds. */
+/**
+ * The moving part of the Weather wallpaper. Frames are only asked for while the sheet is open and Android's animations
+ * are on; the time is read while drawing, so nothing recomposes.
+ */
+@Composable
+private fun WeatherMotion(running: () -> Boolean, offset: () -> Float, alpha: () -> Float) {
+    val context = LocalContext.current
+    var time by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val open = running()
+    LaunchedWhileStarted(open) {
+        if (!open || android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f)
+            return@LaunchedWhileStarted
+        var last = androidx.compose.runtime.withFrameNanos { it }
+        while (true) androidx.compose.runtime.withFrameNanos { now ->
+            time += ((now - last) / 1e9f).coerceAtMost(0.1f)
+            last = now
+        }
+    }
+    val (code, day) = LockWallpapers.weatherNow()
+    Canvas(Modifier.fillMaxSize()) {
+        val a = alpha()
+        if (a <= 0f) return@Canvas
+        // fading with the sheet as one picture, not drop by drop
+        drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint().apply { this.alpha = a })
+        translate(0f, offset()) {
+            with(SkyWallpapers) {
+                val speed = if (skyOf(code) == SkyWallpapers.Sky.Snow) Motion.ncSnowFall.value else Motion.ncRainFall.value
+                weatherMotion(code, day, time, time * Motion.ncCloudDrift.value, time * speed, Motion.ncLightning.value)
+            }
+        }
+        drawContext.canvas.restore()
+    }
+}
+
 class NotificationCenterPlugin : io.github.janhurn9400.liquidy.plugins.NcPlugin {
     override val id = io.github.janhurn9400.liquidy.plugins.NcPlugin.ID
     override fun createModel(scope: CoroutineScope, onHideFromOpen: () -> Unit, onUnlock: () -> Unit) =
@@ -503,7 +537,7 @@ fun NotificationCenter(
         io.github.janhurn9400.liquidy.data.LockStyle.cropY, io.github.janhurn9400.liquidy.data.LockStyle.silkColour,
         io.github.janhurn9400.liquidy.data.LockStyle.silkLevel)
     val lockWall = remember(lockId, lockVariant, shuffled, extend, screenW, screenH, crop) {
-        LockWallpapers.bitmap(context, lockId, lockVariant, screenW.toInt(), screenH.toInt(), extend, crop)
+        LockWallpapers.bitmap(context, lockId, lockVariant, screenW.toInt(), screenH.toInt(), extend, crop, moving = true)
     }
     val homeWall = wallpaper
     // Depth Effect: only a photo has a subject to cut out; the compact clock is too small to stand behind anything
@@ -793,6 +827,8 @@ fun NotificationCenter(
                     if (cv > 0f) drawImage(wallpaper, alpha = cv)
                 })
             if (model.editing) VariantWipe(model, lockId, extend, crop, screenW.toInt(), screenH.toInt())
+            // the Weather wallpaper is live: what falls and drifts is drawn over its still picture, behind the clock
+            if (lockId == LockWallpapers.WEATHER && !model.editing) WeatherMotion({ model.open }, { -(p() - 1f) * sheetH }, sheetCover)
             ClockAndDate(density, screenW, screenH, wallpaper, wallTop = { -(p() - 1f) * sheetH },
                 edit = { if (model.editing) model.editFade.value.coerceIn(0f, 1f) else 0f },
                 // while pulled the digits bend the app / home behind, then the lock wallpaper as it covers (user 11-30)

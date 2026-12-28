@@ -664,9 +664,10 @@ float4 main(float2 screen) {
     float3 lit = mix(lifted, float3(0.96, 0.97, 0.98), clouds * 0.93) * (0.22 + 0.86 * sqrt(clamp(mu, 0.0, 1.0)));
 
     // night: land in moonlight, and the cities
-    float city = max(dark.r - dark.b * 0.55, 0.0);
+    // the faint towns are lifted more than the bright ones, without lifting the noise in the dark [ESTIMATED]
+    float city = pow(max(dark.r - dark.b * 0.55 - 0.012, 0.0), 0.7);
     // (the ice comes out very bright in the night map)
-    float3 shade = dark * mix(1.45, 0.65, smoothstep(0.14, 0.30, dark.b)) + float3(1.0, 0.76, 0.42) * city * 3.2 * (1.0 - clouds * 0.75) + float3(0.030, 0.040, 0.065) * clouds;
+    float3 shade = dark * mix(1.9, 0.65, smoothstep(0.14, 0.30, dark.b)) + float3(1.0, 0.76, 0.42) * city * 3.3 * (1.0 - clouds * 0.75) + float3(0.030, 0.040, 0.065) * clouds;
 
     float3 colour = mix(shade, lit, t);
     colour += float3(0.90, 0.36, 0.10) * exp(-mu * mu * 80.0) * (0.06 + 0.12 * clouds);

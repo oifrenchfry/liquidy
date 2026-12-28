@@ -1103,3 +1103,9 @@ wallpapers only Android's own preview screen can choose the lock screen. Not yet
 Both globes showed the joins of the source mosaics (a grid on Venus, rectangular blocks on Mars). The Mars quadrangle
 joins were levelled, Venus was de-striped and one repeated patch covered with terrain from elsewhere on the same map.
 The pictures are retouched, so they are no longer exact data. Rendered only, not run on a device.
+
+### Uranus, Neptune, Earth at night (2026-12-28)
+
+Uranus got its brighter polar hood and faint belts, Neptune its darker southern belt and white cloud streaks, after what
+Voyager and Keck saw; where exactly they lie is made up [ESTIMATED]. Earth's night side lifts the faint city lights.
+Weather moves over its still picture (M-NC-WEATHER) [ESTIMATED]. Rendered only, not run on a device.
