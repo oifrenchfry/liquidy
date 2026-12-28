@@ -557,6 +557,7 @@ class MainActivity : ComponentActivity() {
         io.github.janhurn9400.liquidy.data.NotificationStore.ensureBound(this)
         io.github.janhurn9400.liquidy.data.StatusOverlay.homeVisible(true)
         io.github.janhurn9400.liquidy.data.StatusOverlay.homeTap = ::tapAt
+        io.github.janhurn9400.liquidy.data.StatusOverlay.homeTouch = ::touchAt
         io.github.janhurn9400.liquidy.data.SecureSettings.ensure(this) // root / Shizuku there: "unlock once" for good
         io.github.janhurn9400.liquidy.data.PowerButtonService.keepEnabled(this) // root / Shizuku: back on if Android dropped it
         io.github.janhurn9400.liquidy.data.StatusOverlay.onHomeShown() // swiped home with the NC open over an app
@@ -840,6 +841,17 @@ class MainActivity : ComponentActivity() {
         view.postDelayed({ send(android.view.MotionEvent.ACTION_UP) }, TAP_MS)
     }
 
+    /** A gesture the status strip's pull zone caught (StatusOverlay), at the same screen spot; [lift] ends it as released. */
+    private fun touchAt(event: android.view.MotionEvent, lift: Boolean) {
+        val view = window.decorView
+        val at = IntArray(2).also { view.getLocationOnScreen(it) }
+        val e = android.view.MotionEvent.obtain(event)
+        e.setLocation(event.rawX - at[0], event.rawY - at[1])
+        if (lift) e.action = android.view.MotionEvent.ACTION_UP
+        view.dispatchTouchEvent(e)
+        e.recycle()
+    }
+
     override fun onPause() {
         super.onPause()
         // paused by another app (not by the screen going off or the keyguard)
@@ -853,6 +865,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         runCatching { unregisterReceiver(screenReceiver) }
         io.github.janhurn9400.liquidy.data.StatusOverlay.homeTap = null
+        io.github.janhurn9400.liquidy.data.StatusOverlay.homeTouch = null
         unlockHandler.removeCallbacksAndMessages(null)
         if (::repository.isInitialized) {
             io.github.janhurn9400.liquidy.data.FocusState.stop(this); io.github.janhurn9400.liquidy.ui.search.SearchOverApps.openHome = null
