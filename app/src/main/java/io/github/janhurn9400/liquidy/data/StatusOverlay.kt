@@ -288,6 +288,28 @@ object StatusOverlay {
 
     /** The last touches on the pull zones, for the service's dump: which zone, what, and where (screen px). */
     val touches = ArrayDeque<String>()
+
+    /** The gesture now on a pull zone: the zone and its latest event. */
+    private var onZone: Pair<android.view.View, android.view.MotionEvent>? = null
+    private fun follow(v: android.view.View, ev: android.view.MotionEvent) {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) return
+        onZone?.second?.recycle()
+        onZone = if (ev.actionMasked == android.view.MotionEvent.ACTION_UP || ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL) null
+            else v to android.view.MotionEvent.obtain(ev)
+    }
+
+    /**
+     * A zone that goes away under the finger may never report the release, and whatever it was pulling would stay
+     * half open (our panel, or the launcher's through [toLauncher]). Play the release before removing it.
+     */
+    private fun releaseZones() {
+        val (v, last) = onZone ?: return
+        onZone = null
+        last.action = android.view.MotionEvent.ACTION_UP
+        v.dispatchTouchEvent(last)
+        last.recycle()
+    }
+
     private fun note(zone: String, ev: android.view.MotionEvent) {
         if (ev.actionMasked == android.view.MotionEvent.ACTION_MOVE && touches.lastOrNull()?.startsWith("$zone move") == true) touches.removeLast()
         if (touches.size >= TOUCHES) touches.removeFirst()
@@ -413,6 +435,7 @@ object StatusOverlay {
 
     private fun hide() {
         main.removeCallbacks(sampler)
+        releaseZones()
         holdFocus(false)
         shown = false
         val wm = host?.getSystemService(WindowManager::class.java)
@@ -461,6 +484,7 @@ object StatusOverlay {
         t.setOnTouchListener { _, ev ->
             if (ev.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { checkStatusBar(); return@setOnTouchListener false }
             note("control", ev)
+            follow(t, ev)
             if (toLauncher(ev, slop)) return@setOnTouchListener true
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
@@ -880,6 +904,7 @@ object StatusOverlay {
         var tracker: android.view.VelocityTracker? = null
         t.setOnTouchListener { _, ev ->
             note("notification", ev)
+            follow(t, ev)
             if (toLauncher(ev, slop)) return@setOnTouchListener true
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
